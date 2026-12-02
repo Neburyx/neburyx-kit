@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { createContainedHost } from './contained-host.ts';
-import { realTarget } from './paths.ts';
+import { isInside, realTarget } from './paths.ts';
 import { readSourceFacts } from './imports.ts';
 import {
   CREDENTIAL_NAME,
@@ -91,8 +91,24 @@ function buildConfigurationViolations(packageDir: string, repoRoot: string): Vio
     .filter((file) => !parsed.fileNames.some((root) => resolve(root) === resolve(repoRoot, file)))
     .filter((file) => isTestSupportPath(file))
     .map((file) => ({ file: path, message: `the build reaches the test support file ${file} through an import` }));
+  const targets = explicitTargets(configuration, parsed, packageDir)
+    .filter((target) => !isInside(repoRoot, target))
+    .map((target) => ({ file: path, message: `the build configuration names a target outside the repo: ${relative(repoRoot, target)}` }));
   const escaped = host.blocked.map((file) => ({ file: path, message: `the build reaches a file outside the repo: ${relative(repoRoot, file)}` }));
-  return [...problems, ...included, ...reached, ...escaped];
+  return [...problems, ...included, ...reached, ...targets, ...escaped];
+}
+
+// Explicit local targets: listed files, the base URL and the path-alias mappings. These are validated directly, because
+// the compiler's own probes for a missing or external path are silent by design.
+function explicitTargets(configuration: Record<string, unknown>, parsed: ts.ParsedCommandLine, packageDir: string): string[] {
+  const options = configuration.compilerOptions;
+  const base = typeof options === 'object' && options !== null && typeof Reflect.get(options, 'baseUrl') === 'string' ? resolve(packageDir, String(Reflect.get(options, 'baseUrl'))) : packageDir;
+  const paths: unknown = typeof options === 'object' && options !== null ? Reflect.get(options, 'paths') : undefined;
+  const mapped =
+    typeof paths === 'object' && paths !== null
+      ? Object.values(paths).flatMap((value) => (Array.isArray(value) ? value : [])).filter((value): value is string => typeof value === 'string').map((value) => resolve(base, value.split('*')[0] ?? value))
+      : [];
+  return [...parsed.fileNames.map((file) => resolve(file)), ...mapped, ...(typeof options === 'object' && options !== null && typeof Reflect.get(options, 'baseUrl') === 'string' ? [base] : [])];
 }
 
 function fileViolations(file: string, kind: PackageKind, repoRoot: string): Violation[] {

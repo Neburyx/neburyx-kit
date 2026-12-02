@@ -55,8 +55,14 @@ export function createContainedHost(repoRoot: string): ContainedHost {
     deny(path);
     return undefined;
   };
+  const record = (path: string): void => void (blocked.includes(path) || blocked.push(path));
+  // Only speculative existence probes may be denied silently; a read, a listing or a source file is always recorded.
+  const probe = (path: string): false => {
+    if (!routineLookup.test(path.split('\\').join('/'))) record(path);
+    return false;
+  };
   const deny = (path: string): false => {
-    if (!routineLookup.test(path.split('\\').join('/')) && !blocked.includes(path)) blocked.push(path);
+    record(path);
     return false;
   };
   const entries = (directory: string): { files: string[]; directories: string[] } => {
@@ -69,7 +75,7 @@ export function createContainedHost(repoRoot: string): ContainedHost {
     useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
     readDirectory: (path, extensions, excludes, includes, depth) =>
       directoryMatcher()(path, extensions, excludes, includes, ts.sys.useCaseSensitiveFileNames, ts.sys.getCurrentDirectory(), depth, entries, realpath),
-    fileExists: (path) => (allowed(path) ? ts.sys.fileExists(path) : deny(path)),
+    fileExists: (path) => (allowed(path) ? ts.sys.fileExists(path) : probe(path)),
     readFile,
   };
   return {
@@ -78,9 +84,9 @@ export function createContainedHost(repoRoot: string): ContainedHost {
     createCompilerHost(options) {
       const host = ts.createCompilerHost(options);
       const original = host.getSourceFile.bind(host);
-      host.fileExists = (path) => (allowed(path) ? ts.sys.fileExists(path) : deny(path));
+      host.fileExists = (path) => (allowed(path) ? ts.sys.fileExists(path) : probe(path));
       host.readFile = readFile;
-      host.directoryExists = (path) => (allowed(path) ? ts.sys.directoryExists(path) : deny(path));
+      host.directoryExists = (path) => (allowed(path) ? ts.sys.directoryExists(path) : probe(path));
       host.getDirectories = (path) => (allowed(path) ? ts.sys.getDirectories(path) : (deny(path), []));
       host.getSourceFile = (path, languageVersion, onError, shouldCreate) => {
         if (allowed(path)) return original(path, languageVersion, onError, shouldCreate);

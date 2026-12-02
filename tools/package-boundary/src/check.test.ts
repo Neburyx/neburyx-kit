@@ -300,4 +300,18 @@ describe('further boundary cases', () => {
     const found = checkPackageBoundary({ packageDir: repo.packageDir, kind: 'core', repoRoot: repo.root }).map((violation) => violation.message);
     expect(found.join('\n')).toContain('the build includes the test support file packages/other/src/testing/helper.ts');
   });
+
+  it('refuses an alias or a listed file that targets an outside node_modules path, without reading it', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'kit-outside-'));
+    mkdirSync(join(outside, 'node_modules/pkg'), { recursive: true });
+    writeFileSync(join(outside, 'node_modules/pkg/index.ts'), 'export const secret = 1;');
+    const repo = createTemporaryRepo({ files: { 'src/index.ts': "export { secret } from '@elsewhere/pkg';" } });
+    writeFileSync(join(repo.packageDir, 'tsconfig.build.json'), JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@elsewhere/pkg': [`${outside}/node_modules/pkg/index.ts`] } }, files: ['src/index.ts', `${outside}/node_modules/pkg/index.ts`] }));
+    const reads = vi.spyOn(ts.sys, 'readFile');
+    const found = checkPackageBoundary({ packageDir: repo.packageDir, kind: 'core', repoRoot: repo.root }).map((violation) => violation.message);
+    const readPaths = reads.mock.calls.map((call) => String(call[0]));
+    reads.mockRestore();
+    expect(readPaths.some((path) => path.includes('node_modules/pkg/index.ts') && !path.startsWith(repo.root))).toBe(false);
+    expect(found.join('\n')).toContain('the build configuration names a target outside the repo');
+  });
 });
