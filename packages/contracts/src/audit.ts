@@ -47,7 +47,7 @@ const callDetail = <K extends 'tool-call' | 'operation-call'>(kind: K) =>
 export const auditDetailSchema = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('model-call'), record: modelCallRecordSchema }), callDetail('tool-call'), callDetail('operation-call')]);
 export type AuditDetail = z.infer<typeof auditDetailSchema>;
 
-/** One neutral event for a model call, tool call or operation call. No free field can carry a sentence, a parameter or a property value. */
+/** One neutral event for a model call, tool call or operation call. It has no field for a prompt, a reply, a parameter or a property value. */
 export const auditEventSchema = z.strictObject({
   eventId: z.string().regex(new RegExp(EVENT_ID_PATTERN)),
   at: instantSchema,
