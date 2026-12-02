@@ -8,3 +8,6 @@ export { COVERAGE_SCOPES, checkCoverage, coverageSchema, parseCoverage } from '.
 export type { Coverage } from './coverage.ts';
 export { aggregateEvidenceRefSchema, elementRefSchema, evidenceRefSchema, parseElementRef, parseEvidenceRef, storedEvidenceRefSchema } from './references.ts';
 export type { AggregateEvidenceRef, ElementRef, EvidenceRef, StoredEvidenceRef } from './references.ts';
+export { AMOUNT_PATTERN, DATE_PATTERN, INSTANT_PATTERN, LOCAL_DATE_TIME_PATTERN, NUMBER_PATTERN, UNIT_PATTERN, amountSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, parseAmount, parseInstant, parseNode, propertyValueSchema } from './values.ts';
+export type { Amount, ProjectionNode, PropertyValue } from './values.ts';
+export { compareDateTimes, compareDates, compareLocalDateTimes, compareNumbers, isValidDate, isValidInstant } from './temporal.ts';

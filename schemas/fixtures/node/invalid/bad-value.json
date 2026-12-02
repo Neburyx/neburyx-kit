@@ -1,0 +1,14 @@
+{
+  "ref": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "n1"
+  },
+  "values": [
+    {
+      "key": "a",
+      "state": "masked",
+      "text": "x"
+    }
+  ]
+}

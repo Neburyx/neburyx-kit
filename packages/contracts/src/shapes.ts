@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { countLabelSchema, countScopeSchema } from './count.ts';
+import { amountSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
 import { aggregateEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema } from './references.ts';
 
 export interface SemanticIssue {
@@ -34,4 +35,8 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'evidence-ref': defineShape(evidenceRefSchema),
   'stored-evidence-ref': defineShape(storedEvidenceRefSchema),
   'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
+  amount: defineShape(amountSchema),
+  instant: defineShape(instantSchema, checkInstant),
+  node: defineShape(nodeSchema, checkNode),
+  'property-value': defineShape(propertyValueSchema, (value) => checkValues([value])),
 };

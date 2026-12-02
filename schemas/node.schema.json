@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/node",
+  "title": "Projection node",
+  "description": "One element of a projection: its reference, the role the host gave it from its mapping (none when unmapped) and its values.",
+  "type": "object",
+  "properties": {
+    "ref": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/property-value"
+      }
+    }
+  },
+  "required": [
+    "ref",
+    "values"
+  ],
+  "additionalProperties": false
+}
