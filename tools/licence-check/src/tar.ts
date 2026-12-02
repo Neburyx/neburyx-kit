@@ -99,14 +99,15 @@ export function readArchive(bytes: Buffer, limits: ArchiveLimits = DEFAULT_ARCHI
       ended = true;
       break;
     }
-    if (text(header, MAGIC_OFFSET, 5) !== 'ustar' || !checksumMatches(header)) throw new CheckCouldNotRun('the file is not a tar archive this check reads (a header is not valid)');
+    const magic = header.subarray(MAGIC_OFFSET, MAGIC_OFFSET + 6).toString('latin1');
+    if ((magic !== 'ustar\0' && magic !== 'ustar ') || !checksumMatches(header)) throw new CheckCouldNotRun('the file is not a tar archive this check reads (a header is not valid)');
     const sizeField = text(header, SIZE_OFFSET, SIZE_LENGTH).trim();
     if (!OCTAL.test(sizeField)) throw new CheckCouldNotRun('the tar archive has a member size this check cannot read');
     const size = Number.parseInt(sizeField, 8);
     if (position + BLOCK + size > tar.length) throw new CheckCouldNotRun('the tar archive is truncated');
     const type = text(header, TYPE_OFFSET, 1);
     const data = tar.subarray(position + BLOCK, position + BLOCK + size);
-    const prefix = text(header, PREFIX_OFFSET, PREFIX_LENGTH);
+    const prefix = magic === 'ustar\0' ? text(header, PREFIX_OFFSET, PREFIX_LENGTH) : '';
     const name = text(header, 0, NAME_LENGTH);
     position += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
     if (type === 'x' || type === 'g') {

@@ -93,6 +93,7 @@ describe('lockfile shapes the reader must refuse', () => {
   it('reads a package named like an inherited object key without calling it a repeat', () => {
     const lookalike: FakePackage = { name: 'constructor', version: '1.0.0' };
     const result = runCli(createFakeRepo({ packages: [lookalike], importers: { '.': { devDependencies: { constructor: '1.0.0' } } } }));
+    expect(result.err).toBe('');
     expect(result).toMatchObject({ code: 0 });
   });
 });

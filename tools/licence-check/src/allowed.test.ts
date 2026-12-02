@@ -197,6 +197,13 @@ describe('weak copyleft exceptions', () => {
     expect(result.err).toContain('licence mpl-2.0 is weak copyleft');
   });
 
+  it('uses the member binding for a peer, even a workspace link, before the root fallback', () => {
+    const lib = JSON.stringify({ name: 'lib', devDependencies: { subject: 'workspace:*' }, peerDependencies: { subject: '^1.0.0' } });
+    const result = runCli(createFakeRepo({ packages: [pkg('subject', 'MPL-2.0')], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/lib': { devDependencies: { subject: 'link:../local' } } }, files: { 'packages/lib/package.json': lib, 'packages/local/package.json': JSON.stringify({ name: 'subject', version: '1.0.0' }) }, exceptions: exception('subject@1.0.0') }));
+    expect(result.err).toBe('');
+    expect(result.code).toBe(0);
+  });
+
   it('does not count a peer declared by a private workspace package', () => {
     const lib = JSON.stringify({ name: 'lib', private: true, devDependencies: { subject: '1.0.0' }, peerDependencies: { subject: '^1.0.0' } });
     const result = runCli(createFakeRepo({ packages: [pkg('subject', 'MPL-2.0')], importers: { 'packages/lib': { devDependencies: { subject: '1.0.0' } } }, files: { 'packages/lib/package.json': lib }, exceptions: exception('subject@1.0.0') }));

@@ -269,21 +269,50 @@ describe('skipped peer variants and packages installed outside the store', () =>
     const root = createFakeRepo({ packages: [alpha] });
     mkdirSync(join(root, 'somewhere'));
     symlinkSync(join(root, 'somewhere'), join(root, 'node_modules/linked'));
-    expect(runCli(root).err).toContain('linked: is linked in node_modules to something other than the store folder the lockfile resolves for it, or a workspace package');
+    expect(runCli(root).err).toContain('linked: is linked in node_modules to something other than the package the lockfile resolves for it');
   });
 
   it('exits 1 for a declared package linked to a different store folder than the lockfile resolves', () => {
     const other: FakePackage = { name: 'other', version: '1.0.0' };
     const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0', other: '1.0.0' } } } });
     symlinkSync(join(root, 'node_modules/.pnpm/other@1.0.0/node_modules/other'), join(root, 'node_modules/alpha'));
-    expect(runCli(root).err).toContain('alpha: is linked in node_modules to something other than the store folder');
+    expect(runCli(root).err).toContain('alpha: is linked in node_modules to something other than the package the lockfile resolves for it, or a workspace package');
   });
 
-  it('accepts a hoisted link into an expected store folder that no importer declares', () => {
+  const hoistRecord = (visibility: string): string => JSON.stringify({ nodeLinker: 'isolated', virtualStoreDir: '.pnpm', virtualStoreDirMaxLength: 120, skipped: [], hoistedDependencies: { 'other@1.0.0': { other: visibility } } });
+
+  it('accepts a link to the package root of a public hoist that no importer declares', () => {
     const other: FakePackage = { name: 'other', version: '1.0.0' };
-    const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0' } } } });
+    const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0' } } }, modules: hoistRecord('public') });
     symlinkSync(join(root, 'node_modules/.pnpm/other@1.0.0/node_modules/other'), join(root, 'node_modules/other'));
     expect(runCli(root).err).toBe('');
+  });
+
+  it('refuses an undeclared link that pnpm did not record as a public hoist', () => {
+    const other: FakePackage = { name: 'other', version: '1.0.0' };
+    const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0' } } }, modules: hoistRecord('private') });
+    symlinkSync(join(root, 'node_modules/.pnpm/other@1.0.0/node_modules/other'), join(root, 'node_modules/other'));
+    expect(runCli(root).err).toContain('other: is linked in node_modules');
+  });
+
+  it('refuses a link into a subfolder of the package root and a link into a workspace subfolder', () => {
+    const root = createFakeRepo({ packages: [alpha], importers: { '.': { devDependencies: { alpha: '1.0.0' } }, 'packages/member': {} } });
+    mkdirSync(join(root, 'node_modules/.pnpm/alpha@1.0.0/node_modules/alpha/lib'), { recursive: true });
+    mkdirSync(join(root, 'packages/member/src'), { recursive: true });
+    rmSync(join(root, 'node_modules/alpha'), { force: true });
+    symlinkSync(join(root, 'node_modules/.pnpm/alpha@1.0.0/node_modules/alpha/lib'), join(root, 'node_modules/alpha'));
+    symlinkSync(join(root, 'packages/member/src'), join(root, 'node_modules/member-src'));
+    const result = runCli(root);
+    expect(result.err).toContain('alpha: is linked in node_modules');
+    expect(result.err).toContain('member-src: is linked in node_modules');
+  });
+
+  it('exits 1 for a package installed inside a store folder that the lockfile does not list there', () => {
+    const root = createFakeRepo({ packages: [alpha] });
+    mkdirSync(join(root, 'node_modules/.pnpm/alpha@1.0.0/node_modules/stray'), { recursive: true });
+    const result = runCli(root);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('stray in alpha@1.0.0: is installed inside the store folder but is not a package the lockfile lists');
   });
 
   it('still looks for stray packages when the lockfile lists none and no store exists', () => {

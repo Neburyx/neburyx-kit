@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -99,12 +99,36 @@ describe('a modified or bundled excepted package', () => {
     ['a selector with a range operator', { pnpm: { overrides: { 'subject@>=1.0.0': '1.0.0' } } }, 'overrides of package.json as subject@>=1.0.0 (modified)'],
     ['a range with a spaced comparator', { pnpm: { overrides: { 'subject@>=1.0.0 >1.1.0': '1.0.0' } } }, 'as subject@>=1.0.0 >1.1.0 (modified)'],
     ['a range that starts with a space', { pnpm: { overrides: { 'subject@ >1.0.0': '1.0.0' } } }, 'as subject@ >1.0.0 (modified)'],
+    ['a parent with a range operator', { pnpm: { overrides: { 'parent@>=1.0.0>subject': '1.0.0' } } }, 'as parent@>=1.0.0>subject (modified)'],
     ['a chain of parents', { pnpm: { overrides: { 'a>b@1>subject': '1.0.0' } } }, 'as a>b@1>subject (modified)'],
     ['a parent and child range selector', { pnpm: { overrides: { 'host@1>subject@^1.0.0': '1.0.0' } } }, 'as host@1>subject@^1.0.0 (modified)'],
     ['boolean bundling of a declared dependency', { dependencies: { subject: '1.0.0' }, bundleDependencies: true }, 'is bundled by package.json'],
   ])('exits 1 for %s', (_name, fields, message) => {
     const result = runCli(createFakeRepo(withFiles(base, { 'package.json': JSON.stringify({ devDependencies: { subject: '1.0.0' }, ...fields }) })));
     expect(result.err).toContain(message);
+  });
+
+  it.each([['patches/other-subject.patch'], ['patches/subjects.patch'], ['patches/subject-extra@1.0.0.patch']])('does not take %s for a patch of the excepted package', (path) => {
+    expect(runCli(createFakeRepo(withFiles(base, { [path]: 'diff' }))).code).toBe(0);
+  });
+
+  it.each([['patches/subject.patch'], ['patches/subject@1.0.0.patch'], ['patches/subject@>=1.0.0.diff']])('takes %s for a patch of the excepted package', (path) => {
+    expect(runCli(createFakeRepo(withFiles(base, { [path]: 'diff' }))).err).toContain('is patched by a patch file (modified)');
+  });
+
+  it('takes a scoped patch name written with a double underscore', () => {
+    expect(runCli(createFakeRepo(withFiles(scoped, { 'patches/@scope__subject@1.0.0.patch': 'diff' }))).err).toContain('is patched by a patch file (modified)');
+  });
+
+  it('exits 2 when a tracked path now sits under a symbolic link that leaves the checkout', () => {
+    const root = createFakeRepo(withFiles(base, { 'vendor/x.js': 'x' }));
+    spawnSync('git', ['add', '-A'], { cwd: root });
+    const outside = createFakeRepo(withFiles(base, { 'x.js': 'y' }));
+    rmSync(join(root, 'vendor'), { recursive: true });
+    symlinkSync(outside, join(root, 'vendor'));
+    const result = runCli(root);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('resolves outside the checkout');
   });
 
   it('exits 1 for an override in the lockfile', () => {
@@ -231,10 +255,25 @@ describe('the archive check', () => {
     expect(run([{ name: 'package/node_modules/subject', content: '', type: '5' }]).result.code).toBe(1);
   });
 
-  it.each([['0x10', 'hexadecimal'], ['+20', 'a sign'], [' 20', 'a leading space'], ['020', 'a leading zero']])('exits 2 for an extended header length written as %s (%s)', (length) => {
+  const paxToken = (token: string, total: number): string => `${token} path=${'a'.repeat(total - token.length - 1 - 5 - 1)}\n`;
+
+  it.each([['0x10', 16, 'hexadecimal'], ['+20', 20, 'a sign'], ['020', 20, 'a leading zero'], ['1e1', 10, 'an exponent']])('exits 2 for an extended header length written as %s (%s), the record being exactly as long as the number says', (token, total) => {
     const root = createFakeRepo(base);
-    writeFileSync(join(root, 'p.tgz'), makeTarball([{ name: 'package/a.js', content: 'x' }], { paxRaw: `${length} path=package/subject/x.js\n` }));
-    expect(runArchiveCli(root, ['--archive', join(root, 'p.tgz')]).code).toBe(2);
+    writeFileSync(join(root, 'p.tgz'), makeTarball([{ name: 'package/a.js', content: 'x' }], { paxRaw: paxToken(token, total) }));
+    const result = runArchiveCli(root, ['--archive', join(root, 'p.tgz')]);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('extended header');
+  });
+
+  it('accepts the same record with a plain decimal length', () => {
+    const root = createFakeRepo(base);
+    writeFileSync(join(root, 'p.tgz'), makeTarball([{ name: 'package/a.js', content: 'x' }], { paxRaw: paxToken('21', 21) }));
+    expect(runArchiveCli(root, ['--archive', join(root, 'p.tgz')]).code).toBe(0);
+  });
+
+  it('reads the name of a member in the old GNU layout without taking its time bytes for a path prefix', () => {
+    const bytes = makeTarball([{ name: 'package/a.js', content: 'x' }], { gnuMagic: true });
+    expect(readArchive(bytes).members).toEqual([{ path: 'package/a.js', isDirectory: false }]);
   });
 
   it('exits 2 for a member with an empty name', () => {

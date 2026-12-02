@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
-import { join } from 'node:path';
-import { readInside } from './contained.ts';
+import { dirname, join } from 'node:path';
+import { readInside, resolveInside } from './contained.ts';
 import { CheckCouldNotRun } from './errors.ts';
 import type { LicenceException } from './exceptions.ts';
 import type { ProjectLock } from './lockfile.ts';
@@ -10,6 +10,7 @@ import { isMap, parseYamlSubset } from './yaml-subset.ts';
 import type { Violation } from './violation.ts';
 
 const PATCH_EXTENSION = /\.(?:patch|diff)$/;
+const PATCH_VERSION_SUFFIX = /^(?:@[^/]*)?\.(?:patch|diff)$/;
 const MODIFYING_FIELDS = ['patchedDependencies', 'overrides'];
 const MAX_LIST_BYTES = 256 * 1024 * 1024;
 export const NATIVE_BINARY = /\.(?:node|so|dylib|dll)$/;
@@ -27,12 +28,12 @@ export function folderNamedAfter(path: string, name: string, lastIsFolder = fals
   return undefined;
 }
 
-const PARENT = /^@?[^@>\s]+(?:@[^>\s]+)?$/;
+const PARENT = /^@?[^@>\s]+(?:@[<>=~^]*[^<>=\s][^>\s]*)?$/;
 
 function childSelector(selector: string): string {
   let rest = selector;
   for (let index = rest.indexOf('>'); index !== -1; index = rest.indexOf('>', index + 1)) {
-    if (PARENT.test(rest.slice(0, index).trim())) {
+    if (PARENT.test(rest.slice(0, index)) && /[@A-Za-z_]/.test(rest.charAt(index + 1))) {
       rest = rest.slice(index + 1);
       index = -1;
     }
@@ -53,7 +54,9 @@ function listRepoFiles(root: string): string[] {
 }
 
 function isPresent(root: string, path: string): boolean {
+  const parent = dirname(path);
   try {
+    if (parent !== '.' && resolveInside(root, parent) === undefined) return false;
     lstatSync(join(root, path));
     return true;
   } catch (error) {
@@ -106,6 +109,10 @@ function workspaceFileProblems(root: string, names: readonly string[]): Violatio
   return violations;
 }
 
+function namesPatch(basename: string, name: string): boolean {
+  return [name.replaceAll('/', '__'), name.replaceAll('/', '+'), name].some((form) => basename.startsWith(form) && PATCH_VERSION_SUFFIX.test(basename.slice(form.length)));
+}
+
 function copyProblems(files: readonly string[], names: readonly string[]): Violation[] {
   const violations: Violation[] = [];
   for (const name of names) {
@@ -114,7 +121,7 @@ function copyProblems(files: readonly string[], names: readonly string[]): Viola
     for (const path of files) {
       const copy = folderNamedAfter(path, name);
       if (copy !== undefined) copies.set(copy, [...(copies.get(copy) ?? []), path]);
-      if (PATCH_EXTENSION.test(path) && (path.split('/').at(-1) ?? '').includes(name.split('/').at(-1) ?? name)) patches.push(path);
+      if (PATCH_EXTENSION.test(path) && namesPatch(path.split('/').at(-1) ?? path, name)) patches.push(path);
     }
     for (const [, paths] of copies) {
       const more = paths.length > 1 ? ` (and ${paths.length - 1} more)` : '';

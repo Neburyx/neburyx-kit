@@ -133,6 +133,29 @@ describe('declarations and links', () => {
     expect(result.err).toContain('which is not the workspace package named member');
   });
 
+  const aliasRepo = (specifier: string, memberName: string, memberVersion: string) => createFakeRepo({ packages: [subject], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/a': { devDependencies: { member: 'link:../b' }, specifiers: { member: specifier } } }, files: { 'packages/a/package.json': manifest({ devDependencies: { member: specifier } }), 'packages/b/package.json': JSON.stringify({ name: memberName, version: memberVersion }) } });
+
+  it.each([
+    ['workspace:other@*', 'other', '1.0.0'],
+    ['workspace:*', 'member', '3.1.0'],
+    ['workspace:^1.0.0', 'member', '1.2.0'],
+    ['workspace:~1.2.0', 'member', '1.2.9'],
+    ['workspace:1.0.0', 'member', '1.0.0'],
+  ])('accepts the workspace pin %s linked to a package named %s at %s', (specifier, memberName, memberVersion) => {
+    const result = runCli(aliasRepo(specifier, memberName, memberVersion));
+    expect(result.err).toBe('');
+  });
+
+  it.each([
+    ['workspace:2.0.0', 'member', '1.0.0'],
+    ['workspace:^2.0.0', 'member', '1.9.0'],
+    ['workspace:~1.2.0', 'member', '1.3.0'],
+    ['workspace:other@*', 'member', '1.0.0'],
+    ['workspace:>=1.0.0', 'member', '1.0.0'],
+  ])('exits 1 for the workspace pin %s linked to a package named %s at %s', (specifier, memberName, memberVersion) => {
+    expect(runCli(aliasRepo(specifier, memberName, memberVersion)).err).toContain('which is not the workspace package named');
+  });
+
   it('exits 2 for a snapshot that links a dependency to a path', () => {
     const text = "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      alpha:\n        specifier: 1.0.0\n        version: 1.0.0\n\npackages:\n  alpha@1.0.0: {}\n\nsnapshots:\n  alpha@1.0.0:\n    dependencies:\n      helper: link:../helper\n";
     const result = runCli(createFakeRepo({ packages: [subject], lockfile: text }));

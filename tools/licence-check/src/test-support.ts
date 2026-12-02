@@ -24,6 +24,7 @@ export interface FakeImporter {
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
   readonly optionalDependencies?: Readonly<Record<string, string>>;
+  readonly specifiers?: Readonly<Record<string, string>>;
   readonly resolved?: Readonly<Record<string, string>>;
 }
 
@@ -66,7 +67,7 @@ function lockfileText(repo: FakeRepo): string {
     const groups = (['dependencies', 'optionalDependencies', 'devDependencies'] as const).flatMap((group) => {
       const entries = Object.entries(importer[group] ?? {});
       if (entries.length === 0) return [];
-      return [`    ${group}:`, ...entries.flatMap(([name, version]) => [`      '${name}':`, `        specifier: ${specifierOf(version)}`, `        version: ${importer.resolved?.[name] ?? version}`])];
+      return [`    ${group}:`, ...entries.flatMap(([name, version]) => [`      '${name}':`, `        specifier: ${importer.specifiers !== undefined && Object.hasOwn(importer.specifiers, name) ? importer.specifiers[name] : specifierOf(version)}`, `        version: ${importer.resolved !== undefined && Object.hasOwn(importer.resolved, name) ? importer.resolved[name] : version}`])];
     });
     return groups.length > 0 ? [`  ${path}:`, ...groups] : [`  ${path}: {}`];
   });
@@ -90,8 +91,8 @@ function specifierOf(version: string): string {
   return version.startsWith('link:') ? 'workspace:*' : (version.split('(')[0] ?? version);
 }
 
-function withoutPeers(group: Readonly<Record<string, string>> | undefined): Record<string, string> {
-  return Object.fromEntries(Object.entries(group ?? {}).map(([name, version]) => [name, specifierOf(version)]));
+function withoutPeers(group: Readonly<Record<string, string>> | undefined, specifiers: Readonly<Record<string, string>> = {}): Record<string, string> {
+  return Object.fromEntries(Object.entries(group ?? {}).map(([name, version]) => [name, Object.hasOwn(specifiers, name) ? specifiers[name] : specifierOf(version)]));
 }
 
 export function createFakeRepo(repo: FakeRepo): string {
@@ -121,7 +122,7 @@ export function createFakeRepo(repo: FakeRepo): string {
   const importers = repo.importers ?? { '.': { devDependencies: Object.fromEntries(repo.packages.slice(0, 1).map((entry) => [entry.name, entry.version])) } };
   for (const [path, importer] of Object.entries(importers)) {
     const manifestPath = path === '.' ? 'package.json' : `${path}/package.json`;
-    if (repo.files?.[manifestPath] === undefined && repo.withoutManifests?.includes(path) !== true) write(root, manifestPath, JSON.stringify({ name: 'fixture', dependencies: withoutPeers(importer.dependencies), optionalDependencies: withoutPeers(importer.optionalDependencies), devDependencies: withoutPeers(importer.devDependencies) }));
+    if (repo.files?.[manifestPath] === undefined && repo.withoutManifests?.includes(path) !== true) write(root, manifestPath, JSON.stringify({ name: 'fixture', dependencies: withoutPeers(importer.dependencies, importer.specifiers), optionalDependencies: withoutPeers(importer.optionalDependencies, importer.specifiers), devDependencies: withoutPeers(importer.devDependencies, importer.specifiers) }));
   }
   for (const [path, content] of Object.entries(repo.files ?? {})) write(root, path, content);
   write(root, 'config/notice-header.txt', repo.noticeHeaderFile ?? NOTICE_HEADER);
@@ -181,6 +182,7 @@ export interface TarOptions {
   readonly badSize?: boolean;
   readonly danglingLongName?: boolean;
   readonly paxRaw?: string;
+  readonly gnuMagic?: boolean;
 }
 
 function paxRecord(bodies: string | readonly string[]): Buffer {
@@ -201,6 +203,11 @@ export function makeTarball(members: readonly TarMember[], options: TarOptions =
     } else {
       parts.push(header(member.name, content.length, member.type ?? '0'), padded(content));
     }
+  }
+  if (options.gnuMagic === true && parts[0] !== undefined) {
+    parts[0].write('ustar  \0', 257, 'latin1');
+    parts[0].write('14123456712 14123456712 ', 345, 'latin1');
+    seal(parts[0]);
   }
   if (options.badChecksum === true && parts[0] !== undefined) parts[0].write('0000000\0', 148);
   if (options.badSize === true && parts[0] !== undefined) {

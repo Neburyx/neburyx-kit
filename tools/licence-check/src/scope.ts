@@ -24,9 +24,10 @@ export function classifyScopes(lock: ProjectLock, peerNames: ReadonlyMap<string,
   const rootImporter = lock.importers.get('.');
   const peerRoots = [...peerNames].flatMap(([path, names]) => {
     const own = lock.importers.get(path);
-    const sources = [own, peersFromRoot ? rootImporter : undefined].filter((importer) => importer !== undefined);
     return [...names].flatMap((name) => {
-      const found = sources.map((importer) => [...importer.production, ...importer.development].find((key) => identityOfKey(key).name === name)).find((key) => key !== undefined);
+      const binding = own?.pins.get(name);
+      const source = binding !== undefined ? own : peersFromRoot ? rootImporter : undefined;
+      const found = source === undefined ? undefined : [...source.production, ...source.development].find((key) => identityOfKey(key).name === name);
       return found === undefined ? [] : [{ key: found, root: `${path} (peer)` }];
     });
   });

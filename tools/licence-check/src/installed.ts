@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { readInside, resolveInside } from './contained.ts';
 import { CheckCouldNotRun } from './errors.ts';
 import { identityOfKey, type ProjectLock } from './lockfile.ts';
@@ -25,6 +25,7 @@ interface StoreSettings {
   readonly storePath: string;
   readonly maxLength: number;
   readonly skipped: ReadonlySet<string>;
+  readonly publicHoists: ReadonlySet<string>;
 }
 
 export function storeFolderName(key: string, maxLength: number): string {
@@ -51,7 +52,14 @@ function readSettings(root: string): StoreSettings {
   if (parsed['nodeLinker'] !== 'isolated') throw new CheckCouldNotRun('the install does not use the isolated node linker, which the install reader requires');
   const { virtualStoreDir, virtualStoreDirMaxLength, skipped } = parsed;
   if (typeof virtualStoreDir !== 'string' || typeof virtualStoreDirMaxLength !== 'number' || !Array.isArray(skipped)) throw new CheckCouldNotRun('node_modules/.modules.yaml lacks the store settings the install reader needs');
-  return { storePath: `node_modules/${virtualStoreDir}`, maxLength: virtualStoreDirMaxLength, skipped: new Set(skipped.filter((entry): entry is string => typeof entry === 'string')) };
+  const hoisted = parsed['hoistedDependencies'];
+  const publicHoists = new Set<string>();
+  if (isRecord(hoisted)) {
+    for (const aliases of Object.values(hoisted)) {
+      if (isRecord(aliases)) for (const [alias, visibility] of Object.entries(aliases)) if (visibility === 'public') publicHoists.add(alias);
+    }
+  }
+  return { storePath: `node_modules/${virtualStoreDir}`, maxLength: virtualStoreDirMaxLength, skipped: new Set(skipped.filter((entry): entry is string => typeof entry === 'string')), publicHoists };
 }
 
 export function normaliseLicence(manifest: Record<string, unknown>): string | undefined {
@@ -79,8 +87,17 @@ function readManifest(root: string, path: string): Record<string, unknown> | und
   return parsed;
 }
 
-function expectedStoreFolders(lock: ProjectLock, settings: StoreSettings): string[] {
-  return [...lock.snapshots.keys()].map((key) => storeFolderName(key, settings.maxLength));
+function packageRoot(store: string, key: string, name: string, maxLength: number): string {
+  return join(store, storeFolderName(key, maxLength), 'node_modules', ...name.split('/'));
+}
+
+function expectedRoots(lock: ProjectLock, store: string, maxLength: number): Map<string, Set<string>> {
+  const roots = new Map<string, Set<string>>();
+  for (const key of lock.snapshots.keys()) {
+    const name = identityOfKey(key).name;
+    roots.set(name, (roots.get(name) ?? new Set<string>()).add(packageRoot(store, key, name, maxLength)));
+  }
+  return roots;
 }
 
 function listStoreFolders(root: string, storePath: string): string[] {
@@ -108,33 +125,52 @@ function installedLabel(root: string, storePath: string, folder: string): string
   return folder;
 }
 
+function scopedNames(root: string, modulesPath: string): string[] {
+  const modules = resolveInside(root, modulesPath);
+  if (modules === undefined) return [];
+  return readdirSync(modules).filter((entry) => !entry.startsWith('.')).flatMap((entry) => {
+    const scopeFolder = entry.startsWith('@') && !lstatSync(join(modules, entry)).isSymbolicLink() ? resolveInside(root, `${modulesPath}/${entry}`) : undefined;
+    return scopeFolder === undefined ? [entry] : readdirSync(scopeFolder).map((inner) => `${entry}/${inner}`);
+  });
+}
+
 function directModuleViolations(root: string, lock: ProjectLock, folders: readonly string[], settings: StoreSettings): Violation[] {
-  const storePath = settings.storePath;
   const violations: Violation[] = [];
-  const store = resolveInside(root, storePath);
-  const workspaceRoots = folders.filter((folder) => folder !== '.').flatMap((folder) => resolveInside(root, folder) ?? []);
+  const store = resolveInside(root, settings.storePath) ?? join(realpathSync(root), settings.storePath);
+  const roots = expectedRoots(lock, store, settings.maxLength);
+  const workspaceRoots = new Set(folders.filter((folder) => folder !== '.').flatMap((folder) => resolveInside(root, folder) ?? []));
   for (const folder of folders) {
     const modulesPath = folder === '.' ? 'node_modules' : `${folder}/node_modules`;
-    const modules = resolveInside(root, modulesPath);
-    if (modules === undefined) continue;
-    for (const entry of readdirSync(modules)) {
-      if (entry.startsWith('.') || `${modulesPath}/${entry}` === storePath) continue;
-      const scopeFolder = entry.startsWith('@') && !lstatSync(join(modules, entry)).isSymbolicLink() ? resolveInside(root, `${modulesPath}/${entry}`) : undefined;
-      const names = scopeFolder !== undefined ? readdirSync(scopeFolder).map((inner) => `${entry}/${inner}`) : [entry];
-      for (const name of names) {
-        const path = `${modulesPath}/${name}`;
-        if (!lstatSync(join(root, path)).isSymbolicLink()) {
-          violations.push({ subject: name, message: `is installed in ${modulesPath} but is not in the lockfile` });
-          continue;
-        }
-        const target = resolveInside(root, path);
-        const isWorkspaceLink = target !== undefined && workspaceRoots.some((workspace) => target === workspace || target.startsWith(`${workspace}${sep}`));
-        if (isWorkspaceLink) continue;
-        const resolved = lock.importers.get(folder)?.pins.get(name)?.resolved;
-        const declaredFolder = resolved === undefined ? undefined : `${store ?? ''}${sep}${storeFolderName(`${name}@${resolved}`, settings.maxLength)}${sep}`;
-        const linksIntoExpected = target !== undefined && (declaredFolder !== undefined ? target.startsWith(declaredFolder) : expectedStoreFolders(lock, settings).some((expected) => target.startsWith(`${store ?? ''}${sep}${expected}${sep}`)));
-        if (!linksIntoExpected) violations.push({ subject: name, message: `is linked in ${modulesPath} to something other than the store folder the lockfile resolves for it, or a workspace package` });
+    for (const name of scopedNames(root, modulesPath)) {
+      const path = `${modulesPath}/${name}`;
+      if (path === settings.storePath) continue;
+      if (!lstatSync(join(root, path)).isSymbolicLink()) {
+        violations.push({ subject: name, message: `is installed in ${modulesPath} but is not in the lockfile` });
+        continue;
       }
+      const target = resolveInside(root, path);
+      if (target === undefined || workspaceRoots.has(target)) continue;
+      const resolved = lock.importers.get(folder)?.pins.get(name)?.resolved;
+      const isExpected = resolved !== undefined ? target === packageRoot(store, `${name}@${resolved}`, name, settings.maxLength) : settings.publicHoists.has(name) && roots.get(name)?.has(target) === true;
+      if (!isExpected) violations.push({ subject: name, message: `is linked in ${modulesPath} to something other than the package the lockfile resolves for it${resolved === undefined ? ' (it is not declared by the importer or recorded as a public hoist)' : ''}, or a workspace package` });
+    }
+  }
+  return violations;
+}
+
+function snapshotModuleViolations(root: string, lock: ProjectLock, settings: StoreSettings): Violation[] {
+  const violations: Violation[] = [];
+  const store = resolveInside(root, settings.storePath);
+  if (store === undefined) return violations;
+  const roots = expectedRoots(lock, store, settings.maxLength);
+  for (const snapshot of lock.snapshots.values()) {
+    const own = identityOfKey(snapshot.key).name;
+    const modulesPath = `${settings.storePath}/${storeFolderName(snapshot.key, settings.maxLength)}/node_modules`;
+    for (const name of scopedNames(root, modulesPath)) {
+      if (name === own) continue;
+      const path = `${modulesPath}/${name}`;
+      const target = lstatSync(join(root, path)).isSymbolicLink() ? resolveInside(root, path) : undefined;
+      if (target === undefined || roots.get(name)?.has(target) !== true) violations.push({ subject: `${name} in ${snapshot.key}`, message: 'is installed inside the store folder but is not a package the lockfile lists' });
     }
   }
   return violations;
@@ -170,6 +206,6 @@ export function readInstalledTree(root: string, lock: ProjectLock, folders: read
   for (const folder of listStoreFolders(root, settings.storePath)) {
     if (!expectedFolders.has(folder)) violations.push({ subject: installedLabel(root, settings.storePath, folder), message: 'is installed but is not in the lockfile' });
   }
-  violations.push(...directModuleViolations(root, lock, folders, settings));
+  violations.push(...directModuleViolations(root, lock, folders, settings), ...snapshotModuleViolations(root, lock, settings));
   return { installed, skipped: settings.skipped, violations };
 }
