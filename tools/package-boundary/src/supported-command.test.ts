@@ -37,9 +37,17 @@ function disposableWorkspace(sourceFiles: Record<string, string>): string {
   return root;
 }
 
-function runRootTests(root: string): { status: number | null; output: string } {
-  const result = spawnSync(process.execPath, [vitestBinary, 'run'], { cwd: root, encoding: 'utf8' });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+// Hosted CI turns colour on, which splits text such as "Test Files  1 passed (1)" with escape codes.
+const ansiEscape = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g');
+
+function runRootTests(root: string, colour = false): { status: number | null; output: string } {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.NO_COLOR;
+  delete env.FORCE_COLOR;
+  if (colour) env.FORCE_COLOR = '1';
+  else env.NO_COLOR = '1';
+  const result = spawnSync(process.execPath, [vitestBinary, 'run'], { cwd: root, encoding: 'utf8', env });
+  return { status: result.status, output: `${result.stdout}${result.stderr}`.replace(ansiEscape, '') };
 }
 
 describe('the root test command with the unmodified template', () => {
@@ -53,6 +61,12 @@ describe('the root test command with the unmodified template', () => {
 
   it('passes when the package stays inside its boundary', () => {
     const result = runRootTests(disposableWorkspace({ 'src/index.ts': 'export const value = 1;' }));
+    expect(result.status).toBe(0);
+    expect(result.output).toContain('Test Files  1 passed (1)');
+  });
+
+  it('passes with coloured child output, as on hosted CI', () => {
+    const result = runRootTests(disposableWorkspace({ 'src/index.ts': 'export const value = 1;' }), true);
     expect(result.status).toBe(0);
     expect(result.output).toContain('Test Files  1 passed (1)');
   });
