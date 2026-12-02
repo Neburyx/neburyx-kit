@@ -1,0 +1,6 @@
+{
+  "operation": "find",
+  "parameters": {
+    "query": "MATCH (n) RETURN n"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "operation": "list_links",
+  "parameters": {
+    "limit": 3
+  },
+  "version": "1.2.0",
+  "limits": {
+    "pageSize": 50,
+    "deadlineMs": 2000
+  },
+  "continuation": "abc"
+}

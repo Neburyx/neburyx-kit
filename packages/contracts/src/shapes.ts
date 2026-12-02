@@ -1,4 +1,6 @@
 import type { z } from 'zod';
+import { checkReadResult, operationDescriptorSchema, readRequestSchema, readResultSchema } from './reader.ts';
+import { checkEmbeddedSchema } from './json-schema-subset.ts';
 import { analysisResultSchema, checkAnalysisResult, checkInputCoverage, findingSchema, inputCoverageSchema } from './analysis.ts';
 import { checkDescriptorSchemas, toolDescriptorSchema, toolResultSchema } from './tool.ts';
 import { checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
@@ -45,6 +47,9 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'input-coverage': defineShape(inputCoverageSchema, checkInputCoverage),
   finding: defineShape(findingSchema),
   'analysis-result': defineShape(analysisResultSchema, checkAnalysisResult),
+  'operation-descriptor': defineShape(operationDescriptorSchema, (value) => checkEmbeddedSchema(value.parameters).map((issue) => ({ code: issue.code, path: `parameters.${issue.path}` }))),
+  'read-request': defineShape(readRequestSchema),
+  'read-result': defineShape(readResultSchema, checkReadResult),
   citation: defineShape(citationSchema),
   'ranked-value': defineShape(rankedValueSchema),
   'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),

@@ -63,7 +63,7 @@ export function checkToolResult(descriptor: ToolDescriptor, result: ToolResult):
   const issues: SemanticIssue[] = [];
   const compiled = compileEmbeddedSchema(descriptor.outputSchema);
   if (!compiled.ok) issues.push({ code: 'output-schema-unsupported', path: 'outputSchema' });
-  else if (!compiled.check(result.output)) issues.push({ code: 'output-schema-mismatch', path: 'output' });
+  else if (!compiled.compiled.check(result.output)) issues.push({ code: 'output-schema-mismatch', path: 'output' });
   if ((descriptor.kind === 'read' || descriptor.kind === 'analysis') && result.citations.length === 0) issues.push({ code: 'citations-required', path: 'citations' });
   return issues;
 }

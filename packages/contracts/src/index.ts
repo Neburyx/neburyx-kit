@@ -26,3 +26,5 @@ export { COST_CLASSES, NAME_PATTERN, SEMVER_PATTERN, STABLE_CODE_PATTERN, TOOL_K
 export type { CostClass, ToolDescriptor, ToolKind, ToolResult } from './tool.ts';
 export { LABEL_PATTERN, REFUSAL_CODES, SKIP_CODES, analysisResultSchema, checkAnalysisResult, checkInputCoverage, completionSchema, findingCountSchema, findingSchema, inputCoverageSchema, parseAnalysisResult, skippedSchema } from './analysis.ts';
 export type { AnalysisResult, Completion, Finding, InputCoverage, RefusalCode, SkipCode } from './analysis.ts';
+export { RegistrationError, checkReadResult, createOperationRegistry, operationDescriptorSchema, parseReadRequest, parseReadResult, readRequestSchema, readResultSchema } from './reader.ts';
+export type { CheckCode, CheckResult, OperationDescriptor, OperationRegistry, ReadRequest, ReadResult, Reader, RegistrationErrorCode } from './reader.ts';

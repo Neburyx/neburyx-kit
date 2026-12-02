@@ -1,0 +1,9 @@
+{
+  "operation": "list_links",
+  "parameters": {
+    "limit": 3
+  },
+  "limits": {
+    "pageSize": 0
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "status": "ok",
+  "elements": [
+    {
+      "kind": "other"
+    }
+  ],
+  "coverage": {
+    "scope": "page",
+    "retrieved": {
+      "quality": "exact",
+      "scope": "page",
+      "value": 20
+    },
+    "notRetrieved": {
+      "quality": "estimated",
+      "scope": "not-retrieved",
+      "value": 100
+    },
+    "uncounted": 0
+  }
+}

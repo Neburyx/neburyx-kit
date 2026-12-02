@@ -1,0 +1,6 @@
+{
+  "operation": "list_links",
+  "parameters": {
+    "limit": 3
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "status": "ok",
+  "elements": [
+    {
+      "ref": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-a",
+        "from": "node-a",
+        "to": "node-b",
+        "stableId": "r1"
+      },
+      "from": {
+        "sourceId": "s1",
+        "entityType": "node-a",
+        "stableId": "a1"
+      },
+      "to": {
+        "sourceId": "s1",
+        "entityType": "node-b",
+        "stableId": "b1"
+      },
+      "direction": "directed",
+      "observedAt": "2026-01-02T03:04:05Z",
+      "amount": {
+        "value": "12.5",
+        "unit": "unit-a"
+      }
+    }
+  ],
+  "coverage": {
+    "scope": "page",
+    "retrieved": {
+      "quality": "exact",
+      "scope": "page",
+      "value": 20
+    },
+    "notRetrieved": {
+      "quality": "estimated",
+      "scope": "not-retrieved",
+      "value": 100
+    },
+    "uncounted": 0
+  }
+}

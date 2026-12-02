@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { isJsonValue } from './json.ts';
 
 export const SUPPORTED_SCHEMA_KEYWORDS = [
@@ -148,12 +147,101 @@ export function checkEmbeddedSchema(document: unknown): SchemaIssue[] {
   return issues;
 }
 
-export type CompiledSchema = (value: unknown) => boolean;
+export interface CompiledSchema {
+  /** Whether a value meets the schema. */
+  readonly check: (value: unknown) => boolean;
+  /** The path of the first place a value fails the schema (empty for the root), or `undefined` when it meets it. Never the value. */
+  readonly firstIssuePath: (value: unknown) => string | undefined;
+}
+
+function deepEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => deepEqual(item, right[index]));
+  }
+  const leftKeys = Object.keys(left);
+  const rightRecord = right as Record<string, unknown>;
+  return leftKeys.length === Object.keys(right).length && leftKeys.every((key) => key in rightRecord && deepEqual((left as Record<string, unknown>)[key], rightRecord[key]));
+}
+
+function hasType(type: string, value: unknown): boolean {
+  switch (type) {
+    case 'object':
+      return isRecord(value);
+    case 'array':
+      return Array.isArray(value);
+    case 'string':
+      return typeof value === 'string';
+    case 'number':
+      return typeof value === 'number' && Number.isFinite(value);
+    case 'integer':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'boolean':
+      return typeof value === 'boolean';
+    default:
+      return value === null;
+  }
+}
+
+const join = (path: string, part: string): string => (path === '' ? part : `${path}.${part}`);
+
+/** The path of the first place `value` fails `node`, or `undefined` when it meets it. Written for the supported keywords only; no value is read into a path. */
+function evaluate(node: Record<string, unknown>, value: unknown, root: unknown, path: string): string | undefined {
+  const valid = (schema: unknown): boolean => isRecord(schema) && evaluate(schema, value, root, path) === undefined;
+  const list = (key: string): unknown[] => (Array.isArray(node[key]) ? (node[key] as unknown[]) : []);
+  if (typeof node.$ref === 'string') {
+    const target = resolvePointer(root, node.$ref);
+    const inner = isRecord(target) ? evaluate(target, value, root, path) : path;
+    if (inner !== undefined) return inner;
+  }
+  if (typeof node.type === 'string' && !hasType(node.type, value)) return path;
+  if (Array.isArray(node.enum) && !node.enum.some((item) => deepEqual(item, value))) return path;
+  if ('const' in node && !deepEqual(node.const, value)) return path;
+  if (list('allOf').some((schema) => !valid(schema))) return path;
+  if (Array.isArray(node.anyOf) && !node.anyOf.some((schema) => valid(schema))) return path;
+  if (Array.isArray(node.oneOf) && node.oneOf.filter((schema) => valid(schema)).length !== 1) return path;
+  if (typeof value === 'number') {
+    if (typeof node.minimum === 'number' && value < node.minimum) return path;
+    if (typeof node.maximum === 'number' && value > node.maximum) return path;
+    if (typeof node.exclusiveMinimum === 'number' && value <= node.exclusiveMinimum) return path;
+    if (typeof node.exclusiveMaximum === 'number' && value >= node.exclusiveMaximum) return path;
+  }
+  if (typeof value === 'string') {
+    const length = [...value].length;
+    if (typeof node.minLength === 'number' && length < node.minLength) return path;
+    if (typeof node.maxLength === 'number' && length > node.maxLength) return path;
+    if (typeof node.pattern === 'string' && !new RegExp(node.pattern, 'u').test(value)) return path;
+  }
+  if (Array.isArray(value)) {
+    if (typeof node.minItems === 'number' && value.length < node.minItems) return path;
+    if (typeof node.maxItems === 'number' && value.length > node.maxItems) return path;
+    if (isRecord(node.items)) {
+      for (const [index, item] of value.entries()) {
+        const failing = evaluate(node.items, item, root, join(path, String(index)));
+        if (failing !== undefined) return failing;
+      }
+    }
+  }
+  if (isRecord(value)) {
+    const properties = isRecord(node.properties) ? node.properties : {};
+    for (const key of list('required')) if (typeof key === 'string' && !(key in value)) return join(path, key);
+    for (const [key, item] of Object.entries(value)) {
+      const schema = key in properties ? properties[key] : node.additionalProperties;
+      if (schema === false) return join(path, key);
+      if (isRecord(schema)) {
+        const failing = evaluate(schema, item, root, join(path, key));
+        if (failing !== undefined) return failing;
+      }
+    }
+  }
+  return undefined;
+}
 
 /** Compiles a schema inside the supported subset into a checker with no code generation, or returns the issues that kept it out. */
-export function compileEmbeddedSchema(document: unknown): { readonly ok: true; readonly check: CompiledSchema } | { readonly ok: false; readonly issues: SchemaIssue[] } {
+export function compileEmbeddedSchema(document: unknown): { readonly ok: true; readonly compiled: CompiledSchema } | { readonly ok: false; readonly issues: SchemaIssue[] } {
   const issues = checkEmbeddedSchema(document);
   if (issues.length > 0 || !isRecord(document)) return { ok: false, issues };
-  const compiled = z.fromJSONSchema(document);
-  return { ok: true, check: (value) => isJsonValue(value) && compiled.safeParse(value).success };
+  const firstIssuePath = (value: unknown): string | undefined => (isJsonValue(value) ? evaluate(document, value, document, '') : '');
+  return { ok: true, compiled: { check: (value) => firstIssuePath(value) === undefined, firstIssuePath } };
 }

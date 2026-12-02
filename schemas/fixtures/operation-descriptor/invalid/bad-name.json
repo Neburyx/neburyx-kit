@@ -1,0 +1,17 @@
+{
+  "name": "List Links",
+  "version": "1.0.0",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "limit"
+    ],
+    "additionalProperties": false
+  }
+}

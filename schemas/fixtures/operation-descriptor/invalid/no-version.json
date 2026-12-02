@@ -1,0 +1,16 @@
+{
+  "name": "list_links",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "required": [
+      "limit"
+    ],
+    "additionalProperties": false
+  }
+}
