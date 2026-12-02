@@ -1,0 +1,28 @@
+# One line per allowed use: <path> | <entry> | <reason>
+# The reason is required. A line without one is refused.
+LICENSE | claim | the standard Apache-2.0 text, unchanged, uses the word in 'cross-claim'
+tools/vocabulary/expected-seed.txt | account | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | address | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | claim | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | claimant | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | customer | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | device | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | ip_address | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | merchant | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | phone | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | policy | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | repairer | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | transaction | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | vehicle | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | connects_from | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | filed_by | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | holds_account | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | initiated | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | involves_vehicle | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | lives_at | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | paid_to | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | reached_at | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | repaired_by | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | transferred_to | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | under_policy | the expected seed the word list is compared with
+tools/vocabulary/expected-seed.txt | uses_device | the expected seed the word list is compared with

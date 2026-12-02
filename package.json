@@ -1,0 +1,25 @@
+{
+  "name": "neburyx-kit",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:structure && pnpm check:vocabulary",
+    "check:structure": "node tools/package-boundary/src/structure-main.ts",
+    "check:vocabulary": "node tools/vocabulary/src/main.ts",
+    "check:hooks": "node tools/hooks-check/src/main.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.0.5"
+  }
+}

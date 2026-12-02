@@ -1,0 +1,8 @@
+#!/bin/sh
+HOOKS_DIR=$(cd "$(dirname "$0")" && pwd)
+. "$HOOKS_DIR/lib.sh"
+private_hook pre-push
+"$hook" "$@" || {
+  echo "neburyx-kit pre-push: the private hooks refused" >&2
+  exit 1
+}

@@ -1,0 +1,31 @@
+# Domain-pack words the libraries must not carry in code, prompts, copy or docs.
+# One entry per line. An entry with underscores (ip_address) matches only when written as
+# one identifier, in any case or style (IpAddress, ipAddress, IP-ADDRESS). A single word
+# matches as a whole word everywhere, prose included.
+# A neutral use of an ordinary word is allowed only through a reasoned line in
+# domain-words-allowlist.txt.
+account
+address
+claim
+claimant
+customer
+device
+ip_address
+merchant
+phone
+policy
+repairer
+transaction
+vehicle
+connects_from
+filed_by
+holds_account
+initiated
+involves_vehicle
+lives_at
+paid_to
+reached_at
+repaired_by
+transferred_to
+under_policy
+uses_device

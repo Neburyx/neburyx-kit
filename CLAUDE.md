@@ -1,0 +1,48 @@
+# CLAUDE.md — neburyx-kit
+
+Guidance for any Claude Code session in this repository.
+
+## What this repo is
+
+General-purpose AI and graph-analysis libraries under the `@neburyx-kit/` scope, Apache-2.0. Hosts use
+them through ports; a fork can extend them. The product repo `neburyx` is a read-only reference and is
+never edited from here.
+
+## Rules
+
+- **Core packages open no connection and read no file of their own.** Network clients live only in
+  `llm-providers`, which takes its destination and a resolved credential from the host and reads no
+  environment variable or file. The package-boundary check enforces this.
+- **No product imports.** No package imports or depends on a `@neburyx/*` package or reaches into the
+  product tree.
+- **Public-safe content only.** No private IDs or planning names, no organization, vendor or schema
+  names from anyone's field experience, no domain-pack words in code, prompts, copy or docs (the
+  vocabulary check enforces the word list in `config/`).
+- **Synthetic data only.** Fixtures are small and generated independently inside this repo. Never copy
+  benchmark data, exports or recordings from elsewhere.
+- **Dependencies** are pinned exactly and need a permissive licence.
+
+## Git
+
+- If a GitHub remote is created by the founder, it is private until the founder decides otherwise.
+- Commit only when asked. Do not push unless asked.
+- The founder authors every commit with the repo's configured `user.name` and `user.email`. Never pass
+  `--author`, never change the global git config, and add no co-author or AI attribution to a commit
+  message or pull request text.
+- Never force-push or rewrite pushed history without asking.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `pnpm check` | Lint, typecheck, unit suites, repo-structure check, vocabulary check (CI runs this) |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test` | The parts of `check` |
+| `pnpm check:structure` | Every package has a boundary test that calls the check |
+| `pnpm check:vocabulary` | Domain-pack words in tracked files; `--staged` and `--message <file>` are used by the hooks |
+| `pnpm check:hooks` | Local only: the hooks refuse private wording in a disposable repo |
+| `sh scripts/install-hooks.sh <path>` | Installs the hooks, with the private hooks folder given by local path |
+
+## Working here
+
+Match the style of the files around you: strict TypeScript, no `any`, no non-null assertions, named
+exports, tests with the code. Say plainly what was run and what was not.

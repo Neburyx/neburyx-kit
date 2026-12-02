@@ -1,0 +1,26 @@
+# The seed of config/domain-words.txt: the entity-type words and every relationship type of the two shipped packs.
+account
+address
+claim
+claimant
+customer
+device
+ip_address
+merchant
+phone
+policy
+repairer
+transaction
+vehicle
+connects_from
+filed_by
+holds_account
+initiated
+involves_vehicle
+lives_at
+paid_to
+reached_at
+repaired_by
+transferred_to
+under_policy
+uses_device
