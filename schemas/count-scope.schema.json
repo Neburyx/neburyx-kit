@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/count-scope",
+  "title": "Count scope",
+  "description": "What a count is over: a name, optionally followed by a colon and a detail.",
+  "type": "string",
+  "maxLength": 64,
+  "pattern": "^[a-z][a-z0-9-]*(:[A-Za-z0-9._-]+)?$"
+}

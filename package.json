@@ -18,6 +18,7 @@
     "check:hooks": "node tools/hooks-check/src/main.ts"
   },
   "devDependencies": {
+    "@neburyx-kit/contracts": "workspace:*",
     "@types/node": "24.19.2",
     "eslint": "10.14.0",
     "typescript": "6.0.3",
