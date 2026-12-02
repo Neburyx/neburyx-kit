@@ -30,3 +30,5 @@ export { RegistrationError, checkReadResult, createOperationRegistry, operationD
 export type { CheckCode, CheckResult, OperationDescriptor, OperationRegistry, ReadRequest, ReadResult, Reader, RegistrationErrorCode } from './reader.ts';
 export { AUDIT_RESULTS, EVENT_ID_PATTERN, MAX_AUDIT_SUBJECTS, MODEL_FAILURES, SHA256_PATTERN, auditDetailSchema, auditEventSchema, checkAuditEvent, modelCallRecordSchema, parseAuditEvent, parseModelCallRecord, usageSchema } from './audit.ts';
 export type { AuditDetail, AuditEvent, AuditResult, AuditSink, ModelCallRecord, ModelFailure } from './audit.ts';
+export { checkLookupResult, lookupItemSchema, lookupRequestSchema, lookupResultSchema, parseLookupRequest, parseLookupResult } from './lookup.ts';
+export type { LookupItem, LookupProvider, LookupRequest, LookupResult } from './lookup.ts';

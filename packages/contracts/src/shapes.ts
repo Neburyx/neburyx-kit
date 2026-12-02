@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { checkLookupResult, lookupRequestSchema, lookupResultSchema } from './lookup.ts';
 import { auditEventSchema, checkAuditEvent, modelCallRecordSchema } from './audit.ts';
 import { checkReadResult, operationDescriptorSchema, readRequestSchema, readResultSchema } from './reader.ts';
 import { checkEmbeddedSchema } from './json-schema-subset.ts';
@@ -53,6 +54,8 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'read-result': defineShape(readResultSchema, checkReadResult),
   'model-call-record': defineShape(modelCallRecordSchema),
   'audit-event': defineShape(auditEventSchema, checkAuditEvent),
+  'lookup-request': defineShape(lookupRequestSchema),
+  'lookup-result': defineShape(lookupResultSchema, checkLookupResult),
   citation: defineShape(citationSchema),
   'ranked-value': defineShape(rankedValueSchema),
   'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),

@@ -1,0 +1,11 @@
+{
+  "approvalId": "approval-1",
+  "subject": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "n1"
+  },
+  "parameters": {
+    "name": "x"
+  }
+}

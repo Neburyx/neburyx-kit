@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/lookup-request",
+  "title": "Lookup request",
+  "description": "What an external lookup is asked, bound to the host's record of the payload the investigator approved.",
+  "type": "object",
+  "properties": {
+    "approvalId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "subject": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "approvalId",
+    "kind",
+    "subject",
+    "parameters"
+  ],
+  "additionalProperties": false
+}

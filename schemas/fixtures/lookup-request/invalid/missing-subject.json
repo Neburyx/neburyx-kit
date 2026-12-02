@@ -1,0 +1,7 @@
+{
+  "approvalId": "approval-1",
+  "kind": "registry-check",
+  "parameters": {
+    "name": "x"
+  }
+}

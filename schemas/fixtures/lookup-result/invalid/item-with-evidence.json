@@ -1,0 +1,23 @@
+{
+  "status": "found",
+  "items": [
+    {
+      "origin": "external",
+      "provenance": {
+        "provider": "provider-a",
+        "retrievedAt": "2026-12-02T10:00:00Z"
+      },
+      "data": {
+        "status": "active"
+      },
+      "evidence": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-a",
+        "from": "node-a",
+        "to": "node-b",
+        "stableId": "r1"
+      }
+    }
+  ]
+}
