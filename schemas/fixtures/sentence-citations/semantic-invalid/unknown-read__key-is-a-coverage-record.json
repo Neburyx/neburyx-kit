@@ -1,0 +1,27 @@
+{
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c2"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "coverage",
+      "key": "c2",
+      "coverage": {
+        "scope": "page",
+        "retrieved": {
+          "quality": "exact",
+          "value": 2,
+          "scope": "page"
+        },
+        "notRetrieved": {
+          "quality": "unknown",
+          "scope": "not-retrieved"
+        },
+        "uncounted": 1
+      }
+    }
+  ]
+}

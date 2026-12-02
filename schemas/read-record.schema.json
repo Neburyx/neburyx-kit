@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/read-record",
+  "title": "Read record",
+  "description": "A read the host ran, with what it listed, or a coverage line that lists nothing and so cannot stand for an element.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "read"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "listed": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "https://neburyx-kit.example/schemas/element-ref"
+              },
+              {
+                "$ref": "https://neburyx-kit.example/schemas/evidence-ref"
+              }
+            ]
+          }
+        },
+        "coverage": {
+          "$ref": "https://neburyx-kit.example/schemas/coverage"
+        }
+      },
+      "required": [
+        "kind",
+        "key",
+        "listed",
+        "coverage"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "coverage"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coverage": {
+          "$ref": "https://neburyx-kit.example/schemas/coverage"
+        }
+      },
+      "required": [
+        "kind",
+        "key",
+        "coverage"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

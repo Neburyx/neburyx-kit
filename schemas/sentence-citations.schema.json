@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/sentence-citations",
+  "title": "Sentence citations",
+  "description": "The citations of one sentence and the read records they may name.",
+  "type": "object",
+  "properties": {
+    "citations": {
+      "type": "array",
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/citation"
+      }
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/read-record"
+      }
+    }
+  },
+  "required": [
+    "citations",
+    "reads"
+  ],
+  "additionalProperties": false
+}

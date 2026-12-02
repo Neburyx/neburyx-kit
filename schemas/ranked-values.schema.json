@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/ranked-values",
+  "title": "Ranked values",
+  "description": "The values of one element that a ranking may compare; text is the canonical text of each value's class.",
+  "type": "object",
+  "properties": {
+    "ref": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/ranked-value"
+      }
+    }
+  },
+  "required": [
+    "ref",
+    "values"
+  ],
+  "additionalProperties": false
+}

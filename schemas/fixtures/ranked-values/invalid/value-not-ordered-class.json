@@ -1,0 +1,15 @@
+{
+  "ref": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "n1"
+  },
+  "values": [
+    {
+      "key": "k",
+      "state": "present",
+      "dataClass": "boolean",
+      "text": "true"
+    }
+  ]
+}

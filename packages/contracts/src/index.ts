@@ -14,3 +14,7 @@ export { compareDateTimes, compareDates, compareLocalDateTimes, compareNumbers, 
 export { DIRECTIONS, INCOMPLETE_REASONS, MEMBER_DATA_STATES, checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, parseProjection, projectionSchema } from './projection.ts';
 export type { AggregateMember, IncompleteLink, Projection, ProjectionEdge } from './projection.ts';
 export { derivedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';
+export { checkRankedValues, checkSentenceCitations, citationSchema, parseCitation, parseRankedValues, parseSentenceCitations, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
+export type { Citation, RankedValues, ReadRecord, SentenceCitations } from './citation.ts';
+export { rankedValueSchema } from './values.ts';
+export type { RankedValue } from './values.ts';

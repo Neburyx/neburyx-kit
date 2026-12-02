@@ -1,0 +1,42 @@
+{
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c7"
+    }
+  ],
+  "reads": [
+    {
+      "kind": "read",
+      "key": "c1",
+      "listed": [
+        {
+          "sourceId": "s1",
+          "entityType": "node-a",
+          "stableId": "n1"
+        },
+        {
+          "form": "stored",
+          "sourceId": "s1",
+          "type": "rel-a",
+          "from": "node-a",
+          "to": "node-b",
+          "stableId": "r1"
+        }
+      ],
+      "coverage": {
+        "scope": "page",
+        "retrieved": {
+          "quality": "exact",
+          "value": 2,
+          "scope": "page"
+        },
+        "notRetrieved": {
+          "quality": "unknown",
+          "scope": "not-retrieved"
+        },
+        "uncounted": 1
+      }
+    }
+  ]
+}

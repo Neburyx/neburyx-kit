@@ -1,8 +1,9 @@
 import type { z } from 'zod';
+import { checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { countLabelSchema, countScopeSchema } from './count.ts';
 import { checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, projectionSchema } from './projection.ts';
-import { amountSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
+import { amountSchema, rankedValueSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
 import { aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';
 
 export interface SemanticIssue {
@@ -37,6 +38,11 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'stored-evidence-ref': defineShape(storedEvidenceRefSchema),
   'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
   amount: defineShape(amountSchema),
+  citation: defineShape(citationSchema),
+  'ranked-value': defineShape(rankedValueSchema),
+  'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),
+  'read-record': defineShape(readRecordSchema),
+  'sentence-citations': defineShape(sentenceCitationsSchema, checkSentenceCitations),
   'derived-evidence-ref': defineShape(derivedEvidenceRefSchema),
   'via-evidence-ref': defineShape(viaEvidenceRefSchema),
   edge: defineShape(edgeSchema, checkEdge),

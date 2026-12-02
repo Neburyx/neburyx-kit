@@ -27,17 +27,21 @@ const key = z.string().min(1);
  * A value of a property of an element. A `present` value carries its text in the canonical form of its class; a `masked` or `unavailable` value
  * carries nothing, so it can never be read or compared as a value.
  */
-export const propertyValueSchema = z.union([
-  z.strictObject({ key, state: z.literal('masked') }),
-  z.strictObject({ key, state: z.literal('unavailable') }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('number'), text: z.string().regex(new RegExp(NUMBER_PATTERN)) }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('boolean'), text: z.enum(['true', 'false']) }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('date'), text: z.string().regex(new RegExp(DATE_PATTERN)) }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('dateTime'), text: z.string().regex(new RegExp(INSTANT_PATTERN)) }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('localDateTime'), text: z.string().regex(new RegExp(LOCAL_DATE_TIME_PATTERN)) }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['text', 'other']), text: z.string() }),
-  z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['time', 'localTime', 'duration', 'point', 'list']), text: z.string().min(1) }),
-]);
+const maskedValue = z.strictObject({ key, state: z.literal('masked') });
+const unavailableValue = z.strictObject({ key, state: z.literal('unavailable') });
+const numberValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('number'), text: z.string().regex(new RegExp(NUMBER_PATTERN)) });
+const booleanValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('boolean'), text: z.enum(['true', 'false']) });
+const dateValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('date'), text: z.string().regex(new RegExp(DATE_PATTERN)) });
+const dateTimeValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('dateTime'), text: z.string().regex(new RegExp(INSTANT_PATTERN)) });
+const localDateTimeValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('localDateTime'), text: z.string().regex(new RegExp(LOCAL_DATE_TIME_PATTERN)) });
+const freeTextValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['text', 'other']), text: z.string() });
+const otherClassValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['time', 'localTime', 'duration', 'point', 'list']), text: z.string().min(1) });
+
+export const propertyValueSchema = z.union([maskedValue, unavailableValue, numberValue, booleanValue, dateValue, dateTimeValue, localDateTimeValue, freeTextValue, otherClassValue]);
+
+/** A value a ranking statement can rest on: the classes that have an order (`text` and `other` are carried for display and equality and are never ordered). */
+export const rankedValueSchema = z.union([maskedValue, unavailableValue, numberValue, dateValue, dateTimeValue, localDateTimeValue, freeTextValue]);
+export type RankedValue = z.infer<typeof rankedValueSchema>;
 export type PropertyValue = z.infer<typeof propertyValueSchema>;
 
 /** One element of a projection: its reference, the role the host gave it from its mapping (none when unmapped) and its values. */

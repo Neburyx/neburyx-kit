@@ -1,0 +1,8 @@
+{
+  "kind": "element",
+  "ref": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "n1"
+  }
+}

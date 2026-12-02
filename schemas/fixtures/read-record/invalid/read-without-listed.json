@@ -1,0 +1,17 @@
+{
+  "kind": "read",
+  "key": "c1",
+  "coverage": {
+    "scope": "page",
+    "retrieved": {
+      "quality": "exact",
+      "value": 2,
+      "scope": "page"
+    },
+    "notRetrieved": {
+      "quality": "unknown",
+      "scope": "not-retrieved"
+    },
+    "uncounted": 1
+  }
+}
