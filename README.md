@@ -37,8 +37,8 @@ pnpm check:hooks
 
 | Folder | Holds |
 |---|---|
-| `packages/` | The libraries, each under the `@neburyx-kit/` scope |
-| `schemas/` | JSON Schema sources for the shared contracts |
+| `packages/` | The libraries, each under the `@neburyx-kit/` scope. `packages/contracts` holds the shared contracts: bindings, semantic checks and ports (see its [README](packages/contracts/README.md)) |
+| `schemas/` | JSON Schema sources and fixtures for the shared contracts, listed in its [README](schemas/README.md) |
 | `examples/` | Runnable examples that use the libraries with no product code |
 | `tools/` | Repo tooling: the package-boundary check, the vocabulary check, the licence check and the hook checks |
 | `config/` | The domain-word list and its allowlist, the refused package names, the licence exceptions and the NOTICE header baseline |

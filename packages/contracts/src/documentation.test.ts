@@ -1,0 +1,73 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import * as api from './index.ts';
+import { SCHEMAS_FOLDER } from './testing/schema-files.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const packageFolder = join(here, '..');
+const repositoryRoot = join(packageFolder, '..', '..');
+const read = (path: string): string => readFileSync(path, 'utf8');
+
+function typeExports(): string[] {
+  const index = read(join(here, 'index.ts'));
+  return [...index.matchAll(/export type \{([^}]*)\}/g)].flatMap((match) => (match[1] ?? '').split(',').map((name) => name.trim()).filter((name) => name !== ''));
+}
+
+/** The names the table of the README lists, one per row. */
+function listedNames(markdown: string, heading: string): string[] {
+  const section = markdown.split(heading)[1] ?? '';
+  return [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1] ?? '');
+}
+
+describe('the package README', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const exported = [...Object.keys(api), ...typeExports()].sort();
+
+  it('lists every value and type export, once', () => {
+    const listed = listedNames(readme, '## API reference');
+    expect(exported.filter((name) => !listed.includes(name))).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  it('names no export that does not exist', () => {
+    expect(listedNames(readme, '## API reference').filter((name) => !exported.includes(name))).toEqual([]);
+  });
+
+  it('holds no private ID, label or feature name', () => {
+    expect(readme).not.toMatch(/\b(EP|FE|DC|DD)-?\d/);
+  });
+});
+
+describe('the schemas README', () => {
+  const readme = read(join(SCHEMAS_FOLDER, 'README.md'));
+  const files = readdirSync(SCHEMAS_FOLDER).filter((name) => name.endsWith('.schema.json'));
+  const listed = listedNames(readme, '## Shapes');
+
+  it('lists every schema file and no other', () => {
+    expect(files.filter((name) => !listed.includes(name))).toEqual([]);
+    expect(listed.filter((name) => !files.includes(name))).toEqual([]);
+  });
+
+  it('has a fixture folder for every schema and none without one', () => {
+    const folders = readdirSync(join(SCHEMAS_FOLDER, 'fixtures')).filter((name) => statSync(join(SCHEMAS_FOLDER, 'fixtures', name)).isDirectory());
+    expect(files.map((name) => name.replace('.schema.json', '')).sort()).toEqual(folders.sort());
+  });
+});
+
+describe('the package metadata and the repository documents', () => {
+  const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
+
+  it('is Apache-2.0, a module, exports its entry point only and depends on zod only', () => {
+    expect(metadata.license).toBe('Apache-2.0');
+    expect(metadata.type).toBe('module');
+    expect(metadata.exports).toEqual({ '.': './src/index.ts' });
+    expect(Object.keys(metadata.dependencies as object)).toEqual(['zod']);
+  });
+
+  it('is named in the repository README and CLAUDE.md', () => {
+    expect(read(join(repositoryRoot, 'README.md'))).toContain('packages/contracts');
+    expect(read(join(repositoryRoot, 'CLAUDE.md'))).toContain('packages/contracts');
+  });
+});

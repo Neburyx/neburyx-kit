@@ -25,6 +25,10 @@ never edited from here.
   never vendored, modified or packed). A package pin is added only with the check: `pnpm check:licences` must pass, and
   `NOTICE` is kept in step with `pnpm licences:update`.
 
+- **The contracts are the shared language.** `packages/contracts` defines the shapes the other packages exchange: JSON Schema in `schemas/` is the source,
+  the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
+  binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.
+
 ## Git
 
 - If a GitHub remote is created by the founder, it is private until the founder decides otherwise.
