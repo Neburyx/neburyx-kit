@@ -1,0 +1,12 @@
+{
+  "model": "model-a",
+  "prompt": {
+    "id": "summary.v1",
+    "version": 2,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "usage": {
+    "state": "unknown"
+  },
+  "outcome": "ok"
+}

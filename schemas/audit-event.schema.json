@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/audit-event",
+  "title": "Audit event",
+  "description": "One neutral event for a model call, tool call or operation call. The result must follow the detail's outcome (a semantic rule).",
+  "type": "object",
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "at": {
+      "$ref": "https://neburyx-kit.example/schemas/instant"
+    },
+    "action": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "actorId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "traceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "result": {
+      "enum": [
+        "success",
+        "denied",
+        "partial",
+        "refused",
+        "failed"
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/element-ref"
+      }
+    },
+    "detail": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "model-call"
+            },
+            "record": {
+              "$ref": "https://neburyx-kit.example/schemas/model-call-record"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "tool-call"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?(\\+([0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*))?$"
+            },
+            "outcome": {
+              "enum": [
+                "ok",
+                "partial",
+                "refused",
+                "failed",
+                "denied"
+              ]
+            },
+            "elementsRead": {
+              "$ref": "https://neburyx-kit.example/schemas/count-label"
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "version",
+            "outcome"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "operation-call"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?(\\+([0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*))?$"
+            },
+            "outcome": {
+              "enum": [
+                "ok",
+                "partial",
+                "refused",
+                "failed",
+                "denied"
+              ]
+            },
+            "elementsRead": {
+              "$ref": "https://neburyx-kit.example/schemas/count-label"
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "version",
+            "outcome"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "eventId",
+    "at",
+    "action",
+    "actorId",
+    "traceId",
+    "result",
+    "detail"
+  ],
+  "additionalProperties": false
+}

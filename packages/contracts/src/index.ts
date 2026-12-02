@@ -28,3 +28,5 @@ export { LABEL_PATTERN, REFUSAL_CODES, SKIP_CODES, analysisResultSchema, checkAn
 export type { AnalysisResult, Completion, Finding, InputCoverage, RefusalCode, SkipCode } from './analysis.ts';
 export { RegistrationError, checkReadResult, createOperationRegistry, operationDescriptorSchema, parseReadRequest, parseReadResult, readRequestSchema, readResultSchema } from './reader.ts';
 export type { CheckCode, CheckResult, OperationDescriptor, OperationRegistry, ReadRequest, ReadResult, Reader, RegistrationErrorCode } from './reader.ts';
+export { AUDIT_RESULTS, EVENT_ID_PATTERN, MAX_AUDIT_SUBJECTS, MODEL_FAILURES, SHA256_PATTERN, auditDetailSchema, auditEventSchema, checkAuditEvent, modelCallRecordSchema, parseAuditEvent, parseModelCallRecord, usageSchema } from './audit.ts';
+export type { AuditDetail, AuditEvent, AuditResult, AuditSink, ModelCallRecord, ModelFailure } from './audit.ts';

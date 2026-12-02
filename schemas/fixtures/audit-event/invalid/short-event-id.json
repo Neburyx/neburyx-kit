@@ -1,0 +1,14 @@
+{
+  "eventId": "123e4567",
+  "at": "2026-12-02T10:00:00Z",
+  "action": "tool.call",
+  "actorId": "user:1",
+  "traceId": "trace-1",
+  "result": "success",
+  "detail": {
+    "kind": "tool-call",
+    "name": "count_items",
+    "version": "1.0.0",
+    "outcome": "ok"
+  }
+}
