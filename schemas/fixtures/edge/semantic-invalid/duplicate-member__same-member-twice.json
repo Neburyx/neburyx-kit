@@ -1,0 +1,56 @@
+{
+  "ref": {
+    "form": "aggregate",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": {
+      "sourceId": "s1",
+      "entityType": "node-a",
+      "stableId": "a1"
+    },
+    "to": {
+      "sourceId": "s1",
+      "entityType": "node-b",
+      "stableId": "b1"
+    }
+  },
+  "from": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "a1"
+  },
+  "to": {
+    "sourceId": "s1",
+    "entityType": "node-b",
+    "stableId": "b1"
+  },
+  "direction": "directed",
+  "memberCount": {
+    "quality": "estimated",
+    "value": 9,
+    "scope": "members"
+  },
+  "memberData": "partial",
+  "members": [
+    {
+      "ref": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-a",
+        "from": "node-a",
+        "to": "node-b",
+        "stableId": "r1"
+      }
+    },
+    {
+      "ref": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-a",
+        "from": "node-a",
+        "to": "node-b",
+        "stableId": "r1"
+      }
+    }
+  ]
+}

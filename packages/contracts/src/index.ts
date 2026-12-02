@@ -11,3 +11,6 @@ export type { AggregateEvidenceRef, ElementRef, EvidenceRef, StoredEvidenceRef }
 export { AMOUNT_PATTERN, DATE_PATTERN, INSTANT_PATTERN, LOCAL_DATE_TIME_PATTERN, NUMBER_PATTERN, UNIT_PATTERN, amountSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, parseAmount, parseInstant, parseNode, propertyValueSchema } from './values.ts';
 export type { Amount, ProjectionNode, PropertyValue } from './values.ts';
 export { compareDateTimes, compareDates, compareLocalDateTimes, compareNumbers, isValidDate, isValidInstant } from './temporal.ts';
+export { DIRECTIONS, INCOMPLETE_REASONS, MEMBER_DATA_STATES, checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, parseProjection, projectionSchema } from './projection.ts';
+export type { AggregateMember, IncompleteLink, Projection, ProjectionEdge } from './projection.ts';
+export { derivedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';

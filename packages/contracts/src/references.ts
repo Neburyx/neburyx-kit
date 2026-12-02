@@ -16,7 +16,7 @@ export type StoredEvidenceRef = z.infer<typeof storedEvidenceRefSchema>;
 export const aggregateEvidenceRefSchema = z.strictObject({ form: z.literal('aggregate'), sourceId: text, type: text, from: elementRefSchema, to: elementRefSchema });
 export type AggregateEvidenceRef = z.infer<typeof aggregateEvidenceRefSchema>;
 
-const derivedEvidenceRefSchema = z.strictObject({
+export const derivedEvidenceRefSchema = z.strictObject({
   form: z.literal('derived'),
   sourceId: text,
   ruleId: text,
@@ -27,7 +27,7 @@ const derivedEvidenceRefSchema = z.strictObject({
 });
 
 /** A link a host builds through an intermediary: the intermediary and the two stored legs that meet at it. */
-const viaEvidenceRefSchema = z.strictObject({ form: z.literal('via'), sourceId: text, intermediary: elementRefSchema, firstLeg: storedEvidenceRefSchema, secondLeg: storedEvidenceRefSchema });
+export const viaEvidenceRefSchema = z.strictObject({ form: z.literal('via'), sourceId: text, intermediary: elementRefSchema, firstLeg: storedEvidenceRefSchema, secondLeg: storedEvidenceRefSchema });
 
 /** The physical evidence an element or result rests on, in one of four forms. */
 export const evidenceRefSchema = z.discriminatedUnion('form', [storedEvidenceRefSchema, aggregateEvidenceRefSchema, derivedEvidenceRefSchema, viaEvidenceRefSchema]);

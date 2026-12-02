@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/edge",
+  "title": "Projection edge",
+  "description": "An edge of a projection. A stored, derived or value-carrying edge is one edge; an aggregate keeps its member count and says how much of its member data was read.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "oneOf": [
+            {
+              "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
+            },
+            {
+              "$ref": "https://neburyx-kit.example/schemas/derived-evidence-ref"
+            },
+            {
+              "$ref": "https://neburyx-kit.example/schemas/via-evidence-ref"
+            }
+          ]
+        },
+        "from": {
+          "$ref": "https://neburyx-kit.example/schemas/element-ref"
+        },
+        "to": {
+          "$ref": "https://neburyx-kit.example/schemas/element-ref"
+        },
+        "direction": {
+          "enum": [
+            "directed",
+            "undirected"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observedAt": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "validFrom": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "validTo": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "amount": {
+          "$ref": "https://neburyx-kit.example/schemas/amount"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "https://neburyx-kit.example/schemas/property-value"
+          }
+        }
+      },
+      "required": [
+        "ref",
+        "from",
+        "to",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "https://neburyx-kit.example/schemas/aggregate-evidence-ref"
+        },
+        "from": {
+          "$ref": "https://neburyx-kit.example/schemas/element-ref"
+        },
+        "to": {
+          "$ref": "https://neburyx-kit.example/schemas/element-ref"
+        },
+        "direction": {
+          "enum": [
+            "directed",
+            "undirected"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observedAt": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "validFrom": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "validTo": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "amount": {
+          "$ref": "https://neburyx-kit.example/schemas/amount"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "https://neburyx-kit.example/schemas/property-value"
+          }
+        },
+        "observedFirst": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "observedLast": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        },
+        "memberCount": {
+          "$ref": "https://neburyx-kit.example/schemas/count-label"
+        },
+        "memberData": {
+          "enum": [
+            "none",
+            "partial",
+            "complete"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "https://neburyx-kit.example/schemas/member"
+          }
+        }
+      },
+      "required": [
+        "ref",
+        "from",
+        "to",
+        "direction",
+        "memberCount",
+        "memberData"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

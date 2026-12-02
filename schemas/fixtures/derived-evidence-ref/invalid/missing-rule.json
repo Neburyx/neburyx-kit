@@ -1,0 +1,15 @@
+{
+  "form": "derived",
+  "sourceId": "s1",
+  "ruleVersion": 1,
+  "from": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "a1"
+  },
+  "to": {
+    "sourceId": "s1",
+    "entityType": "node-b",
+    "stableId": "b1"
+  }
+}

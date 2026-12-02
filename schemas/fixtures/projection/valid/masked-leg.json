@@ -1,0 +1,47 @@
+{
+  "coverage": {
+    "scope": "input",
+    "retrieved": {
+      "quality": "exact",
+      "value": 4,
+      "scope": "input"
+    },
+    "notRetrieved": {
+      "quality": "exact",
+      "value": 0,
+      "scope": "not-retrieved"
+    },
+    "uncounted": 0
+  },
+  "nodes": [
+    {
+      "ref": {
+        "sourceId": "s1",
+        "entityType": "node-a",
+        "stableId": "a1"
+      },
+      "values": []
+    },
+    {
+      "ref": {
+        "sourceId": "s1",
+        "entityType": "node-b",
+        "stableId": "b1"
+      },
+      "values": []
+    }
+  ],
+  "edges": [],
+  "incompleteLinks": [
+    {
+      "intermediary": {
+        "sourceId": "s1",
+        "entityType": "node-m",
+        "stableId": "m1"
+      },
+      "reasons": [
+        "leg-masked"
+      ]
+    }
+  ]
+}

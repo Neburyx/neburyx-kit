@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/incomplete-link",
+  "title": "Incomplete link",
+  "description": "An intermediary the host could not turn into a value-carrying link, and why.",
+  "type": "object",
+  "properties": {
+    "intermediary": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "leg-missing",
+          "leg-masked",
+          "leg-unauthorized",
+          "page-partial"
+        ]
+      }
+    }
+  },
+  "required": [
+    "intermediary",
+    "reasons"
+  ],
+  "additionalProperties": false
+}

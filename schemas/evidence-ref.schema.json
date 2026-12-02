@@ -11,82 +11,10 @@
       "$ref": "https://neburyx-kit.example/schemas/aggregate-evidence-ref"
     },
     {
-      "type": "object",
-      "properties": {
-        "form": {
-          "const": "derived"
-        },
-        "sourceId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "ruleId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "ruleVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "from": {
-          "$ref": "https://neburyx-kit.example/schemas/element-ref"
-        },
-        "to": {
-          "$ref": "https://neburyx-kit.example/schemas/element-ref"
-        },
-        "supporting": {
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
-              },
-              {
-                "$ref": "https://neburyx-kit.example/schemas/aggregate-evidence-ref"
-              }
-            ]
-          }
-        }
-      },
-      "required": [
-        "form",
-        "sourceId",
-        "ruleId",
-        "ruleVersion",
-        "from",
-        "to"
-      ],
-      "additionalProperties": false
+      "$ref": "https://neburyx-kit.example/schemas/derived-evidence-ref"
     },
     {
-      "type": "object",
-      "properties": {
-        "form": {
-          "const": "via"
-        },
-        "sourceId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "intermediary": {
-          "$ref": "https://neburyx-kit.example/schemas/element-ref"
-        },
-        "firstLeg": {
-          "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
-        },
-        "secondLeg": {
-          "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
-        }
-      },
-      "required": [
-        "form",
-        "sourceId",
-        "intermediary",
-        "firstLeg",
-        "secondLeg"
-      ],
-      "additionalProperties": false
+      "$ref": "https://neburyx-kit.example/schemas/via-evidence-ref"
     }
   ]
 }

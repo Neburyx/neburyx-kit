@@ -1,0 +1,10 @@
+{
+  "intermediary": {
+    "sourceId": "s1",
+    "entityType": "node-m",
+    "stableId": "m1"
+  },
+  "reasons": [
+    "lost"
+  ]
+}

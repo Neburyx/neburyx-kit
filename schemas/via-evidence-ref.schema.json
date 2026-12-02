@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/via-evidence-ref",
+  "title": "Via evidence reference",
+  "description": "A link a host builds through an intermediary: the intermediary and the two stored legs that meet at it.",
+  "type": "object",
+  "properties": {
+    "form": {
+      "const": "via"
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "intermediary": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "firstLeg": {
+      "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
+    },
+    "secondLeg": {
+      "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
+    }
+  },
+  "required": [
+    "form",
+    "sourceId",
+    "intermediary",
+    "firstLeg",
+    "secondLeg"
+  ],
+  "additionalProperties": false
+}

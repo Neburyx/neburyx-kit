@@ -1,0 +1,11 @@
+{
+  "intermediary": {
+    "sourceId": "s1",
+    "entityType": "node-m",
+    "stableId": "m1"
+  },
+  "reasons": [
+    "leg-missing"
+  ],
+  "x": 1
+}

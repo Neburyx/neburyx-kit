@@ -1,0 +1,17 @@
+{
+  "ref": {
+    "form": "stored",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": "node-a",
+    "to": "node-b",
+    "stableId": "r1"
+  },
+  "from": "node-a",
+  "to": {
+    "sourceId": "s1",
+    "entityType": "node-b",
+    "stableId": "b1"
+  },
+  "direction": "directed"
+}

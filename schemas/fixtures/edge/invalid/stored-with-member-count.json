@@ -1,0 +1,26 @@
+{
+  "ref": {
+    "form": "stored",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": "node-a",
+    "to": "node-b",
+    "stableId": "r1"
+  },
+  "from": {
+    "sourceId": "s1",
+    "entityType": "node-a",
+    "stableId": "a1"
+  },
+  "to": {
+    "sourceId": "s1",
+    "entityType": "node-b",
+    "stableId": "b1"
+  },
+  "direction": "directed",
+  "memberCount": {
+    "quality": "exact",
+    "value": 1,
+    "scope": "members"
+  }
+}

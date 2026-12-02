@@ -1,8 +1,9 @@
 import type { z } from 'zod';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { countLabelSchema, countScopeSchema } from './count.ts';
+import { checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, projectionSchema } from './projection.ts';
 import { amountSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
-import { aggregateEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema } from './references.ts';
+import { aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';
 
 export interface SemanticIssue {
   readonly code: string;
@@ -36,6 +37,12 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'stored-evidence-ref': defineShape(storedEvidenceRefSchema),
   'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
   amount: defineShape(amountSchema),
+  'derived-evidence-ref': defineShape(derivedEvidenceRefSchema),
+  'via-evidence-ref': defineShape(viaEvidenceRefSchema),
+  edge: defineShape(edgeSchema, checkEdge),
+  'incomplete-link': defineShape(incompleteLinkSchema, checkIncompleteLink),
+  member: defineShape(memberSchema),
+  projection: defineShape(projectionSchema, checkProjection),
   instant: defineShape(instantSchema, checkInstant),
   node: defineShape(nodeSchema, checkNode),
   'property-value': defineShape(propertyValueSchema, (value) => checkValues([value])),

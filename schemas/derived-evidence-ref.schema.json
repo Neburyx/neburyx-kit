@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/derived-evidence-ref",
+  "title": "Derived evidence reference",
+  "description": "A relationship a rule derived, with the version of the rule and, optionally, the stored or aggregate references it rests on.",
+  "type": "object",
+  "properties": {
+    "form": {
+      "const": "derived"
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ruleId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ruleVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "from": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "to": {
+      "$ref": "https://neburyx-kit.example/schemas/element-ref"
+    },
+    "supporting": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
+          },
+          {
+            "$ref": "https://neburyx-kit.example/schemas/aggregate-evidence-ref"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "form",
+    "sourceId",
+    "ruleId",
+    "ruleVersion",
+    "from",
+    "to"
+  ],
+  "additionalProperties": false
+}

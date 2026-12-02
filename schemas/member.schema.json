@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/member",
+  "title": "Aggregate member",
+  "description": "One physical member of an aggregate, listed only when an authorized, bounded read returned it.",
+  "type": "object",
+  "properties": {
+    "ref": {
+      "$ref": "https://neburyx-kit.example/schemas/stored-evidence-ref"
+    },
+    "observedAt": {
+      "$ref": "https://neburyx-kit.example/schemas/instant"
+    },
+    "validFrom": {
+      "$ref": "https://neburyx-kit.example/schemas/instant"
+    },
+    "validTo": {
+      "$ref": "https://neburyx-kit.example/schemas/instant"
+    },
+    "amount": {
+      "$ref": "https://neburyx-kit.example/schemas/amount"
+    },
+    "values": {
+      "type": "array",
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/property-value"
+      }
+    }
+  },
+  "required": [
+    "ref"
+  ],
+  "additionalProperties": false
+}
