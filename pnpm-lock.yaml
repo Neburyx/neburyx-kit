@@ -184,6 +184,8 @@ importers:
 
   tools/hooks-check: {}
 
+  tools/licence-check: {}
+
   tools/package-boundary: {}
 
   tools/vocabulary: {}

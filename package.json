@@ -10,9 +10,11 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:structure && pnpm check:vocabulary",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:structure && pnpm check:vocabulary && pnpm check:licences",
     "check:structure": "node tools/package-boundary/src/structure-main.ts",
     "check:vocabulary": "node tools/vocabulary/src/main.ts",
+    "check:licences": "node tools/licence-check/src/main.ts",
+    "licences:update": "node tools/licence-check/src/update-main.ts",
     "check:hooks": "node tools/hooks-check/src/main.ts"
   },
   "devDependencies": {

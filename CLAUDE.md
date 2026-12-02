@@ -20,7 +20,10 @@ never edited from here.
   vocabulary check enforces the word list in `config/`).
 - **Synthetic data only.** Fixtures are small and generated independently inside this repo. Never copy
   benchmark data, exports or recordings from elsewhere.
-- **Dependencies** are pinned exactly and need a permissive licence.
+- **Dependencies** are pinned exactly. Permissive licences only apply to everything we ship; development tooling may carry
+  listed MPL-2.0 exceptions in `config/licence-exceptions.txt` (exact package and version, a reason and an approval date;
+  never vendored, modified or packed). A package pin is added only with the check: `pnpm check:licences` must pass, and
+  `NOTICE` is kept in step with `pnpm licences:update`.
 
 ## Git
 
@@ -35,10 +38,13 @@ never edited from here.
 
 | Command | Does |
 |---|---|
-| `pnpm check` | Lint, typecheck, unit suites, repo-structure check, vocabulary check (CI runs this) |
+| `pnpm check` | Lint, typecheck, unit suites, repo-structure check, vocabulary check, licence check (CI runs this) |
 | `pnpm lint`, `pnpm typecheck`, `pnpm test` | The parts of `check` |
 | `pnpm check:structure` | Every package has a boundary test that calls the check |
 | `pnpm check:vocabulary` | Domain-pack words in tracked files; `--staged` and `--message <file>` are used by the hooks |
+| `pnpm check:licences` | Every package in the resolved tree is allowed and in `NOTICE`; the licence file, exceptions and pins agree (runs in `pnpm check`) |
+| `pnpm licences:update [--record name@version=LICENCE ...]` | Rewrites the third-party section of `NOTICE` from the tree; `--record` gives the licence of a package pnpm skipped on this platform |
+| `pnpm check:licences --archive <tarball>` | Before a release artifact is packed and tagged: run `pnpm install --frozen-lockfile` and `pnpm check:licences` (exit 0), then this on the exact tarball, after packing and before tagging or vendoring (exit 0; it prints the SHA-256 it inspected, which must equal the one the private archive scan and the release notes record). Also read the tarball's member list and the packing inputs: a renamed copy of plain JavaScript or CSS from an excepted package is not detectable by the check |
 | `pnpm check:hooks` | Local only: the hooks refuse private wording in a disposable repo |
 | `sh scripts/install-hooks.sh <path>` | Installs the hooks, with the private hooks folder given by local path |
 

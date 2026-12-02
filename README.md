@@ -17,8 +17,14 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-`pnpm check` runs lint, typecheck, the unit suites, the repo-structure check and the vocabulary check.
+`pnpm check` runs lint, typecheck, the unit suites, the repo-structure check, the vocabulary check and the licence check.
 CI runs the same command on every push.
+
+**Licences.** Permissive licences only apply to everything we ship; development tooling may carry listed MPL-2.0
+exceptions in `config/licence-exceptions.txt`. `pnpm check:licences` checks the resolved dependency tree against
+`NOTICE`; `pnpm licences:update` rewrites the third-party section of `NOTICE`. Before a release artifact is packed,
+run `pnpm install --frozen-lockfile` and `pnpm check:licences` (exit 0), then `pnpm check:licences --archive <tarball>`
+on the exact tarball, after packing and before tagging or vendoring (exit 0; the SHA-256 it prints must equal the one the private archive scan and the release notes record). Read the tarball's member list and the packing inputs too: a renamed copy of plain JavaScript or CSS from an excepted package is not detectable by the check. A package pin is added only with the check.
 
 Checks that need the private hooks of the maintainer's machine run locally only:
 
@@ -34,8 +40,8 @@ pnpm check:hooks
 | `packages/` | The libraries, each under the `@neburyx-kit/` scope |
 | `schemas/` | JSON Schema sources for the shared contracts |
 | `examples/` | Runnable examples that use the libraries with no product code |
-| `tools/` | Repo tooling: the package-boundary check, the vocabulary check and the hook checks |
-| `config/` | The domain-word list and its allowlist |
+| `tools/` | Repo tooling: the package-boundary check, the vocabulary check, the licence check and the hook checks |
+| `config/` | The domain-word list and its allowlist, the refused package names, the licence exceptions and the NOTICE header baseline |
 | `scripts/` | Setup scripts, such as the hook installer |
 | `.githooks/` | The commit and push hooks, which delegate to the private hooks |
 

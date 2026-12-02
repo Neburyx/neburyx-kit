@@ -1,0 +1,2 @@
+# Packages refused whatever licence they declare, one name per line.
+igraph
