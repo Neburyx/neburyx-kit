@@ -55,7 +55,8 @@ function paxRecords(data: Buffer): Map<string, string> {
   let position = 0;
   while (position < data.length) {
     const space = data.indexOf(SPACE, position);
-    const length = space === -1 ? Number.NaN : Number(data.subarray(position, space).toString('utf8'));
+    const lengthText = space === -1 ? '' : data.subarray(position, space).toString('utf8');
+    const length = /^[1-9][0-9]*$/.test(lengthText) ? Number(lengthText) : Number.NaN;
     if (!Number.isInteger(length) || length <= space - position + 1 || position + length > data.length || data[position + length - 1] !== 0x0a) throw new CheckCouldNotRun('the tar archive has an extended header this check cannot read');
     const record = data.subarray(space + 1, position + length - 1).toString('utf8');
     const equals = record.indexOf('=');
@@ -119,8 +120,10 @@ export function readArchive(bytes: Buffer, limits: ArchiveLimits = DEFAULT_ARCHI
       continue;
     }
     if (!MEMBER_TYPES.has(type)) throw new CheckCouldNotRun(`the tar archive has a member of type ${type}, which this check does not read`);
+    const memberPath = pendingPath ?? (prefix === '' ? name : `${prefix}/${name}`);
+    if (memberPath === '') throw new CheckCouldNotRun('the tar archive has a member with an empty name');
     if (type === '5' && size > 0) throw new CheckCouldNotRun('the tar archive has a directory member that carries data, which readers treat differently');
-    members.push({ path: pendingPath ?? (prefix === '' ? name : `${prefix}/${name}`), isDirectory: type === '5' });
+    members.push({ path: memberPath, isDirectory: type === '5' });
     pendingPath = undefined;
   }
   if (pendingPath !== undefined) throw new CheckCouldNotRun('the tar archive ends with a long-name header that no member uses');

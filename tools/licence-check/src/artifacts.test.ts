@@ -62,6 +62,14 @@ describe('a vendored copy of an excepted package', () => {
     expect(result.code).toBe(2);
   });
 
+  it('treats a tracked file whose parent folder was replaced by a file as absent', () => {
+    const root = createFakeRepo(withFiles(base, { 'dir/x.txt': 'x' }));
+    spawnSync('git', ['add', '-A'], { cwd: root });
+    rmSync(join(root, 'dir'), { recursive: true });
+    writeFileSync(join(root, 'dir'), 'now a file');
+    expect(runCli(root).code).toBe(0);
+  });
+
   it('does not flag a file whose own name equals the package name', () => {
     expect(runCli(createFakeRepo(withFiles(base, { 'subject': 'x', 'docs/subject': 'y' }))).code).toBe(0);
   });
@@ -78,7 +86,7 @@ describe('a modified or bundled excepted package', () => {
     ['overrides in pnpm-workspace.yaml', { 'pnpm-workspace.yaml': 'packages:\n  - tools/*\noverrides:\n  subject: 1.0.0\n' }, 'overrides of pnpm-workspace.yaml as subject (modified)'],
     ['a patch file', { 'patches/subject@1.0.0.patch': 'diff' }, 'is patched by a patch file (modified)'],
     ['bundledDependencies', { 'package.json': JSON.stringify({ bundledDependencies: ['subject'] }) }, 'is bundled by package.json'],
-    ['a files entry', { 'package.json': JSON.stringify({ files: ['node_modules/subject/**'] }) }, 'is named in the files of package.json'],
+    ['a files entry', { 'package.json': JSON.stringify({ files: ['node_modules/subject/**'] }) }, 'is named in the files of package.json as node_modules/subject/**'],
   ])('exits 1 for %s', (_name, files, message) => {
     const result = runCli(createFakeRepo(withFiles(base, files)));
     expect(result.code).toBe(1);
@@ -89,6 +97,9 @@ describe('a modified or bundled excepted package', () => {
     ['a parent-qualified override selector', { pnpm: { overrides: { 'host>subject': '1.0.0' } } }, 'overrides of package.json as host>subject (modified)'],
     ['a versioned patch selector', { pnpm: { patchedDependencies: { 'subject@1.0.0': 'patches/a.patch' } } }, 'patchedDependencies of package.json as subject@1.0.0 (modified)'],
     ['a selector with a range operator', { pnpm: { overrides: { 'subject@>=1.0.0': '1.0.0' } } }, 'overrides of package.json as subject@>=1.0.0 (modified)'],
+    ['a range with a spaced comparator', { pnpm: { overrides: { 'subject@>=1.0.0 >1.1.0': '1.0.0' } } }, 'as subject@>=1.0.0 >1.1.0 (modified)'],
+    ['a range that starts with a space', { pnpm: { overrides: { 'subject@ >1.0.0': '1.0.0' } } }, 'as subject@ >1.0.0 (modified)'],
+    ['a chain of parents', { pnpm: { overrides: { 'a>b@1>subject': '1.0.0' } } }, 'as a>b@1>subject (modified)'],
     ['a parent and child range selector', { pnpm: { overrides: { 'host@1>subject@^1.0.0': '1.0.0' } } }, 'as host@1>subject@^1.0.0 (modified)'],
     ['boolean bundling of a declared dependency', { dependencies: { subject: '1.0.0' }, bundleDependencies: true }, 'is bundled by package.json'],
   ])('exits 1 for %s', (_name, fields, message) => {
@@ -218,6 +229,16 @@ describe('the archive check', () => {
     expect(run([{ name: 'package/lib/subject', content: 'x' }]).result.code).toBe(0);
     expect(run([{ name: 'package/node_modules/subject/', content: '', type: '5' }]).result.code).toBe(1);
     expect(run([{ name: 'package/node_modules/subject', content: '', type: '5' }]).result.code).toBe(1);
+  });
+
+  it.each([['0x10', 'hexadecimal'], ['+20', 'a sign'], [' 20', 'a leading space'], ['020', 'a leading zero']])('exits 2 for an extended header length written as %s (%s)', (length) => {
+    const root = createFakeRepo(base);
+    writeFileSync(join(root, 'p.tgz'), makeTarball([{ name: 'package/a.js', content: 'x' }], { paxRaw: `${length} path=package/subject/x.js\n` }));
+    expect(runArchiveCli(root, ['--archive', join(root, 'p.tgz')]).code).toBe(2);
+  });
+
+  it('exits 2 for a member with an empty name', () => {
+    expect(run([{ name: '', content: 'x' }]).result.code).toBe(2);
   });
 
   it('exits 2 for an archive that holds no member', () => {

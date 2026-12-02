@@ -27,10 +27,21 @@ export function folderNamedAfter(path: string, name: string, lastIsFolder = fals
   return undefined;
 }
 
-const PARENT_SEPARATOR = /(?<!@)>(?!=)/;
+const PARENT = /^@?[^@>\s]+(?:@[^>\s]+)?$/;
+
+function childSelector(selector: string): string {
+  let rest = selector;
+  for (let index = rest.indexOf('>'); index !== -1; index = rest.indexOf('>', index + 1)) {
+    if (PARENT.test(rest.slice(0, index).trim())) {
+      rest = rest.slice(index + 1);
+      index = -1;
+    }
+  }
+  return rest.trim();
+}
 
 function selectorNamesPackage(selector: string, name: string): boolean {
-  const target = selector.split(PARENT_SEPARATOR).at(-1)?.trim() ?? selector;
+  const target = childSelector(selector);
   const withoutRange = target.startsWith('@') ? `@${target.slice(1).split('@')[0] ?? ''}` : (target.split('@')[0] ?? target);
   return withoutRange === name;
 }
@@ -46,7 +57,7 @@ function isPresent(root: string, path: string): boolean {
     lstatSync(join(root, path));
     return true;
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
+    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return false;
     throw error;
   }
 }
@@ -68,7 +79,8 @@ function manifestProblems(root: string, folder: string, names: readonly string[]
   const dependencies = isRecord(manifest['dependencies']) ? Object.keys(manifest['dependencies']) : [];
   for (const name of names) {
     if ((Array.isArray(bundled) && bundled.includes(name)) || (bundled === true && dependencies.includes(name))) violations.push({ subject: name, message: `is bundled by ${path}` });
-    if (files.some((entry) => typeof entry === 'string' && folderNamedAfter(entry, name, true) !== undefined)) violations.push({ subject: name, message: `is named in the files of ${path}` });
+    const listed = files.find((entry) => typeof entry === 'string' && folderNamedAfter(entry, name, true) !== undefined);
+    if (listed !== undefined) violations.push({ subject: name, message: `is named in the files of ${path} as ${String(listed)}` });
     for (const field of MODIFYING_FIELDS) {
       const declared = isRecord(pnpm) ? pnpm[field] : undefined;
       const selector = isRecord(declared) ? Object.keys(declared).find((key) => selectorNamesPackage(key, name)) : undefined;

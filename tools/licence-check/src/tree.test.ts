@@ -122,7 +122,7 @@ describe('scopes', () => {
     expect(scopes.get('tool@1.0.0')?.scope).toBe('dev');
   });
 
-  it('counts a production path that runs through a workspace link', () => {
+  it('treats a package in the production group of a workspace member as runtime, because every importer is a production root and a link adds no path', () => {
     const scopes = classifyScopes(lock({ '.': { devDependencies: { tool: '1.0.0', member: 'link:tools/member' } }, 'tools/member': { dependencies: { shared: '1.0.0' } } }, [toolchain, shared]));
     expect(scopes.get('shared@1.0.0')?.scope).toBe('runtime');
     expect(scopes.get('shared@1.0.0')?.via[0]).toBe('tools/member');
@@ -269,7 +269,40 @@ describe('skipped peer variants and packages installed outside the store', () =>
     const root = createFakeRepo({ packages: [alpha] });
     mkdirSync(join(root, 'somewhere'));
     symlinkSync(join(root, 'somewhere'), join(root, 'node_modules/linked'));
-    expect(runCli(root).err).toContain('linked: is linked in node_modules to something that is neither the store nor a workspace package');
+    expect(runCli(root).err).toContain('linked: is linked in node_modules to something other than the store folder the lockfile resolves for it, or a workspace package');
+  });
+
+  it('exits 1 for a declared package linked to a different store folder than the lockfile resolves', () => {
+    const other: FakePackage = { name: 'other', version: '1.0.0' };
+    const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0', other: '1.0.0' } } } });
+    symlinkSync(join(root, 'node_modules/.pnpm/other@1.0.0/node_modules/other'), join(root, 'node_modules/alpha'));
+    expect(runCli(root).err).toContain('alpha: is linked in node_modules to something other than the store folder');
+  });
+
+  it('accepts a hoisted link into an expected store folder that no importer declares', () => {
+    const other: FakePackage = { name: 'other', version: '1.0.0' };
+    const root = createFakeRepo({ packages: [alpha, other], importers: { '.': { devDependencies: { alpha: '1.0.0' } } } });
+    symlinkSync(join(root, 'node_modules/.pnpm/other@1.0.0/node_modules/other'), join(root, 'node_modules/other'));
+    expect(runCli(root).err).toBe('');
+  });
+
+  it('still looks for stray packages when the lockfile lists none and no store exists', () => {
+    const root = createFakeRepo({ packages: [], importers: { '.': {} }, noStore: true });
+    mkdirSync(join(root, 'node_modules/stray'), { recursive: true });
+    expect(runCli(root).err).toContain('stray: is installed in node_modules but is not in the lockfile');
+  });
+
+  it('does not take a store folder with a name that does not start with a dot for a package', () => {
+    const root = createFakeRepo({ packages: [alpha], storeDir: 'store' });
+    expect(runCli(root).err).toBe('');
+  });
+
+  it('leaves a peer variant missing when pnpm recorded only the bare name and version as skipped', () => {
+    const variantA: FakePackage = { name: 'host', version: '2.0.0', peers: '(peer@1.0.0)' };
+    const variantB: FakePackage = { name: 'host', version: '2.0.0', peers: '(peer@2.0.0)', optional: true, installed: false };
+    const result = runCli(createFakeRepo({ packages: [variantA, variantB], importers: { '.': { devDependencies: { host: '2.0.0(peer@1.0.0)' } } }, skipped: ['host@2.0.0'], noticeEntries: ['host@2.0.0 | MIT'] }));
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('host@2.0.0(peer@2.0.0): an optional package is neither installed nor recorded as skipped');
   });
 
   it('accepts a link into the store and ignores dot entries', () => {

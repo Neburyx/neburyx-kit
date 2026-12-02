@@ -132,7 +132,7 @@ function readSnapshots(document: YamlMap): Map<string, Snapshot> {
       if (!isMap(dependencies)) throw new CheckCouldNotRun(`pnpm-lock.yaml snapshot ${key} has a ${group} group the lockfile reader does not know`);
       for (const [name, reference] of Object.entries(dependencies)) {
         if (typeof reference !== 'string') throw new CheckCouldNotRun(`pnpm-lock.yaml snapshot ${key} has an entry for ${name} the lockfile reader does not know`);
-        if (reference.startsWith(LINK_PREFIX)) continue;
+        if (reference.startsWith(LINK_PREFIX)) throw new CheckCouldNotRun(`pnpm-lock.yaml snapshot ${key} links ${name} to a path, which the lockfile reader cannot validate`);
         edges.push(referenceKey(name, reference, `snapshot ${key}`));
       }
     }

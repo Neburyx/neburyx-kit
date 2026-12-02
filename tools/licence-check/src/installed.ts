@@ -79,6 +79,10 @@ function readManifest(root: string, path: string): Record<string, unknown> | und
   return parsed;
 }
 
+function expectedStoreFolders(lock: ProjectLock, settings: StoreSettings): string[] {
+  return [...lock.snapshots.keys()].map((key) => storeFolderName(key, settings.maxLength));
+}
+
 function listStoreFolders(root: string, storePath: string): string[] {
   const real = resolveInside(root, storePath);
   if (real === undefined) return [];
@@ -104,7 +108,8 @@ function installedLabel(root: string, storePath: string, folder: string): string
   return folder;
 }
 
-function directModuleViolations(root: string, folders: readonly string[], storePath: string): Violation[] {
+function directModuleViolations(root: string, lock: ProjectLock, folders: readonly string[], settings: StoreSettings): Violation[] {
+  const storePath = settings.storePath;
   const violations: Violation[] = [];
   const store = resolveInside(root, storePath);
   const workspaceRoots = folders.filter((folder) => folder !== '.').flatMap((folder) => resolveInside(root, folder) ?? []);
@@ -113,7 +118,7 @@ function directModuleViolations(root: string, folders: readonly string[], storeP
     const modules = resolveInside(root, modulesPath);
     if (modules === undefined) continue;
     for (const entry of readdirSync(modules)) {
-      if (entry.startsWith('.')) continue;
+      if (entry.startsWith('.') || `${modulesPath}/${entry}` === storePath) continue;
       const scopeFolder = entry.startsWith('@') && !lstatSync(join(modules, entry)).isSymbolicLink() ? resolveInside(root, `${modulesPath}/${entry}`) : undefined;
       const names = scopeFolder !== undefined ? readdirSync(scopeFolder).map((inner) => `${entry}/${inner}`) : [entry];
       for (const name of names) {
@@ -123,8 +128,12 @@ function directModuleViolations(root: string, folders: readonly string[], storeP
           continue;
         }
         const target = resolveInside(root, path);
-        const isLinked = target !== undefined && ((store !== undefined && target.startsWith(`${store}${sep}`)) || workspaceRoots.some((workspace) => target === workspace || target.startsWith(`${workspace}${sep}`)));
-        if (!isLinked) violations.push({ subject: name, message: `is linked in ${modulesPath} to something that is neither the store nor a workspace package` });
+        const isWorkspaceLink = target !== undefined && workspaceRoots.some((workspace) => target === workspace || target.startsWith(`${workspace}${sep}`));
+        if (isWorkspaceLink) continue;
+        const resolved = lock.importers.get(folder)?.pins.get(name)?.resolved;
+        const declaredFolder = resolved === undefined ? undefined : `${store ?? ''}${sep}${storeFolderName(`${name}@${resolved}`, settings.maxLength)}${sep}`;
+        const linksIntoExpected = target !== undefined && (declaredFolder !== undefined ? target.startsWith(declaredFolder) : expectedStoreFolders(lock, settings).some((expected) => target.startsWith(`${store ?? ''}${sep}${expected}${sep}`)));
+        if (!linksIntoExpected) violations.push({ subject: name, message: `is linked in ${modulesPath} to something other than the store folder the lockfile resolves for it, or a workspace package` });
       }
     }
   }
@@ -135,7 +144,7 @@ export function readInstalledTree(root: string, lock: ProjectLock, folders: read
   const settings = readSettings(root);
   if (resolveInside(root, settings.storePath) === undefined) {
     if (lock.snapshots.size > 0) throw new CheckCouldNotRun('no installed store was found while the lockfile lists packages; run pnpm install first');
-    return { installed: new Map(), skipped: settings.skipped, violations: [] };
+    return { installed: new Map(), skipped: settings.skipped, violations: directModuleViolations(root, lock, folders, settings) };
   }
   const violations: Violation[] = [];
   const installed = new Map<string, InstalledPackage[]>();
@@ -146,7 +155,7 @@ export function readInstalledTree(root: string, lock: ProjectLock, folders: read
     expectedFolders.add(folder);
     const manifest = readManifest(root, `${settings.storePath}/${folder}/node_modules/${name}/package.json`);
     if (manifest === undefined) {
-      const isRecordedSkip = snapshot.optional && (settings.skipped.has(snapshot.key) || settings.skipped.has(identity));
+      const isRecordedSkip = snapshot.optional && settings.skipped.has(snapshot.key);
       if (!isRecordedSkip) violations.push({ subject: snapshot.key, message: snapshot.optional ? 'an optional package is neither installed nor recorded as skipped' : 'is in the lockfile but is not installed' });
       continue;
     }
@@ -161,6 +170,6 @@ export function readInstalledTree(root: string, lock: ProjectLock, folders: read
   for (const folder of listStoreFolders(root, settings.storePath)) {
     if (!expectedFolders.has(folder)) violations.push({ subject: installedLabel(root, settings.storePath, folder), message: 'is installed but is not in the lockfile' });
   }
-  violations.push(...directModuleViolations(root, folders, settings.storePath));
+  violations.push(...directModuleViolations(root, lock, folders, settings));
   return { installed, skipped: settings.skipped, violations };
 }

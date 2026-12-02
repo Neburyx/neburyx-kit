@@ -37,7 +37,9 @@ const KEY_LINE = /^('(?:[^']|'')+'|"[^"]+"|[^\s:'"][^\s:]*):(?: (.*))?$/;
 function splitKey(line: Line): { key: string; value: string | undefined } {
   const match = KEY_LINE.exec(line.text);
   if (!match?.[1]) throw new CheckCouldNotRun(`pnpm-lock.yaml line ${line.number} has a shape the lockfile reader does not know`);
-  return { key: unquote(match[1]), value: match[2] === undefined ? undefined : match[2].trim() };
+  const raw = match[2] === undefined ? undefined : match[2].trim();
+  const value = raw !== undefined && !raw.startsWith("'") && !raw.startsWith('"') ? raw.replace(/\s+#.*$/, '') : raw;
+  return { key: unquote(match[1]), value };
 }
 
 function parseBlock(lines: readonly Line[], start: number, indent: number): { node: YamlNode; next: number } {

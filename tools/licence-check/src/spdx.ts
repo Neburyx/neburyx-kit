@@ -9,6 +9,8 @@ const COPYLEFT_IDENTIFIERS: ReadonlySet<string> = new Set([
   'GPL-1.0', 'GPL-1.0+', 'GPL-2.0', 'GPL-2.0+', 'GPL-3.0', 'GPL-3.0+',
   'LGPL-2.0', 'LGPL-2.0+', 'LGPL-2.1', 'LGPL-2.1+', 'LGPL-3.0', 'LGPL-3.0+', 'AGPL-1.0', 'AGPL-3.0', 'AGPL-3.0+',
 ]);
+const ALLOWED_LOWER: ReadonlySet<string> = new Set([...ALLOWED_LICENCES].map((identifier) => identifier.toLowerCase()));
+const COPYLEFT_LOWER: ReadonlySet<string> = new Set([...COPYLEFT_IDENTIFIERS].map((identifier) => identifier.toLowerCase()));
 const RANK: Readonly<Record<Verdict, number>> = { allowed: 0, weak: 1, copyleft: 2, invalid: 3 };
 const TOKEN = /\s*(\(|\)|[A-Za-z0-9.+-]+)/y;
 
@@ -20,9 +22,10 @@ export interface Evaluation {
 class ExpressionError extends Error {}
 
 function leafVerdict(identifier: string): Evaluation {
-  if (ALLOWED_LICENCES.has(identifier)) return { verdict: 'allowed', reason: identifier };
-  if (identifier === WEAK_COPYLEFT_LICENCE) return { verdict: 'weak', reason: identifier };
-  if (COPYLEFT_IDENTIFIERS.has(identifier)) return { verdict: 'copyleft', reason: identifier };
+  const known = identifier.toLowerCase();
+  if (ALLOWED_LOWER.has(known)) return { verdict: 'allowed', reason: identifier };
+  if (known === WEAK_COPYLEFT_LICENCE.toLowerCase()) return { verdict: 'weak', reason: identifier };
+  if (COPYLEFT_LOWER.has(known)) return { verdict: 'copyleft', reason: identifier };
   return { verdict: 'invalid', reason: `${identifier} is not a licence the allowed list knows` };
 }
 

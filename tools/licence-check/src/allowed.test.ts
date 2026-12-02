@@ -62,7 +62,10 @@ describe('licence expressions', () => {
     ['MIT WITH Classpath-exception-2.0', 'invalid'],
     ['GPL-2.0-only WITH Classpath-exception-2.0', 'invalid'],
     ['Made-Up-1.0', 'invalid'],
-    ['mit', 'invalid'],
+    ['mit', 'allowed'],
+    ['apache-2.0', 'allowed'],
+    ['gpl-3.0-only', 'copyleft'],
+    ['Mpl-2.0', 'weak'],
     ['(MIT', 'invalid'],
     ['MIT)', 'invalid'],
     ['MIT OR', 'invalid'],
@@ -171,13 +174,27 @@ describe('weak copyleft exceptions', () => {
   });
 
   it.each([
-    ['pnpm-workspace.yaml', { 'pnpm-workspace.yaml': 'packages:\n  - packages/*\nresolvePeersFromWorkspaceRoot: false\n' }],
-    ['.npmrc', { '.npmrc': 'resolve-peers-from-workspace-root=false\n' }],
-  ])('does not follow a root peer binding when %s turns the fallback off', (_name, extra) => {
+    ['plain', 'resolvePeersFromWorkspaceRoot: false\n'],
+    ['with an inline comment', 'resolvePeersFromWorkspaceRoot: false # kept off\n'],
+    ['quoted', "resolvePeersFromWorkspaceRoot: 'false'\n"],
+  ])('does not follow a root peer binding when pnpm-workspace.yaml turns the fallback off (%s)', (_name, setting) => {
     const lib = JSON.stringify({ name: 'lib', peerDependencies: { subject: '^1.0.0' } });
-    const result = runCli(createFakeRepo({ packages: [pkg('subject', 'MPL-2.0')], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/lib': {} }, files: { 'packages/lib/package.json': lib, ...extra }, exceptions: exception('subject@1.0.0') }));
+    const result = runCli(createFakeRepo({ packages: [pkg('subject', 'MPL-2.0')], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/lib': {} }, files: { 'packages/lib/package.json': lib, 'pnpm-workspace.yaml': `packages:\n  - packages/*\n${setting}` }, exceptions: exception('subject@1.0.0') }));
     expect(result.err).toBe('');
     expect(result.code).toBe(0);
+  });
+
+  it('ignores a .npmrc setting for the fallback, as the pinned pnpm does', () => {
+    const lib = JSON.stringify({ name: 'lib', peerDependencies: { subject: '^1.0.0' } });
+    const result = runCli(createFakeRepo({ packages: [pkg('subject', 'MPL-2.0')], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/lib': {} }, files: { 'packages/lib/package.json': lib, '.npmrc': 'resolve-peers-from-workspace-root=false\n' }, exceptions: exception('subject@1.0.0') }));
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('is excepted but reachable from production dependencies');
+  });
+
+  it('keeps an exception exact: a declaration spelled mpl-2.0 is not covered by the line for MPL-2.0', () => {
+    const result = runCli(createFakeRepo({ ...single('mpl-2.0'), exceptions: exception('subject@1.0.0') }));
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('licence mpl-2.0 is weak copyleft');
   });
 
   it('does not count a peer declared by a private workspace package', () => {

@@ -122,6 +122,24 @@ describe('declarations and links', () => {
     expect(result.err).toContain('packages/a: links to packages/missing, which is not a workspace package');
   });
 
+  it('exits 1 for a workspace pin that the lockfile resolves to a registry version', () => {
+    const member: FakePackage = { name: 'member', version: '2.0.0' };
+    const result = runCli(createFakeRepo({ packages: [member], importers: { '.': {}, 'packages/a': { devDependencies: { member: 'link:../b' }, resolved: { member: '2.0.0' } } }, files: { 'packages/a/package.json': manifest({ devDependencies: { member: 'workspace:*' } }), 'packages/b/package.json': manifest({}) } }));
+    expect(result.err).toContain('member: is workspace:* in packages/a/package.json but the lockfile resolves 2.0.0, which is not the workspace package named member');
+  });
+
+  it('exits 1 for a workspace pin that resolves to a workspace package with another name', () => {
+    const result = runCli(createFakeRepo({ packages: [subject], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/a': { devDependencies: { member: 'link:../b' } } }, files: { 'packages/a/package.json': manifest({ devDependencies: { member: 'workspace:*' } }), 'packages/b/package.json': JSON.stringify({ name: 'other' }) } }));
+    expect(result.err).toContain('which is not the workspace package named member');
+  });
+
+  it('exits 2 for a snapshot that links a dependency to a path', () => {
+    const text = "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    devDependencies:\n      alpha:\n        specifier: 1.0.0\n        version: 1.0.0\n\npackages:\n  alpha@1.0.0: {}\n\nsnapshots:\n  alpha@1.0.0:\n    dependencies:\n      helper: link:../helper\n";
+    const result = runCli(createFakeRepo({ packages: [subject], lockfile: text }));
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('cannot validate');
+  });
+
   it('accepts a workspace link whose target is a workspace package', () => {
     const result = runCli(createFakeRepo({ packages: [subject], importers: { '.': { devDependencies: { subject: '1.0.0' } }, 'packages/a': { devDependencies: { member: 'link:../b' } } }, files: { 'packages/a/package.json': manifest({ devDependencies: { member: 'workspace:*' } }), 'packages/b/package.json': manifest({}) } }));
     expect(result.err).toBe('');

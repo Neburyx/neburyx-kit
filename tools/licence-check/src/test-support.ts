@@ -41,6 +41,7 @@ export interface FakeRepo {
   readonly exceptions?: string | null;
   readonly noticeHeaderFile?: string;
   readonly withoutManifests?: readonly string[];
+  readonly storeDir?: string;
   readonly refused?: string | null;
   readonly files?: Readonly<Record<string, string>>;
   readonly lockfileExtra?: string;
@@ -102,19 +103,19 @@ export function createFakeRepo(repo: FakeRepo): string {
   write(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n  - tools/*\n');
   if (repo.lockfile !== null) write(root, 'pnpm-lock.yaml', repo.lockfile ?? `${lockfileText(repo)}${repo.lockfileExtra ?? ''}`);
   if (repo.modules !== null) {
-    write(root, 'node_modules/.modules.yaml', repo.modules ?? JSON.stringify({ nodeLinker: 'isolated', virtualStoreDir: '.pnpm', virtualStoreDirMaxLength: maxLength, skipped: repo.skipped ?? [] }));
+    write(root, 'node_modules/.modules.yaml', repo.modules ?? JSON.stringify({ nodeLinker: 'isolated', virtualStoreDir: repo.storeDir ?? '.pnpm', virtualStoreDirMaxLength: maxLength, skipped: repo.skipped ?? [] }));
   }
   if (repo.noStore !== true) {
-    mkdirSync(join(root, 'node_modules', '.pnpm'), { recursive: true });
+    mkdirSync(join(root, 'node_modules', repo.storeDir ?? '.pnpm'), { recursive: true });
     for (const entry of repo.packages) {
       if (entry.installed === false) continue;
       const shown = entry.installedAs ?? entry;
       const licenceField = entry.noLicence === true ? {} : { license: entry.licence ?? 'MIT' };
       const manifest = { name: shown.name, version: shown.version, ...licenceField, ...entry.manifest };
-      write(root, join('node_modules', '.pnpm', storeFolderName(keyOf(entry), maxLength), 'node_modules', ...entry.name.split('/'), 'package.json'), JSON.stringify(manifest));
+      write(root, join('node_modules', repo.storeDir ?? '.pnpm', storeFolderName(keyOf(entry), maxLength), 'node_modules', ...entry.name.split('/'), 'package.json'), JSON.stringify(manifest));
     }
     for (const [folder, manifest] of Object.entries(repo.extraFolders ?? {})) {
-      write(root, join('node_modules', '.pnpm', folder, 'node_modules', String(manifest['name']), 'package.json'), JSON.stringify(manifest));
+      write(root, join('node_modules', repo.storeDir ?? '.pnpm', folder, 'node_modules', String(manifest['name']), 'package.json'), JSON.stringify(manifest));
     }
   }
   const importers = repo.importers ?? { '.': { devDependencies: Object.fromEntries(repo.packages.slice(0, 1).map((entry) => [entry.name, entry.version])) } };
@@ -179,6 +180,7 @@ export interface TarOptions {
   readonly oneEndBlock?: boolean;
   readonly badSize?: boolean;
   readonly danglingLongName?: boolean;
+  readonly paxRaw?: string;
 }
 
 function paxRecord(bodies: string | readonly string[]): Buffer {
@@ -192,8 +194,8 @@ export function makeTarball(members: readonly TarMember[], options: TarOptions =
   const parts: Buffer[] = [];
   for (const member of members) {
     const content = Buffer.from(member.content ?? '');
-    if (options.paxBody !== undefined || options.longNames === 'pax') {
-      const body = paxRecord(options.paxBody ?? `path=${member.name}`);
+    if (options.paxBody !== undefined || options.longNames === 'pax' || options.paxRaw !== undefined) {
+      const body = options.paxRaw === undefined ? paxRecord(options.paxBody ?? `path=${member.name}`) : Buffer.from(options.paxRaw);
       parts.push(header('PaxHeader', body.length, 'x'), padded(body));
       parts.push(header(options.paxBody === undefined ? 'short' : member.name, content.length, member.type ?? '0'), padded(content));
     } else {

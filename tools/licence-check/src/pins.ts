@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { posix } from 'node:path';
 import { readInside, resolveInside } from './contained.ts';
 import { CheckCouldNotRun } from './errors.ts';
 import type { DependencyGroup, ProjectLock } from './lockfile.ts';
@@ -39,13 +40,12 @@ export function workspaceFolders(root: string): string[] {
 export function resolvesPeersFromWorkspaceRoot(root: string): boolean {
   const workspace = readInside(root, WORKSPACE_FILE);
   const fromWorkspace = workspace === undefined ? undefined : parseYamlSubset(workspace)['resolvePeersFromWorkspaceRoot'];
-  const npmrc = readInside(root, '.npmrc');
-  const fromNpmrc = npmrc === undefined ? undefined : /^resolve-peers-from-workspace-root\s*=\s*(\w+)\s*$/m.exec(npmrc)?.[1];
-  return fromWorkspace !== 'false' && fromNpmrc !== 'false';
+  return fromWorkspace !== 'false';
 }
 
 export interface WorkspaceManifest {
   readonly folder: string;
+  readonly name: string | undefined;
   readonly label: string;
   readonly isPrivate: boolean;
   readonly pins: ReadonlyMap<string, { group: DependencyGroup; specifier: string }>;
@@ -76,7 +76,7 @@ export function readWorkspaceManifests(root: string): WorkspaceManifest[] {
       }
     }
     const peerEntries = manifest['peerDependencies'];
-    manifests.push({ folder, label, isPrivate: manifest['private'] === true, pins, peers: new Set(isRecord(peerEntries) ? Object.keys(peerEntries) : []) });
+    manifests.push({ folder, name: typeof manifest['name'] === 'string' ? manifest['name'] : undefined, label, isPrivate: manifest['private'] === true, pins, peers: new Set(isRecord(peerEntries) ? Object.keys(peerEntries) : []) });
   }
   return manifests;
 }
@@ -103,7 +103,11 @@ export function checkPins(manifests: readonly WorkspaceManifest[], lock: Project
       if (recorded === undefined) violations.push({ subject: name, message: `is pinned in ${manifest.label} but the lockfile importer does not list it` });
       else if (recorded.group !== pin.group) violations.push({ subject: name, message: `is in ${pin.group} of ${manifest.label} but in ${recorded.group} of the lockfile importer` });
       else if (recorded.specifier !== pin.specifier) violations.push({ subject: name, message: `is ${pin.specifier} in ${manifest.label} but ${recorded.specifier} in the lockfile importer` });
-      else if (isExactVersion(pin.specifier) && resolvedVersion(recorded.resolved) !== pin.specifier) violations.push({ subject: name, message: `is pinned to ${pin.specifier} in ${manifest.label} but the lockfile resolves ${resolvedVersion(recorded.resolved)}` });
+      else if (pin.specifier.startsWith(WORKSPACE_PROTOCOL)) {
+        const target = recorded.resolved.startsWith('link:') ? posix.normalize(posix.join(manifest.folder, recorded.resolved.slice('link:'.length))) : undefined;
+        const member = manifests.find((candidate) => candidate.folder === target);
+        if (member === undefined || member.name !== name) violations.push({ subject: name, message: `is ${pin.specifier} in ${manifest.label} but the lockfile resolves ${recorded.resolved}, which is not the workspace package named ${name}` });
+      } else if (isExactVersion(pin.specifier) && resolvedVersion(recorded.resolved) !== pin.specifier) violations.push({ subject: name, message: `is pinned to ${pin.specifier} in ${manifest.label} but the lockfile resolves ${resolvedVersion(recorded.resolved)}` });
       if (!pin.specifier.startsWith(WORKSPACE_PROTOCOL) && !isExactVersion(pin.specifier)) violations.push({ subject: name, message: `is pinned in ${manifest.label} as ${pin.specifier}, which is not an exact version` });
     }
     for (const name of importer.pins.keys()) {
