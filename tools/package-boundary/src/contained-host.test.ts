@@ -97,15 +97,18 @@ describe('the contained compiler host', () => {
     expect(contained.blocked).toEqual([join(outside, 'secret.ts')]);
   });
 
-  it('records a denied read or listing under node_modules, and is silent only for existence probes', () => {
+  it('records a denied read or listing under node_modules, and is silent only for ancestor existence probes', () => {
     const { root, outside } = repoAndOutside();
     const contained = createContainedHost(root);
+    const ancestorProbe = join(outside, '..', 'node_modules', 'pkg', 'package.json');
+    expect(contained.parseHost.fileExists(ancestorProbe)).toBe(false);
+    expect(contained.blocked).toEqual([]);
     const target = join(outside, 'node_modules', 'pkg', 'index.ts');
     expect(contained.parseHost.fileExists(target)).toBe(false);
-    expect(contained.blocked).toEqual([]);
-    expect(contained.parseHost.readFile(target)).toBeUndefined();
+    expect(contained.blocked).toEqual([target]);
+    expect(contained.parseHost.readFile(ancestorProbe)).toBeUndefined();
     expect(contained.parseHost.readDirectory(join(outside, 'node_modules'), ['.ts'], [], ['**/*'])).toEqual([]);
-    expect(contained.blocked).toContain(target);
+    expect(contained.blocked).toContain(ancestorProbe);
     expect(contained.blocked).toContain(join(outside, 'node_modules'));
   });
 });

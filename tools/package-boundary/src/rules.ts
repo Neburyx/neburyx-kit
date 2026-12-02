@@ -6,6 +6,8 @@ export const PRODUCT_SCOPE = '@neburyx/';
 
 export const NETWORK_MODULES = ['net', 'http', 'https', 'http2', 'tls', 'dgram', 'dns'] as const;
 export const FILE_AND_PROCESS_MODULES = ['fs', 'child_process'] as const;
+// Built-in modules that exist only under the node: prefix (a bare name is an unrelated npm package).
+export const NODE_PREFIX_ONLY_FILE_MODULES = ['sqlite'] as const;
 export const SDK_MODULES = ['@anthropic-ai/sdk', 'openai', '@langchain/anthropic', '@langchain/openai'] as const;
 export const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket'] as const;
 export const CREDENTIAL_NAME = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i;
@@ -18,6 +20,10 @@ export function moduleBase(specifier: string): string {
 export function matchesModule(specifier: string, names: readonly string[]): boolean {
   const base = moduleBase(specifier);
   return names.some((name) => base === name || base.startsWith(`${name}/`));
+}
+
+export function matchesNodePrefixOnly(specifier: string, names: readonly string[]): boolean {
+  return specifier.startsWith('node:') && names.some((name) => moduleBase(specifier) === name);
 }
 
 export function isProductImport(specifier: string): boolean {

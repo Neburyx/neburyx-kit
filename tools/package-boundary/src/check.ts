@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { createContainedHost } from './contained-host.ts';
-import { isInside, realTarget } from './paths.ts';
+import { isInside, isOutside, realTarget } from './paths.ts';
 import { readSourceFacts } from './imports.ts';
 import {
   CREDENTIAL_NAME,
@@ -11,12 +11,14 @@ import {
   NETWORK_MODULES,
   PACKAGE_SCOPE,
   PRODUCT_SCOPE,
+  NODE_PREFIX_ONLY_FILE_MODULES,
   PROVIDER_PACKAGE_NAME,
   SDK_MODULES,
   SOURCE_EXTENSIONS,
   isProductImport,
   isTestSupportPath,
   matchesModule,
+  matchesNodePrefixOnly,
   type PackageKind,
 } from './rules.ts';
 
@@ -45,13 +47,13 @@ function sourceEntries(folder: string): string[] {
 function productionFiles(srcFolder: string): string[] {
   return sourceEntries(srcFolder).filter((path) => {
     const inside = relative(srcFolder, path);
-    return SOURCE_EXTENSIONS.some((extension) => path.endsWith(extension)) && !path.endsWith('.d.ts') && !isTestSupportPath(inside);
+    return SOURCE_EXTENSIONS.some((extension) => path.endsWith(extension)) && !isTestSupportPath(inside);
   });
 }
 
 function readJson(path: string, repoRoot: string): Record<string, unknown> | undefined {
   if (!existsSync(path)) return undefined;
-  if (relative(realTarget(repoRoot), realTarget(path)).startsWith('..')) throw new Error(`${relative(repoRoot, path)} resolves outside the repo through a symbolic link`);
+  if (isOutside(relative(realTarget(repoRoot), realTarget(path)))) throw new Error(`${relative(repoRoot, path)} resolves outside the repo through a symbolic link`);
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
   return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed)) : undefined;
 }
@@ -72,46 +74,125 @@ function packageMetadataViolations(packageDir: string, kind: PackageKind, repoRo
       if (dependency.startsWith(PRODUCT_SCOPE) || target.includes(PRODUCT_SCOPE)) violations.push({ file: manifestPath, message: `${field} lists the product package ${dependency}${target.includes(PRODUCT_SCOPE) ? ` (as ${target})` : ''}` });
     }
   }
+  violations.push(...localTargetViolations(manifest, packageDir, manifestPath, repoRoot));
   return violations;
 }
 
-function buildConfigurationViolations(packageDir: string, repoRoot: string): Violation[] {
-  const path = join(packageDir, 'tsconfig.build.json');
-  const configuration = readJson(path, repoRoot);
-  if (!configuration) return [{ file: path, message: 'tsconfig.build.json is missing, so test support cannot be excluded from the build' }];
-  const host = createContainedHost(repoRoot);
-  const parsed = ts.parseJsonConfigFileContent(configuration, host.parseHost, packageDir, undefined, path);
-  const srcFolder = join(packageDir, 'src');
-  const problems = parsed.errors.filter((error) => error.code !== NO_INPUTS_ERROR).map((error) => ({ file: path, message: `the build configuration is invalid: ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}` }));
-  const included = parsed.fileNames
-    .map((file) => relative(repoRoot, file).split(sep).join('/'))
-    .filter((file) => !file.startsWith('..') && isTestSupportPath(file))
-    .map((file) => ({ file: path, message: `the build includes the test support file ${relative(packageDir, join(repoRoot, file)).startsWith('..') ? file : relative(packageDir, join(repoRoot, file)).split(sep).join('/')}` }));
-  const reached = buildReachedFiles(parsed, host, repoRoot)
-    .filter((file) => !parsed.fileNames.some((root) => resolve(root) === resolve(repoRoot, file)))
-    .filter((file) => isTestSupportPath(file))
-    .map((file) => ({ file: path, message: `the build reaches the test support file ${file} through an import` }));
-  const targets = explicitTargets(parsed, packageDir)
-    .filter((target) => !isInside(repoRoot, target))
-    .map((target) => ({ file: path, message: `the build configuration names a target outside the repo: ${relative(repoRoot, target)}` }));
-  const escaped = host.blocked.map((file) => ({ file: path, message: `the build reaches a file outside the repo: ${relative(repoRoot, file)}` }));
-  return [...problems, ...included, ...reached, ...targets, ...escaped];
+const LOCAL_SPEC = /^(file:|link:|portal:|\.{1,2}\/|\/)/;
+
+function stringValues(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringValues);
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(stringValues);
+  return [];
 }
 
-// Explicit local targets: listed files, the base URL and the path-alias mappings, read from the effective options (after
-// `extends`), the way the compiler resolves them. These are validated directly, because the compiler's own probes for a
-// missing or external path are silent by design.
+// Linked dependencies and the package's own import and export mappings must stay inside the repo.
+function localTargetViolations(manifest: Record<string, unknown>, packageDir: string, manifestPath: string, repoRoot: string): Violation[] {
+  const targets: string[] = [];
+  for (const field of DEPENDENCY_FIELDS) {
+    const entries = manifest[field];
+    if (typeof entries === 'object' && entries !== null) for (const range of Object.values(entries)) if (typeof range === 'string' && LOCAL_SPEC.test(range)) targets.push(range.replace(/^(file|link|portal):/, ''));
+  }
+  for (const field of ['imports', 'exports']) for (const value of stringValues(manifest[field])) if (value.startsWith('.') || value.startsWith('/')) targets.push(value);
+  return targets
+    .filter((target) => !isInside(repoRoot, resolve(packageDir, target)))
+    .map((target) => ({ file: manifestPath, message: `package.json names a local target outside the repo: ${target}` }));
+}
+
+interface BuildInspection {
+  readonly violations: Violation[];
+  // First-party source files the build reaches (physical targets inside the repo, never third-party or test support).
+  readonly inputs: string[];
+}
+
+type Host = ReturnType<typeof createContainedHost>;
+
+interface InputClass {
+  readonly firstParty: boolean;
+  readonly testSupport: boolean;
+  readonly logical: string;
+}
+
+// Classified by the physical target: a workspace link kept under node_modules is first party, and a link that hides a
+// testing folder is still test support.
+function classifyInput(file: string, repoRoot: string): InputClass {
+  const logical = relative(repoRoot, file).split(sep).join('/');
+  const physical = relative(realTarget(repoRoot), realTarget(file)).split(sep).join('/');
+  const firstParty = !isOutside(physical) && !/(^|\/)node_modules\//.test(physical);
+  return { firstParty, testSupport: firstParty && (isTestSupportPath(physical) || (!isOutside(logical) && isTestSupportPath(logical))), logical };
+}
+
+// The effective compiler options, after `extends`, are what the compiler resolves with, so explicit local targets are read
+// from them. A target that does not exist is probed silently by the compiler, so these are validated directly.
 function explicitTargets(parsed: ts.ParsedCommandLine, packageDir: string): string[] {
-  const { baseUrl, paths } = parsed.options;
+  const { baseUrl, paths, typeRoots, rootDirs, rootDir, outDir, declarationDir, tsBuildInfoFile } = parsed.options;
   const pathsBase: unknown = Reflect.get(parsed.options, 'pathsBasePath');
   const base = baseUrl ?? (typeof pathsBase === 'string' ? pathsBase : packageDir);
   const mapped = Object.values(paths ?? {}).flatMap((values) => values.map((value) => resolve(base, value.split('*')[0] ?? value)));
-  return [...parsed.fileNames.map((file) => resolve(file)), ...mapped, ...(baseUrl === undefined ? [] : [baseUrl])];
+  const single = [baseUrl, rootDir, outDir, declarationDir, tsBuildInfoFile].filter((value): value is string => typeof value === 'string');
+  return [...parsed.fileNames.map((file) => resolve(file)), ...mapped, ...single, ...(typeRoots ?? []), ...(rootDirs ?? [])];
+}
+
+function inspectConfiguration(configPath: string, configuration: Record<string, unknown>, packageDir: string, repoRoot: string, host: Host, visited: Set<string>, result: { violations: Violation[]; inputs: Set<string> }): void {
+  if (visited.has(configPath)) return;
+  visited.add(configPath);
+  const configFolder = dirname(configPath);
+  const parsed = ts.parseJsonConfigFileContent(configuration, host.parseHost, configFolder, undefined, configPath);
+  const where = relative(repoRoot, configPath).split(sep).join('/');
+  const report = (message: string): void => void result.violations.push({ file: where, message });
+  for (const error of parsed.errors) if (error.code !== NO_INPUTS_ERROR) report(`the build configuration is invalid: ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}`);
+
+  const roots = new Set(parsed.fileNames.map((file) => resolve(file)));
+  for (const target of explicitTargets(parsed, packageDir)) if (!isInside(repoRoot, target)) report(`the build configuration names a target outside the repo: ${relative(repoRoot, target)}`);
+  for (const root of roots) {
+    if (!isInside(repoRoot, root)) continue;
+    const found = classifyInput(root, repoRoot);
+    const shown = isOutside(relative(packageDir, root)) ? found.logical : relative(packageDir, root).split(sep).join('/');
+    if (found.testSupport) report(`the build includes the test support file ${shown}`);
+  }
+
+  const options: ts.CompilerOptions = { ...parsed.options, noEmit: true, noLib: true };
+  const program = ts.createProgram({ rootNames: parsed.fileNames, options, host: host.createCompilerHost(options) });
+  for (const source of program.getSourceFiles()) {
+    const file = resolve(source.fileName);
+    if (!isInside(repoRoot, file)) continue;
+    const found = classifyInput(file, repoRoot);
+    if (!found.firstParty) continue;
+    if (found.testSupport) {
+      if (!roots.has(file)) report(`the build reaches the test support file ${found.logical} through an import`);
+    } else if (SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) result.inputs.add(file);
+  }
+
+  for (const reference of parsed.projectReferences ?? []) {
+    const referenced = resolve(ts.resolveProjectReferencePath(reference));
+    if (!isInside(repoRoot, referenced)) {
+      report(`the build references a project outside the repo: ${relative(repoRoot, referenced)}`);
+      continue;
+    }
+    const text = host.parseHost.readFile(referenced);
+    const json = text === undefined ? undefined : ts.parseConfigFileTextToJson(referenced, text);
+    if (!json || json.error || typeof json.config !== 'object' || json.config === null) report(`the referenced project configuration cannot be read: ${relative(repoRoot, referenced)}`);
+    else inspectConfiguration(referenced, Object.fromEntries(Object.entries(json.config)), packageDir, repoRoot, host, visited, result);
+  }
+}
+
+function buildInspection(packageDir: string, repoRoot: string): BuildInspection {
+  const path = join(packageDir, 'tsconfig.build.json');
+  const configuration = readJson(path, repoRoot);
+  if (!configuration) return { violations: [{ file: path, message: 'tsconfig.build.json is missing, so test support cannot be excluded from the build' }], inputs: [] };
+  const host = createContainedHost(repoRoot);
+  const result = { violations: [] as Violation[], inputs: new Set<string>() };
+  inspectConfiguration(path, configuration, packageDir, repoRoot, host, new Set(), result);
+  for (const file of host.blocked) result.violations.push({ file: relative(repoRoot, path), message: `the build reaches a file outside the repo: ${relative(repoRoot, file)}` });
+  const seen = new Set<string>();
+  const violations = result.violations.filter((entry) => !seen.has(`${entry.file}|${entry.message}`) && seen.add(`${entry.file}|${entry.message}`));
+  return { violations, inputs: [...result.inputs] };
 }
 
 function fileViolations(file: string, kind: PackageKind, repoRoot: string): Violation[] {
   const violations: Violation[] = [];
-  if (lstatSync(file).isSymbolicLink() && relative(realTarget(repoRoot), realTarget(file)).startsWith('..')) {
+  if (lstatSync(file).isSymbolicLink() && isOutside(relative(realTarget(repoRoot), realTarget(file)))) {
     return [{ file: relative(repoRoot, file), message: 'the source file is a symbolic link that resolves outside the repo' }];
   }
   const facts = readSourceFacts(file, readFileSync(file, 'utf8'));
@@ -129,12 +210,13 @@ function fileViolations(file: string, kind: PackageKind, repoRoot: string): Viol
     if (isPath) {
       const target = realTarget(specifier.startsWith('file:') ? fileURLToPath(specifier) : resolve(dirname(file), specifier));
       const inside = relative(realTarget(repoRoot), target);
-      if (inside.startsWith('..')) report(line, `imports ${specifier}, which resolves outside the repo`);
+      if (isOutside(inside)) report(line, `imports ${specifier}, which resolves outside the repo`);
       else if (isTestSupportPath(inside)) report(line, `production code imports test support ${specifier}`);
     }
     const isNetwork = matchesModule(specifier, NETWORK_MODULES) || matchesModule(specifier, SDK_MODULES);
-    const isFileOrProcess = matchesModule(specifier, FILE_AND_PROCESS_MODULES);
+    const isFileOrProcess = matchesModule(specifier, FILE_AND_PROCESS_MODULES) || matchesNodePrefixOnly(specifier, NODE_PREFIX_ONLY_FILE_MODULES);
     if (kind === 'core' && (isNetwork || isFileOrProcess)) report(line, `a core package imports ${specifier}`);
+    if (kind === 'core' && matchesModule(specifier, [PROVIDER_PACKAGE_NAME])) report(line, `a core package imports the transport provider ${specifier}`);
     if (kind === 'provider' && isFileOrProcess) report(line, `a provider package imports ${specifier}`);
   }
 
@@ -144,15 +226,6 @@ function fileViolations(file: string, kind: PackageKind, repoRoot: string): Viol
     else if (read.name === undefined || CREDENTIAL_NAME.test(read.name)) report(read.line, 'a core package reads process.env with a computed key or a credential name');
   }
   return violations;
-}
-
-function buildReachedFiles(parsed: ts.ParsedCommandLine, host: ReturnType<typeof createContainedHost>, repoRoot: string): string[] {
-  const options: ts.CompilerOptions = { ...parsed.options, noEmit: true, noLib: true, types: [] };
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options, host: host.createCompilerHost(options) });
-  return program
-    .getSourceFiles()
-    .map((file) => relative(repoRoot, file.fileName).split(sep).join('/'))
-    .filter((file) => !file.startsWith('..') && !file.includes('node_modules/'));
 }
 
 function guarded(check: () => Violation[], file: string): Violation[] {
@@ -166,7 +239,7 @@ function guarded(check: () => Violation[], file: string): Violation[] {
 function containmentViolations(packageDir: string, repoRoot: string): Violation[] {
   const root = realTarget(repoRoot);
   return [packageDir, join(packageDir, 'src')]
-    .filter((folder) => existsSync(folder) && relative(root, realTarget(folder)).startsWith('..'))
+    .filter((folder) => existsSync(folder) && isOutside(relative(root, realTarget(folder))))
     .map((folder) => ({ file: relative(repoRoot, folder), message: 'the folder is, or is reached through, a symbolic link that resolves outside the repo' }));
 }
 
@@ -174,15 +247,29 @@ export function checkPackageBoundary(options: BoundaryOptions): Violation[] {
   const repoRoot = options.repoRoot ?? resolve(options.packageDir, '..', '..');
   const escapes = containmentViolations(options.packageDir, repoRoot);
   if (escapes.length > 0) return escapes;
-  const files = productionFiles(join(options.packageDir, 'src'));
+  const inspection = guardedInspection(options.packageDir, repoRoot);
+  const seen = new Set<string>();
+  const files = [...productionFiles(join(options.packageDir, 'src')), ...inspection.inputs].filter((file) => {
+    const physical = realTarget(file);
+    return !seen.has(physical) && seen.add(physical);
+  });
   return [
     ...guarded(() => packageMetadataViolations(options.packageDir, options.kind, repoRoot), options.packageDir),
-    ...guarded(() => buildConfigurationViolations(options.packageDir, repoRoot), options.packageDir),
-    ...files.flatMap((file) => fileViolations(file, options.kind, repoRoot)),
+    ...inspection.violations,
+    ...files.flatMap((file) => guarded(() => fileViolations(file, options.kind, repoRoot), file)),
   ];
 }
 
-export function assertPackageBoundary(options: BoundaryOptions): void {
-  const violations = checkPackageBoundary(options);
+function guardedInspection(packageDir: string, repoRoot: string): BuildInspection {
+  try {
+    return buildInspection(packageDir, repoRoot);
+  } catch (error) {
+    return { violations: [{ file: packageDir, message: error instanceof Error ? error.message : String(error) }], inputs: [] };
+  }
+}
+
+// The checkout root is derived from the package folder (packages/<name>); only checkPackageBoundary accepts an injected root, for fixtures.
+export function assertPackageBoundary(options: Omit<BoundaryOptions, 'repoRoot'>): void {
+  const violations = checkPackageBoundary({ packageDir: options.packageDir, kind: options.kind });
   if (violations.length > 0) throw new Error(`package boundary violated:\n${violations.map((entry) => `${entry.file}: ${entry.message}`).join('\n')}`);
 }

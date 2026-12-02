@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { createMemoryHost } from './contained-host.ts';
 
 export interface ModuleReference {
   readonly specifier: string | undefined;
@@ -12,6 +13,7 @@ export interface SourceFacts {
 }
 
 const TRACKED_GLOBALS = new Set(['fetch', 'XMLHttpRequest', 'WebSocket']);
+const GLOBAL_OBJECTS = ['globalThis', 'global', 'self', 'window'] as const;
 const PROCESS_MODULES = new Set(['process', 'node:process']);
 
 function lineOf(source: ts.SourceFile, node: ts.Node): number {
@@ -39,10 +41,7 @@ function isPropertyName(node: ts.Identifier): boolean {
 
 function createChecker(fileName: string, source: ts.SourceFile): ts.TypeChecker {
   const options: ts.CompilerOptions = { noLib: true, noResolve: true, types: [], allowJs: true, target: ts.ScriptTarget.Latest };
-  const host = ts.createCompilerHost(options);
-  const original = host.getSourceFile.bind(host);
-  host.getSourceFile = (requested, languageVersion, onError, shouldCreate) => (requested === fileName ? source : original(requested, languageVersion, onError, shouldCreate));
-  return ts.createProgram([fileName], options, host).getTypeChecker();
+  return ts.createProgram([fileName], options, createMemoryHost(options, fileName, source)).getTypeChecker();
 }
 
 function isLocallyBound(checker: ts.TypeChecker, source: ts.SourceFile, node: ts.Identifier): boolean {
@@ -54,7 +53,17 @@ export function readSourceFacts(fileName: string, text: string): SourceFacts {
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
   const checker = createChecker(fileName, source);
   const importedProcess = new Set<ts.Symbol>();
+  const isProcessRequire = (node: ts.Node | undefined): boolean =>
+    node !== undefined && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require' && PROCESS_MODULES.has(literalText(node.arguments[0]) ?? '');
   const collectProcessImports = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && isProcessRequire(node.initializer)) {
+      const symbol = checker.getSymbolAtLocation(node.name);
+      if (symbol) importedProcess.add(symbol);
+    }
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && PROCESS_MODULES.has(literalText(node.moduleReference.expression) ?? '')) {
+      const symbol = checker.getSymbolAtLocation(node.name);
+      if (symbol) importedProcess.add(symbol);
+    }
     if (ts.isImportDeclaration(node) && PROCESS_MODULES.has(literalText(node.moduleSpecifier) ?? '')) {
       const clause = node.importClause;
       const bindings = clause?.namedBindings;
@@ -67,11 +76,14 @@ export function readSourceFacts(fileName: string, text: string): SourceFacts {
   };
   collectProcessImports(source);
   const isGlobalReceiver = (node: ts.Expression, name: string): boolean => ts.isIdentifier(node) && node.text === name && !isLocallyBound(checker, source, node);
+  const isGlobalObject = (node: ts.Expression): boolean => GLOBAL_OBJECTS.some((name) => isGlobalReceiver(node, name));
   const isProcessReceiver = (node: ts.Expression): boolean => {
+    if (isProcessRequire(node)) return true;
     if (!ts.isIdentifier(node)) return false;
     const symbol = checker.getSymbolAtLocation(node);
     return isGlobalReceiver(node, 'process') || (symbol !== undefined && importedProcess.has(symbol));
   };
+  const destructuredNames = (pattern: ts.ObjectBindingPattern): string[] => pattern.elements.map((element) => (element.propertyName ?? element.name).getText(source).replace(/^['"`]|['"`]$/g, ''));
   const references: ModuleReference[] = [];
   const globals: { name: string; line: number }[] = [];
   const environmentReads: { name: string | undefined; line: number }[] = [];
@@ -96,9 +108,9 @@ export function readSourceFacts(fileName: string, text: string): SourceFacts {
     }
 
     if (ts.isIdentifier(node) && TRACKED_GLOBALS.has(node.text) && !isLocallyBound(checker, source, node) && !isPropertyName(node)) globals.push({ name: node.text, line: lineOf(source, node) });
-    if (ts.isPropertyAccessExpression(node) && isGlobalReceiver(node.expression, 'globalThis') && TRACKED_GLOBALS.has(node.name.text)) globals.push({ name: node.name.text, line: lineOf(source, node) });
+    if (ts.isPropertyAccessExpression(node) && isGlobalObject(node.expression) && TRACKED_GLOBALS.has(node.name.text)) globals.push({ name: node.name.text, line: lineOf(source, node) });
 
-    if (ts.isElementAccessExpression(node) && isGlobalReceiver(node.expression, 'globalThis')) {
+    if (ts.isElementAccessExpression(node) && isGlobalObject(node.expression)) {
       const key = literalText(node.argumentExpression);
       if (key !== undefined && TRACKED_GLOBALS.has(key)) globals.push({ name: key, line: lineOf(source, node) });
     }
@@ -108,6 +120,11 @@ export function readSourceFacts(fileName: string, text: string): SourceFacts {
       if (ts.isPropertyAccessExpression(parent) && parent.expression === node) environmentReads.push({ name: parent.name.text, line: lineOf(source, node) });
       else if (ts.isElementAccessExpression(parent) && parent.expression === node) environmentReads.push({ name: literalText(parent.argumentExpression), line: lineOf(source, node) });
       else environmentReads.push({ name: undefined, line: lineOf(source, node) });
+    }
+    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer) {
+      const names = destructuredNames(node.name);
+      if (isGlobalObject(node.initializer)) for (const name of names) if (TRACKED_GLOBALS.has(name)) globals.push({ name, line: lineOf(source, node) });
+      if (isProcessReceiver(node.initializer) && names.includes('env')) environmentReads.push({ name: undefined, line: lineOf(source, node) });
     }
     ts.forEachChild(node, visit);
   };
