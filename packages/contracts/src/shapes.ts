@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { analysisResultSchema, checkAnalysisResult, checkInputCoverage, findingSchema, inputCoverageSchema } from './analysis.ts';
 import { checkDescriptorSchemas, toolDescriptorSchema, toolResultSchema } from './tool.ts';
 import { checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
 import { checkCoverage, coverageSchema } from './coverage.ts';
@@ -41,6 +42,9 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   amount: defineShape(amountSchema),
   'tool-descriptor': defineShape(toolDescriptorSchema, checkDescriptorSchemas),
   'tool-result': defineShape(toolResultSchema),
+  'input-coverage': defineShape(inputCoverageSchema, checkInputCoverage),
+  finding: defineShape(findingSchema),
+  'analysis-result': defineShape(analysisResultSchema, checkAnalysisResult),
   citation: defineShape(citationSchema),
   'ranked-value': defineShape(rankedValueSchema),
   'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),

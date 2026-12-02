@@ -1,0 +1,14 @@
+{
+  "scope": "page",
+  "retrieved": {
+    "quality": "exact",
+    "value": 4,
+    "scope": "page"
+  },
+  "notRetrieved": {
+    "quality": "lowerBound",
+    "value": 2,
+    "scope": "not-retrieved"
+  },
+  "uncounted": 0
+}

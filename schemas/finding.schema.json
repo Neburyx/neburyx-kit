@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/finding",
+  "title": "Finding",
+  "description": "One result of an algorithm: a payload the algorithm owns, the evidence it rests on, and named counts.",
+  "type": "object",
+  "properties": {
+    "payload": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://neburyx-kit.example/schemas/evidence-ref"
+      }
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+          },
+          "count": {
+            "$ref": "https://neburyx-kit.example/schemas/count-label"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "payload",
+    "evidence",
+    "counts"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,13 @@
+{
+  "scope": "input",
+  "retrieved": {
+    "quality": "exact",
+    "value": 4,
+    "scope": "input"
+  },
+  "notRetrieved": {
+    "quality": "lowerBound",
+    "value": 2,
+    "scope": "not-retrieved"
+  }
+}

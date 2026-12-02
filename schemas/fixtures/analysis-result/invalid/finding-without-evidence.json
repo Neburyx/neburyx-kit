@@ -1,0 +1,58 @@
+{
+  "algorithm": {
+    "name": "shortest_path",
+    "version": "1.0.0"
+  },
+  "settings": {
+    "maxLength": 4
+  },
+  "input": {
+    "scope": "input",
+    "retrieved": {
+      "quality": "exact",
+      "value": 4,
+      "scope": "input"
+    },
+    "notRetrieved": {
+      "quality": "lowerBound",
+      "value": 2,
+      "scope": "not-retrieved"
+    },
+    "uncounted": 0
+  },
+  "findings": [
+    {
+      "payload": {
+        "path": [
+          "a",
+          "b"
+        ],
+        "score": 0.5
+      },
+      "evidence": [],
+      "counts": [
+        {
+          "name": "hops",
+          "count": {
+            "quality": "exact",
+            "value": 1,
+            "scope": "input"
+          }
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "code": "masked-value",
+      "count": {
+        "quality": "exact",
+        "value": 1,
+        "scope": "input"
+      }
+    }
+  ],
+  "completion": {
+    "status": "complete"
+  }
+}

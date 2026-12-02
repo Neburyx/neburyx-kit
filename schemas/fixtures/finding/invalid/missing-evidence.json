@@ -1,0 +1,19 @@
+{
+  "payload": {
+    "path": [
+      "a",
+      "b"
+    ],
+    "score": 0.5
+  },
+  "counts": [
+    {
+      "name": "hops",
+      "count": {
+        "quality": "exact",
+        "value": 1,
+        "scope": "input"
+      }
+    }
+  ]
+}

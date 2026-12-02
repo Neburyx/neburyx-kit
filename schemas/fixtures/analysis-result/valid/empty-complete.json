@@ -1,0 +1,28 @@
+{
+  "algorithm": {
+    "name": "shortest_path",
+    "version": "1.0.0"
+  },
+  "settings": {
+    "maxLength": 4
+  },
+  "input": {
+    "scope": "input",
+    "retrieved": {
+      "quality": "exact",
+      "value": 4,
+      "scope": "input"
+    },
+    "notRetrieved": {
+      "quality": "lowerBound",
+      "value": 2,
+      "scope": "not-retrieved"
+    },
+    "uncounted": 0
+  },
+  "findings": [],
+  "skipped": [],
+  "completion": {
+    "status": "complete"
+  }
+}
