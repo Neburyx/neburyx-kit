@@ -58,7 +58,7 @@ export const checkInputCoverage = (coverage: InputCoverage): SemanticIssue[] => 
 
 export function checkAnalysisResult(result: AnalysisResult): SemanticIssue[] {
   const issues: SemanticIssue[] = checkInputCoverage(result.input).map((issue) => ({ code: issue.code, path: `input.${issue.path}` }));
-  issues.push(...checkCountInstants(result.skipped, 'skipped'), ...checkCountInstants(result.findings, 'findings'), ...checkCountInstants(result.completion, 'completion'));
+  issues.push(...checkCountInstants(result.skipped, 'skipped'), ...result.findings.flatMap((finding, index) => checkCountInstants(finding.counts, `findings.${index}.counts`)), ...checkCountInstants(result.completion, 'completion'));
   const seen = new Set<string>();
   result.skipped.forEach((skip, index) => {
     if (seen.has(skip.code)) issues.push({ code: 'duplicate-skip-code', path: `skipped.${index}.code` });
