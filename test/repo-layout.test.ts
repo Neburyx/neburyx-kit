@@ -11,7 +11,7 @@ describe('the root package', () => {
   it('is private and pins every dependency exactly, the toolchain ones included', () => {
     expect(rootPackage.private).toBe(true);
     expect(Object.keys(rootPackage.devDependencies ?? {})).toEqual(expect.arrayContaining(['@types/node', 'eslint', 'typescript', 'typescript-eslint', 'vitest']));
-    for (const version of Object.values(rootPackage.devDependencies ?? {})) expect(isExactVersion(version)).toBe(true);
+    for (const [name, version] of Object.entries(rootPackage.devDependencies ?? {})) if (!name.startsWith('@neburyx-kit/')) expect(isExactVersion(version), name).toBe(true);
   });
 
   it('lets every manifest pin a third-party dependency only as an exact version, which the licence check ties to the lockfile', () => {

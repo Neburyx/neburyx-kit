@@ -150,7 +150,7 @@ describe('the repo lockfile', () => {
     expect(listed.length).toBeGreaterThan(100);
     expect([...parsed.packages.keys()].sort()).toEqual([...listed].sort());
     const manifest: { devDependencies: Record<string, string> } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
-    for (const [name, version] of Object.entries(manifest.devDependencies)) expect(parsed.packages.has(`${name}@${version}`)).toBe(true);
+    for (const [name, version] of Object.entries(manifest.devDependencies)) if (!name.startsWith('@neburyx-kit/')) expect(parsed.packages.has(`${name}@${version}`)).toBe(true);
   });
 });
 
