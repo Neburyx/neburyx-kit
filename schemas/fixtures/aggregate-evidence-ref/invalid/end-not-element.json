@@ -1,0 +1,11 @@
+{
+  "form": "aggregate",
+  "sourceId": "s1",
+  "type": "rel-a",
+  "from": "node-a",
+  "to": {
+    "sourceId": "s1",
+    "entityType": "node-b",
+    "stableId": "n2"
+  }
+}

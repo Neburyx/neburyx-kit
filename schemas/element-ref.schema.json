@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/element-ref",
+  "title": "Element reference",
+  "description": "One entity of one source: the source, its entity type and its stable ID.",
+  "type": "object",
+  "properties": {
+    "sourceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entityType": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stableId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "sourceId",
+    "entityType",
+    "stableId"
+  ],
+  "additionalProperties": false
+}

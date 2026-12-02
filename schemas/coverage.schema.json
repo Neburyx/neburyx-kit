@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/coverage",
+  "title": "Coverage",
+  "description": "How much of the source a result saw. `retrieved` carries the coverage's own scope and `notRetrieved` the scope not-retrieved (checked by the semantic rules).",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "enum": [
+        "input",
+        "page"
+      ]
+    },
+    "retrieved": {
+      "$ref": "https://neburyx-kit.example/schemas/count-label"
+    },
+    "notRetrieved": {
+      "$ref": "https://neburyx-kit.example/schemas/count-label"
+    },
+    "uncounted": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "scope",
+    "retrieved",
+    "notRetrieved",
+    "uncounted"
+  ],
+  "additionalProperties": false
+}

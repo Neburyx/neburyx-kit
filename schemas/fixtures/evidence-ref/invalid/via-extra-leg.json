@@ -1,0 +1,33 @@
+{
+  "form": "via",
+  "sourceId": "s1",
+  "intermediary": {
+    "sourceId": "s1",
+    "entityType": "node-c",
+    "stableId": "m1"
+  },
+  "firstLeg": {
+    "form": "stored",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": "node-a",
+    "to": "node-c",
+    "stableId": "r1"
+  },
+  "secondLeg": {
+    "form": "stored",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": "node-c",
+    "to": "node-b",
+    "stableId": "r2"
+  },
+  "thirdLeg": {
+    "form": "stored",
+    "sourceId": "s1",
+    "type": "rel-a",
+    "from": "node-a",
+    "to": "node-b",
+    "stableId": "r1"
+  }
+}

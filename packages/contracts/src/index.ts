@@ -4,3 +4,7 @@ export { parseWith } from './parse.ts';
 export type { ContractIssue, ParseResult } from './parse.ts';
 export { CONTRACT_SHAPES, defineShape } from './shapes.ts';
 export type { SemanticIssue, ShapeEntry } from './shapes.ts';
+export { COVERAGE_SCOPES, checkCoverage, coverageSchema, parseCoverage } from './coverage.ts';
+export type { Coverage } from './coverage.ts';
+export { aggregateEvidenceRefSchema, elementRefSchema, evidenceRefSchema, parseElementRef, parseEvidenceRef, storedEvidenceRefSchema } from './references.ts';
+export type { AggregateEvidenceRef, ElementRef, EvidenceRef, StoredEvidenceRef } from './references.ts';

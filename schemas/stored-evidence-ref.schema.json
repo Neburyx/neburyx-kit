@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/stored-evidence-ref",
+  "title": "Stored evidence reference",
+  "description": "A stored relationship. It names its type and the entity types of its ends because a stable ID is unique per relationship type and mapping row.",
+  "type": "object",
+  "properties": {
+    "form": {
+      "const": "stored"
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "from": {
+      "type": "string",
+      "minLength": 1
+    },
+    "to": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stableId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "form",
+    "sourceId",
+    "type",
+    "from",
+    "to",
+    "stableId"
+  ],
+  "additionalProperties": false
+}

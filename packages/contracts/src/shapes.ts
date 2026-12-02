@@ -1,5 +1,7 @@
 import type { z } from 'zod';
+import { checkCoverage, coverageSchema } from './coverage.ts';
 import { countLabelSchema, countScopeSchema } from './count.ts';
+import { aggregateEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema } from './references.ts';
 
 export interface SemanticIssue {
   readonly code: string;
@@ -27,4 +29,9 @@ export function defineShape<T>(binding: z.ZodType<T>, semantic?: (value: T) => r
 export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'count-label': defineShape(countLabelSchema),
   'count-scope': defineShape(countScopeSchema),
+  coverage: defineShape(coverageSchema, checkCoverage),
+  'element-ref': defineShape(elementRefSchema),
+  'evidence-ref': defineShape(evidenceRefSchema),
+  'stored-evidence-ref': defineShape(storedEvidenceRefSchema),
+  'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
 };

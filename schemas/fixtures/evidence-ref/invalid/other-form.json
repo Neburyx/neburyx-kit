@@ -1,0 +1,8 @@
+{
+  "form": "folded",
+  "sourceId": "s1",
+  "type": "rel-a",
+  "from": "node-a",
+  "to": "node-b",
+  "stableId": "r1"
+}
