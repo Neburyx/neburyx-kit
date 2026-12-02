@@ -51,6 +51,11 @@ export type ProjectionNode = z.infer<typeof nodeSchema>;
 const hasCalendarText = (value: PropertyValue): value is PropertyValue & { state: 'present'; dataClass: 'date' | 'dateTime' | 'localDateTime' } =>
   value.state === 'present' && (value.dataClass === 'date' || value.dataClass === 'dateTime' || value.dataClass === 'localDateTime');
 
+/** The rule on one value: a date or instant names a day that exists. */
+export function checkValue(value: PropertyValue): SemanticIssue[] {
+  return hasCalendarText(value) && !isValidDate(value.text) ? [{ code: 'invalid-instant', path: 'text' }] : [];
+}
+
 /** The rules on a list of values that a schema cannot state: one value per key, and every date names a day that exists. */
 export function checkValues(values: readonly PropertyValue[], prefix = 'values'): SemanticIssue[] {
   const issues: SemanticIssue[] = [];
@@ -58,7 +63,7 @@ export function checkValues(values: readonly PropertyValue[], prefix = 'values')
   values.forEach((value, index) => {
     if (seen.has(value.key)) issues.push({ code: 'duplicate-value-key', path: `${prefix}.${index}.key` });
     seen.add(value.key);
-    if (hasCalendarText(value) && !isValidDate(value.text)) issues.push({ code: 'invalid-instant', path: `${prefix}.${index}.text` });
+    issues.push(...checkValue(value).map((issue) => ({ code: issue.code, path: `${prefix}.${index}.${issue.path}` })));
   });
   return issues;
 }

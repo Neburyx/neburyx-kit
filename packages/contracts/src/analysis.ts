@@ -3,7 +3,7 @@ import { COUNT_SCOPES, checkCountInstants, countLabelSchema, type CountLabel } f
 import { checkCoverage } from './coverage.ts';
 import { jsonObjectSchema } from './json.ts';
 import { parseWith, type ParseResult } from './parse.ts';
-import { evidenceRefSchema } from './references.ts';
+import { checkCitedRef, evidenceRefSchema } from './references.ts';
 import type { SemanticIssue } from './shapes.ts';
 import { nameSchema, semverSchema, stableCodeSchema } from './tool.ts';
 
@@ -56,22 +56,30 @@ const scopeOf = (count: CountLabel): string => count.scope;
 
 export const checkInputCoverage = (coverage: InputCoverage): SemanticIssue[] => checkCoverage(coverage);
 
+/** The rules on one finding: its evidence follows the rules of its form, a count name is used once and an estimate's instant exists. */
+export function checkFinding(finding: Finding): SemanticIssue[] {
+  const issues: SemanticIssue[] = [
+    ...finding.evidence.flatMap((ref, index) => checkCitedRef(ref, `evidence.${index}`)),
+    ...checkCountInstants(finding.counts, 'counts'),
+  ];
+  const names = new Set<string>();
+  finding.counts.forEach((count, at) => {
+    if (names.has(count.name)) issues.push({ code: 'duplicate-count-name', path: `counts.${at}.name` });
+    names.add(count.name);
+  });
+  return issues;
+}
+
 export function checkAnalysisResult(result: AnalysisResult): SemanticIssue[] {
   const issues: SemanticIssue[] = checkInputCoverage(result.input).map((issue) => ({ code: issue.code, path: `input.${issue.path}` }));
-  issues.push(...checkCountInstants(result.skipped, 'skipped'), ...result.findings.flatMap((finding, index) => checkCountInstants(finding.counts, `findings.${index}.counts`)), ...checkCountInstants(result.completion, 'completion'));
+  issues.push(...checkCountInstants(result.skipped, 'skipped'), ...checkCountInstants(result.completion, 'completion'));
   const seen = new Set<string>();
   result.skipped.forEach((skip, index) => {
     if (seen.has(skip.code)) issues.push({ code: 'duplicate-skip-code', path: `skipped.${index}.code` });
     seen.add(skip.code);
     if (scopeOf(skip.count) !== COUNT_SCOPES.input) issues.push({ code: 'skip-scope-mismatch', path: `skipped.${index}.count.scope` });
   });
-  result.findings.forEach((finding, index) => {
-    const names = new Set<string>();
-    finding.counts.forEach((count, at) => {
-      if (names.has(count.name)) issues.push({ code: 'duplicate-count-name', path: `findings.${index}.counts.${at}.name` });
-      names.add(count.name);
-    });
-  });
+  result.findings.forEach((finding, index) => issues.push(...checkFinding(finding).map((issue) => ({ code: issue.code, path: `findings.${index}.${issue.path}` }))));
   if (result.completion.status === 'refused' && result.findings.length > 0) issues.push({ code: 'refused-with-findings', path: 'findings' });
   return issues;
 }

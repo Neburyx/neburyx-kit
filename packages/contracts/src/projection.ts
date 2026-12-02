@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { COUNT_SCOPES, checkCountInstants, countLabelSchema } from './count.ts';
 import { parseWith, type ParseResult } from './parse.ts';
-import { aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema, type ElementRef, type EvidenceRef } from './references.ts';
+import { checkCitedRef, aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema, type ElementRef, type EvidenceRef } from './references.ts';
 import type { SemanticIssue } from './shapes.ts';
 import { compareDateTimes, isValidInstant } from './temporal.ts';
 import { amountSchema, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
@@ -91,6 +91,9 @@ function checkInstants(fields: Instants, prefix: string): SemanticIssue[] {
   return issues;
 }
 
+/** The rules on one listed member: its instants and its values. */
+export const checkMember = (member: AggregateMember): SemanticIssue[] => [...checkInstants(member, ''), ...checkValues(member.values ?? [])];
+
 function checkMembers(edge: Extract<ProjectionEdge, { memberData: unknown }>): SemanticIssue[] {
   const issues: SemanticIssue[] = [];
   const { memberCount, memberData, members } = edge;
@@ -104,15 +107,8 @@ function checkMembers(edge: Extract<ProjectionEdge, { memberData: unknown }>): S
     const key = evidenceKey(member.ref);
     if (seen.has(key)) issues.push({ code: 'duplicate-member', path: `members.${index}.ref` });
     seen.add(key);
-    issues.push(...checkInstants(member, `members.${index}.`), ...checkValues(member.values ?? [], `members.${index}.values`));
+    issues.push(...checkMember(member).map((issue) => ({ code: issue.code, path: `members.${index}.${issue.path}` })));
   });
-  return issues;
-}
-
-function checkVia(ref: Extract<EvidenceRef, { form: 'via' }>): SemanticIssue[] {
-  const issues: SemanticIssue[] = [];
-  if (evidenceKey(ref.firstLeg) === evidenceKey(ref.secondLeg)) issues.push({ code: 'repeated-leg', path: 'ref.secondLeg' });
-  if (ref.firstLeg.to !== ref.intermediary.entityType || ref.secondLeg.from !== ref.intermediary.entityType) issues.push({ code: 'leg-mismatch', path: 'ref' });
   return issues;
 }
 
@@ -120,7 +116,7 @@ function checkVia(ref: Extract<EvidenceRef, { form: 'via' }>): SemanticIssue[] {
 export function checkEdge(edge: ProjectionEdge): SemanticIssue[] {
   const issues = [...checkInstants(edge, ''), ...checkValues(edge.values ?? []), ...checkCountInstants(edge)];
   if ('memberData' in edge) issues.push(...checkMembers(edge));
-  if (edge.ref.form === 'via') issues.push(...checkVia(edge.ref));
+  issues.push(...checkCitedRef(edge.ref, 'ref'));
   return issues;
 }
 
@@ -151,6 +147,7 @@ function checkEdges(projection: Projection): SemanticIssue[] {
   const nodes = new Set(projection.nodes.map((node) => elementKey(node.ref)));
   const { linked, incomplete } = intermediaryKeys(projection);
   const storedEdges = new Set(projection.edges.filter((edge) => edge.ref.form === 'stored').map((edge) => evidenceKey(edge.ref)));
+  const legKeys = new Set(projection.edges.flatMap((edge) => (edge.ref.form === 'via' ? [evidenceKey(edge.ref.firstLeg), evidenceKey(edge.ref.secondLeg)] : [])));
   const seen = new Set<string>();
   projection.edges.forEach((edge, index) => {
     const at = `edges.${index}`;
@@ -160,8 +157,10 @@ function checkEdges(projection: Projection): SemanticIssue[] {
     seen.add(key);
     for (const end of [edge.from, edge.to]) {
       const endKey = elementKey(end);
-      if (incomplete.has(endKey) || linked.has(endKey)) issues.push({ code: 'leg-also-edge', path: at });
-      else if (!nodes.has(endKey)) issues.push({ code: 'dangling-end', path: at });
+      if (incomplete.has(endKey) || linked.has(endKey)) {
+        const isLeg = edge.ref.form === 'stored' && (incomplete.has(endKey) || legKeys.has(evidenceKey(edge.ref)));
+        issues.push({ code: isLeg ? 'leg-also-edge' : 'dangling-end', path: at });
+      } else if (!nodes.has(endKey)) issues.push({ code: 'dangling-end', path: at });
     }
     if (edge.ref.form === 'via' && (storedEdges.has(evidenceKey(edge.ref.firstLeg)) || storedEdges.has(evidenceKey(edge.ref.secondLeg)))) issues.push({ code: 'leg-also-edge', path: `${at}.ref` });
   });

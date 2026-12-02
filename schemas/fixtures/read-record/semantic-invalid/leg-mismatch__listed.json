@@ -1,0 +1,44 @@
+{
+  "kind": "read",
+  "key": "c1",
+  "listed": [
+    {
+      "form": "via",
+      "sourceId": "s1",
+      "intermediary": {
+        "sourceId": "s1",
+        "entityType": "node-m",
+        "stableId": "m1"
+      },
+      "firstLeg": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-out",
+        "from": "node-a",
+        "to": "node-z",
+        "stableId": "l1"
+      },
+      "secondLeg": {
+        "form": "stored",
+        "sourceId": "s1",
+        "type": "rel-in",
+        "from": "node-m",
+        "to": "node-b",
+        "stableId": "l2"
+      }
+    }
+  ],
+  "coverage": {
+    "scope": "page",
+    "retrieved": {
+      "quality": "exact",
+      "value": 2,
+      "scope": "page"
+    },
+    "notRetrieved": {
+      "quality": "unknown",
+      "scope": "not-retrieved"
+    },
+    "uncounted": 1
+  }
+}

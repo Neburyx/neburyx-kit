@@ -40,3 +40,12 @@ describe('coverage', () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe('a link through an intermediary, outside any edge', () => {
+  const via = {"form": "via", "sourceId": "s1", "intermediary": {"sourceId": "s1", "entityType": "node-m", "stableId": "m1"}, "firstLeg": {"form": "stored", "sourceId": "s1", "type": "rel-out", "from": "node-a", "to": "node-m", "stableId": "l1"}, "secondLeg": {"form": "stored", "sourceId": "s1", "type": "rel-in", "from": "node-m", "to": "node-b", "stableId": "l2"}};
+
+  it('refuses the same leg twice, legs that do not meet and a leg from another source, naming the place', () => {
+    expect(parseEvidenceRef({ ...via, secondLeg: via.firstLeg })).toEqual({ ok: false, issues: [{ path: 'secondLeg', code: 'repeated-leg' }, { path: '', code: 'leg-mismatch' }] });
+    expect(parseEvidenceRef({ ...via, firstLeg: { ...via.firstLeg, sourceId: 's2' } })).toEqual({ ok: false, issues: [{ path: 'firstLeg.sourceId', code: 'leg-source-mismatch' }] });
+  });
+});

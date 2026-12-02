@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { citationSchema } from './citation.ts';
+import { checkCitation, citationSchema } from './citation.ts';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { checkCountInstants, countLabelSchema } from './count.ts';
 import { compileEmbeddedSchema, checkEmbeddedSchema } from './json-schema-subset.ts';
@@ -49,11 +49,12 @@ export const toolResultSchema = z.discriminatedUnion('status', [
 ]);
 export type ToolResult = z.infer<typeof toolResultSchema>;
 
-/** The rules on a result's own parts: its coverage and the counts of what was left out. */
+/** The rules on a result's own parts: its coverage, its citations and the counts of what was left out. */
 export function checkToolResultParts(result: ToolResult): SemanticIssue[] {
   if (result.status === 'refused' || result.status === 'failed') return [];
   const coverage = result.coverage === undefined ? [] : checkCoverage(result.coverage).map((issue) => ({ code: issue.code, path: `coverage.${issue.path}` }));
-  return [...coverage, ...(result.status === 'partial' ? checkCountInstants(result.omitted, 'omitted') : [])];
+  const citations = result.citations.flatMap((citation, index) => checkCitation(citation).map((issue) => ({ code: issue.code, path: `citations.${index}.${issue.path}` })));
+  return [...coverage, ...citations, ...(result.status === 'partial' ? checkCountInstants(result.omitted, 'omitted') : [])];
 }
 
 /** The embedded schemas of a descriptor, each checked against the supported subset. The envelope is checked by its own shape. */

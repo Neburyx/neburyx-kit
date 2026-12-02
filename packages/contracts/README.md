@@ -18,7 +18,7 @@ the checks a schema cannot state, and the ports. It opens no connection and read
 | Shapes, required and unknown fields, enums, patterns, bounds, `oneOf` branches | Calendar validity of a date or instant (`invalid-instant`) |
 | The canonical text of a value, an instant, an amount, a version, a name | A repeated value key (`duplicate-value-key`) |
 | A count label's quality and value | A coverage whose scopes do not match (`retrieved-scope-mismatch`, `not-retrieved-scope-mismatch`) |
-| A non-empty evidence list, closed code lists | Edge and projection consistency (`validity-order`, `observed-order`, `members-with-none`, `partial-is-complete`, `complete-count-mismatch`, `duplicate-member`, `member-count-scope-mismatch`, `repeated-leg`, `leg-mismatch`, `leg-also-edge`, `dangling-end`, `duplicate-node`, `duplicate-edge`, `duplicate-incomplete`, `incomplete-and-linked`, `intermediary-as-node`, `duplicate-reason`) |
+| A non-empty evidence list, closed code lists | Edge and projection consistency (`validity-order`, `observed-order`, `members-with-none`, `partial-is-complete`, `complete-count-mismatch`, `duplicate-member`, `member-count-scope-mismatch`, `repeated-leg`, `leg-mismatch`, `leg-source-mismatch`, `leg-also-edge`, `dangling-end`, `duplicate-node`, `duplicate-edge`, `duplicate-incomplete`, `incomplete-and-linked`, `intermediary-as-node`, `duplicate-reason`) |
 | | Citation rules (`unknown-read`, `unknown-coverage`, `unlisted-element`) |
 | | Embedded schemas of a tool or operation (`invalid-schema`, `unsupported-schema`) and a result against its output schema (`output-schema-mismatch`, `output-schema-unsupported`, `citations-required`) |
 | | Analysis results (`duplicate-skip-code`, `skip-scope-mismatch`, `duplicate-count-name`, `refused-with-findings`) |
@@ -47,7 +47,9 @@ leg of a link that could not be built is counted and listed as an incomplete lin
 An element reference is `{ sourceId, entityType, stableId }`. An evidence reference has one of four forms: `stored` (one relationship, naming its type and the
 entity types of its ends, because a stable ID is unique per relationship type and mapping row, not across types), `aggregate` (all relationships of one type
 between two elements), `derived` (a rule ID and its numeric rule version, with optional supporting references) and `via` (an intermediary and the two stored
-legs that meet at it). A host maps its own relationship records to these forms and puts a derived rule's version in the reference.
+legs that meet at it: the first leg runs into the intermediary, the second runs out of it, they are different relationships and both come from the reference's source;
+legs that do not meet in this order are refused with `leg-mismatch`). A stored edge that ends at an intermediary of a link is `leg-also-edge` when it is a leg and
+`dangling-end` otherwise, because an intermediary is never a node. A host maps its own relationship records to these forms and puts a derived rule's version in the reference.
 
 A projection edge's `direction` is `directed` or `undirected`. A host whose records give a direction (such as `from-to`, `out` or `in`) maps a directional value
 to `directed` and any other to `undirected`, always with `from` and `to` as stored; nothing is inferred from the order of the ends of an `undirected` edge.
@@ -147,6 +149,7 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `AuditSink` | The port a host implements to take audit events. |
 | `checkAnalysisResult` | Semantic rules of an analysis result: `duplicate-skip-code`, `skip-scope-mismatch`, `duplicate-count-name`, `refused-with-findings`, and the input coverage rules. |
 | `checkAuditEvent` | Semantic rules of an event: the result follows the outcome (`result-outcome-mismatch`) and the instant exists. |
+| `checkCitation` | Semantic rules of one citation: an element citation's reference follows the rules of its form. |
 | `CheckCode` | Codes a registry check may return. |
 | `checkCountInstants` | Finds every estimated count inside a value whose `observedAt` is not a day that exists (`invalid-instant`). |
 | `checkCountLabel` | Semantic rule of a count label: its `observedAt` instant must exist. |
@@ -154,10 +157,13 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `checkDescriptorSchemas` | Checks the embedded schemas of a tool descriptor against the supported subset. |
 | `checkEdge` | Semantic rules of one edge (time order, member consistency, instants). |
 | `checkEmbeddedSchema` | Checks an embedded schema against the supported subset; returns `invalid-schema` or `unsupported-schema` with a keyword path. |
+| `checkEvidenceRef` | Semantic rules of an evidence reference: a `via` link's legs differ (`repeated-leg`), meet at the intermediary in order (`leg-mismatch`) and come from its source (`leg-source-mismatch`). |
+| `checkFinding` | Semantic rules of one finding: its evidence, a count name used once (`duplicate-count-name`), and its counts' instants. |
 | `checkIncompleteLink` | Semantic rules of an incomplete link (a reason is listed once). |
 | `checkInputCoverage` | Semantic rules of an input coverage. |
 | `checkInstant` | Semantic rule of an instant: the day must exist (`invalid-instant`). |
 | `checkLookupResult` | Semantic rule of a lookup result: the retrieval instant exists. |
+| `checkMember` | Semantic rules of one listed member: its instants and values. |
 | `checkNode` | Semantic rules of a node (its values). |
 | `checkProjection` | Semantic rules across a projection: its coverage, each node and edge, dangling ends, repeats and how intermediaries are used. |
 | `checkRankedValues` | Semantic rules of ranked values (the rules of values). |
@@ -166,6 +172,7 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `CheckResult` | Result of a registry check. |
 | `checkSentenceCitations` | Semantic rules of one sentence's citations: `unknown-read`, `unknown-coverage`, `unlisted-element`. |
 | `checkToolResult` | Checks a tool result against its descriptor: output against the output schema, citations for `read` and `analysis`. |
+| `checkValue` | Semantic rule of one value: a date or instant names a day that exists (`invalid-instant`). |
 | `checkValues` | Semantic rules of a list of values: a key may appear once (`duplicate-value-key`) and a date or instant must exist (`invalid-instant`). |
 | `Citation` | Type of a citation. |
 | `citationSchema` | Binding for a citation: element, read, coverage or description. |

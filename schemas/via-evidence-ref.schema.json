@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neburyx-kit.example/schemas/via-evidence-ref",
   "title": "Via evidence reference",
-  "description": "A link a host builds through an intermediary: the intermediary and the two stored legs that meet at it.",
+  "description": "A link a host builds through an intermediary: the intermediary and the two stored legs that meet at it (the first runs into it, the second out of it; checked by the semantic rules).",
   "type": "object",
   "properties": {
     "form": {
