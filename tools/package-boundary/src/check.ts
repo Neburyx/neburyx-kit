@@ -84,9 +84,9 @@ function buildConfigurationViolations(packageDir: string, repoRoot: string): Vio
   const srcFolder = join(packageDir, 'src');
   const problems = parsed.errors.filter((error) => error.code !== NO_INPUTS_ERROR).map((error) => ({ file: path, message: `the build configuration is invalid: ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}` }));
   const included = parsed.fileNames
-    .map((file) => relative(packageDir, file).split(sep).join('/'))
-    .filter((file) => !file.startsWith('..') && isTestSupportPath(relative(srcFolder, join(packageDir, file))))
-    .map((file) => ({ file: path, message: `the build includes the test support file ${file}` }));
+    .map((file) => relative(repoRoot, file).split(sep).join('/'))
+    .filter((file) => !file.startsWith('..') && isTestSupportPath(file))
+    .map((file) => ({ file: path, message: `the build includes the test support file ${relative(packageDir, join(repoRoot, file)).startsWith('..') ? file : relative(packageDir, join(repoRoot, file)).split(sep).join('/')}` }));
   const reached = buildReachedFiles(parsed, host, repoRoot)
     .filter((file) => !parsed.fileNames.some((root) => resolve(root) === resolve(repoRoot, file)))
     .filter((file) => isTestSupportPath(file))

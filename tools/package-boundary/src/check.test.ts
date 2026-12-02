@@ -278,4 +278,26 @@ describe('further boundary cases', () => {
     expect(readPaths.some((path) => path.includes('secret.ts') && !path.startsWith(repo.root))).toBe(false);
     expect(found.join('\n')).toContain('resolves outside the repo');
   });
+
+  it('refuses a path alias to a source outside the repo, without reading it', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'kit-outside-'));
+    writeFileSync(join(outside, 'secret.ts'), 'export const secret = 1;');
+    const repo = createTemporaryRepo({ files: { 'src/index.ts': "export { secret } from '@elsewhere/secret';" } });
+    writeFileSync(join(repo.packageDir, 'tsconfig.build.json'), JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@elsewhere/*': [`${outside}/*`] } }, include: ['src/index.ts'] }));
+    const reads = vi.spyOn(ts.sys, 'readFile');
+    const found = checkPackageBoundary({ packageDir: repo.packageDir, kind: 'core', repoRoot: repo.root }).map((violation) => violation.message);
+    const readPaths = reads.mock.calls.map((call) => String(call[0]));
+    reads.mockRestore();
+    expect(readPaths.some((path) => path.includes('secret.ts'))).toBe(false);
+    expect(found.join('\n')).toContain('the build reaches a file outside the repo');
+  });
+
+  it('refuses a sibling package test support file that the build lists explicitly', () => {
+    const repo = createTemporaryRepo({ files: { 'src/index.ts': 'export const value = 1;' } });
+    mkdirSync(join(repo.root, 'packages/other/src/testing'), { recursive: true });
+    writeFileSync(join(repo.root, 'packages/other/src/testing/helper.ts'), 'export const support = 1;');
+    writeFileSync(join(repo.packageDir, 'tsconfig.build.json'), JSON.stringify({ files: ['src/index.ts', '../other/src/testing/helper.ts'] }));
+    const found = checkPackageBoundary({ packageDir: repo.packageDir, kind: 'core', repoRoot: repo.root }).map((violation) => violation.message);
+    expect(found.join('\n')).toContain('the build includes the test support file packages/other/src/testing/helper.ts');
+  });
 });

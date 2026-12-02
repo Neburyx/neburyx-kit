@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ts from 'typescript';
@@ -65,5 +65,35 @@ describe('the contained compiler host', () => {
     });
     expect(read.mock.calls.map(([path]) => path)).not.toContain(join(outside, 'base.json'));
     expect(contained.blocked).toContain(join(outside, 'base.json'));
+  });
+
+  it('does not list a linked directory that leads outside the repo during discovery that starts inside it', () => {
+    const { root, outside } = repoAndOutside();
+    symlinkSync(outside, join(root, 'linked'));
+    const contained = createContainedHost(root);
+    const found = contained.parseHost.readDirectory(root, ['.ts'], [], ['**/*']);
+    expect(found.map((file) => file.split('/').pop())).toEqual(['inside.ts']);
+    expect(contained.blocked.some((path) => path.endsWith('/linked'))).toBe(true);
+  });
+
+  it('does not list a directory that an include pattern points to outside the repo', () => {
+    const { root, outside } = repoAndOutside();
+    const contained = createContainedHost(root);
+    const found = contained.parseHost.readDirectory(root, ['.ts'], [], ['../outside/**/*']);
+    expect(found).toEqual([]);
+    expect(contained.blocked).toContain(outside);
+  });
+
+  it('records a denied local target but stays silent for routine dependency lookups', () => {
+    const { root, outside } = repoAndOutside();
+    const compiler = createContainedHost(root).createCompilerHost({});
+    const contained = createContainedHost(root);
+    const host = contained.createCompilerHost({});
+    expect(compiler.fileExists(join(outside, '..', 'node_modules', 'x', 'package.json'))).toBe(false);
+    expect(host.fileExists(join(outside, '..', 'node_modules', 'x', 'package.json'))).toBe(false);
+    expect(host.directoryExists?.(join(outside, '..', 'node_modules'))).toBe(false);
+    expect(contained.blocked).toEqual([]);
+    expect(host.fileExists(join(outside, 'secret.ts'))).toBe(false);
+    expect(contained.blocked).toEqual([join(outside, 'secret.ts')]);
   });
 });
