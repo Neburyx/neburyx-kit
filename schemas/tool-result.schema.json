@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neburyx-kit.example/schemas/tool-result",
+  "title": "Tool result",
+  "description": "One result with one status: ok, partial (with what was left out), refused or failed (a code and nothing else).",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "output": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "$ref": "https://neburyx-kit.example/schemas/citation"
+          }
+        },
+        "coverage": {
+          "$ref": "https://neburyx-kit.example/schemas/coverage"
+        }
+      },
+      "required": [
+        "status",
+        "output",
+        "citations"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "partial"
+        },
+        "output": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "$ref": "https://neburyx-kit.example/schemas/citation"
+          }
+        },
+        "coverage": {
+          "$ref": "https://neburyx-kit.example/schemas/coverage"
+        },
+        "omitted": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "count": {
+                "$ref": "https://neburyx-kit.example/schemas/count-label"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "status",
+        "output",
+        "citations",
+        "omitted"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "refused"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        }
+      },
+      "required": [
+        "status",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "failed"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        }
+      },
+      "required": [
+        "status",
+        "code"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "screen",
+  "version": "2.1.0-rc.1+build.5",
+  "kind": "screening",
+  "costClass": "high",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "total": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "total"
+    ],
+    "additionalProperties": false
+  }
+}

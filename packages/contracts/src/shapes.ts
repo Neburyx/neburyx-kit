@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { checkDescriptorSchemas, toolDescriptorSchema, toolResultSchema } from './tool.ts';
 import { checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
 import { checkCoverage, coverageSchema } from './coverage.ts';
 import { countLabelSchema, countScopeSchema } from './count.ts';
@@ -38,6 +39,8 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'stored-evidence-ref': defineShape(storedEvidenceRefSchema),
   'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
   amount: defineShape(amountSchema),
+  'tool-descriptor': defineShape(toolDescriptorSchema, checkDescriptorSchemas),
+  'tool-result': defineShape(toolResultSchema),
   citation: defineShape(citationSchema),
   'ranked-value': defineShape(rankedValueSchema),
   'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),

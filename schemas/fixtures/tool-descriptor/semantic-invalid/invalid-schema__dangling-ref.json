@@ -1,0 +1,27 @@
+{
+  "name": "count_items",
+  "version": "1.0.0",
+  "kind": "analysis",
+  "costClass": "low",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "$ref": "#/$defs/none"
+      }
+    }
+  }
+}

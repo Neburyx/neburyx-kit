@@ -18,3 +18,9 @@ export { checkRankedValues, checkSentenceCitations, citationSchema, parseCitatio
 export type { Citation, RankedValues, ReadRecord, SentenceCitations } from './citation.ts';
 export { rankedValueSchema } from './values.ts';
 export type { RankedValue } from './values.ts';
+export { isJsonValue, jsonObjectSchema } from './json.ts';
+export type { JsonObject, JsonValue } from './json.ts';
+export { SUPPORTED_SCHEMA_KEYWORDS, checkEmbeddedSchema, compileEmbeddedSchema } from './json-schema-subset.ts';
+export type { CompiledSchema, SchemaIssue } from './json-schema-subset.ts';
+export { COST_CLASSES, NAME_PATTERN, SEMVER_PATTERN, STABLE_CODE_PATTERN, TOOL_KINDS, checkDescriptorSchemas, checkToolResult, nameSchema, parseToolDescriptor, parseToolResult, semverSchema, stableCodeSchema, toolDescriptorSchema, toolResultSchema } from './tool.ts';
+export type { CostClass, ToolDescriptor, ToolKind, ToolResult } from './tool.ts';

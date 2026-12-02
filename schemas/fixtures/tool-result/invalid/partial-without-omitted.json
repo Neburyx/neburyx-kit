@@ -1,0 +1,12 @@
+{
+  "status": "partial",
+  "output": {
+    "total": 4
+  },
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c1"
+    }
+  ]
+}

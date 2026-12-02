@@ -1,0 +1,26 @@
+{
+  "status": "ok",
+  "output": {
+    "total": 4
+  },
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c1"
+    }
+  ],
+  "coverage": {
+    "scope": "input",
+    "retrieved": {
+      "quality": "exact",
+      "scope": "input",
+      "value": 4
+    },
+    "notRetrieved": {
+      "quality": "lowerBound",
+      "scope": "not-retrieved",
+      "value": 2
+    },
+    "uncounted": 0
+  }
+}

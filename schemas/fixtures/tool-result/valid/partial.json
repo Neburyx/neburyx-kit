@@ -1,0 +1,25 @@
+{
+  "status": "partial",
+  "output": {
+    "total": 4
+  },
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c1"
+    }
+  ],
+  "omitted": [
+    {
+      "code": "page-limit",
+      "count": {
+        "quality": "lowerBound",
+        "value": 2,
+        "scope": "not-retrieved"
+      }
+    },
+    {
+      "code": "masked"
+    }
+  ]
+}
