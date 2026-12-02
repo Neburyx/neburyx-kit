@@ -91,24 +91,22 @@ function buildConfigurationViolations(packageDir: string, repoRoot: string): Vio
     .filter((file) => !parsed.fileNames.some((root) => resolve(root) === resolve(repoRoot, file)))
     .filter((file) => isTestSupportPath(file))
     .map((file) => ({ file: path, message: `the build reaches the test support file ${file} through an import` }));
-  const targets = explicitTargets(configuration, parsed, packageDir)
+  const targets = explicitTargets(parsed, packageDir)
     .filter((target) => !isInside(repoRoot, target))
     .map((target) => ({ file: path, message: `the build configuration names a target outside the repo: ${relative(repoRoot, target)}` }));
   const escaped = host.blocked.map((file) => ({ file: path, message: `the build reaches a file outside the repo: ${relative(repoRoot, file)}` }));
   return [...problems, ...included, ...reached, ...targets, ...escaped];
 }
 
-// Explicit local targets: listed files, the base URL and the path-alias mappings. These are validated directly, because
-// the compiler's own probes for a missing or external path are silent by design.
-function explicitTargets(configuration: Record<string, unknown>, parsed: ts.ParsedCommandLine, packageDir: string): string[] {
-  const options = configuration.compilerOptions;
-  const base = typeof options === 'object' && options !== null && typeof Reflect.get(options, 'baseUrl') === 'string' ? resolve(packageDir, String(Reflect.get(options, 'baseUrl'))) : packageDir;
-  const paths: unknown = typeof options === 'object' && options !== null ? Reflect.get(options, 'paths') : undefined;
-  const mapped =
-    typeof paths === 'object' && paths !== null
-      ? Object.values(paths).flatMap((value) => (Array.isArray(value) ? value : [])).filter((value): value is string => typeof value === 'string').map((value) => resolve(base, value.split('*')[0] ?? value))
-      : [];
-  return [...parsed.fileNames.map((file) => resolve(file)), ...mapped, ...(typeof options === 'object' && options !== null && typeof Reflect.get(options, 'baseUrl') === 'string' ? [base] : [])];
+// Explicit local targets: listed files, the base URL and the path-alias mappings, read from the effective options (after
+// `extends`), the way the compiler resolves them. These are validated directly, because the compiler's own probes for a
+// missing or external path are silent by design.
+function explicitTargets(parsed: ts.ParsedCommandLine, packageDir: string): string[] {
+  const { baseUrl, paths } = parsed.options;
+  const pathsBase: unknown = Reflect.get(parsed.options, 'pathsBasePath');
+  const base = baseUrl ?? (typeof pathsBase === 'string' ? pathsBase : packageDir);
+  const mapped = Object.values(paths ?? {}).flatMap((values) => values.map((value) => resolve(base, value.split('*')[0] ?? value)));
+  return [...parsed.fileNames.map((file) => resolve(file)), ...mapped, ...(baseUrl === undefined ? [] : [baseUrl])];
 }
 
 function fileViolations(file: string, kind: PackageKind, repoRoot: string): Violation[] {
