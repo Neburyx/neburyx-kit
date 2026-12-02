@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,17 @@ describe('the schemas README', () => {
   it('has a fixture folder for every schema and none without one', () => {
     const folders = readdirSync(join(SCHEMAS_FOLDER, 'fixtures')).filter((name) => statSync(join(SCHEMAS_FOLDER, 'fixtures', name)).isDirectory());
     expect(files.map((name) => name.replace('.schema.json', '')).sort()).toEqual(folders.sort());
+  });
+});
+
+describe('the fixtures under version control', () => {
+  it('are not matched by an ignore rule, so a clone holds every fixture the tests read', () => {
+    const files = readdirSync(join(SCHEMAS_FOLDER, 'fixtures'), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    const result = spawnSync('git', ['check-ignore', '--no-index', '--stdin'], { cwd: repositoryRoot, input: files.join('\n'), encoding: 'utf8' });
+    if (result.status === 128) return;
+    expect(result.stdout.split('\n').filter((line) => line !== '')).toEqual([]);
   });
 });
 
