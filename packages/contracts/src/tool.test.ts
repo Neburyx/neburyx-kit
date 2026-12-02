@@ -29,6 +29,17 @@ describe('tool descriptor', () => {
     }
   });
 
+  it('does not compile a kind outside the three', () => {
+    // @ts-expect-error a kind outside `read`, `analysis` and `screening` is a type error
+    const outside: ToolDescriptor = { ...descriptor, kind: 'write' };
+    expect(outside.kind).toBe('write');
+  });
+
+  it('refuses a result whose coverage scopes disagree, naming the place', () => {
+    const coverage = { scope: 'input', retrieved: { quality: 'exact', value: 1, scope: 'page' }, notRetrieved: { quality: 'exact', value: 0, scope: 'not-retrieved' }, uncounted: 0 };
+    expect(parseToolResult({ status: 'ok', output: {}, citations: cited, coverage })).toEqual({ ok: false, issues: [{ path: 'coverage.retrieved.scope', code: 'retrieved-scope-mismatch' }] });
+  });
+
   it('keeps the kinds a closed list', () => {
     const kinds: readonly ToolKind[] = TOOL_KINDS;
     const check = (kind: ToolKind): string => {

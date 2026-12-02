@@ -115,6 +115,12 @@ describe('the harness on a sample shape', () => {
     expect(messages(sampleFolder(), { sample: { binding } }).join('\n')).toContain('the binding differs from the schema at');
   });
 
+  it('fails a binding that lacks a union branch the schema has', () => {
+    const schema = { $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'https://neburyx-kit.example/schemas/sample', anyOf: [{ type: 'string' }, { type: 'integer' }] };
+    const folder = sampleFolder({ schema, omit: ['valid/ok', 'invalid/too-big', 'semantic-invalid/order__reversed'], extraFiles: { 'valid/text': 'x', 'invalid/fraction': 1.5 } });
+    expect(messages(folder, { sample: { binding: z.string() } }).join('\n')).toContain('the binding differs from the schema at');
+  });
+
   it('fails a semantic fixture refused with the wrong code and one no function refuses', () => {
     expect(messages(sampleFolder({ extraFiles: { 'semantic-invalid/other__reversed': { low: 5, high: 2 } } }), { sample: sampleShape })).toContain('sample: the semantic-invalid fixture other__reversed is not refused with the code other');
     expect(messages(sampleFolder(), { sample: defineShape(sampleBinding) })).toContain('sample: the semantic-invalid fixture order__reversed has no semantic function to refuse it');

@@ -1,0 +1,21 @@
+{
+  "status": "ok",
+  "output": {
+    "matches": [
+      {
+        "score": "0.92",
+        "explanation": "names agree on four of five parts"
+      }
+    ],
+    "list": {
+      "provenance": "list-a",
+      "version": "2026-11"
+    }
+  },
+  "citations": [
+    {
+      "kind": "read",
+      "key": "c1"
+    }
+  ]
+}

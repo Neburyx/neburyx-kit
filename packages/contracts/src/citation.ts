@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { coverageSchema } from './coverage.ts';
+import { checkCoverage, coverageSchema } from './coverage.ts';
 import { parseWith, type ParseResult } from './parse.ts';
 import { elementRefSchema, evidenceRefSchema } from './references.ts';
 import type { SemanticIssue } from './shapes.ts';
@@ -38,7 +38,7 @@ const refKey = (ref: unknown): string => JSON.stringify(ref);
  * elements that read listed. A sentence that cites only an element, or only coverage, is not refused.
  */
 export function checkSentenceCitations(input: SentenceCitations): SemanticIssue[] {
-  const issues: SemanticIssue[] = [];
+  const issues: SemanticIssue[] = input.reads.flatMap((record, index) => checkCoverage(record.coverage).map((issue) => ({ code: issue.code, path: `reads.${index}.coverage.${issue.path}` })));
   const reads = new Map(input.reads.filter((record) => record.kind === 'read').map((record) => [record.key, record]));
   const coverageKeys = new Set(input.reads.filter((record) => record.kind === 'coverage').map((record) => record.key));
   const citedReads = input.citations.flatMap((citation) => (citation.kind === 'read' ? [reads.get(citation.key)] : []));
@@ -51,6 +51,9 @@ export function checkSentenceCitations(input: SentenceCitations): SemanticIssue[
   });
   return issues;
 }
+
+/** The rules on one read record: its coverage. */
+export const checkReadRecord = (record: ReadRecord): SemanticIssue[] => checkCoverage(record.coverage);
 
 export const checkRankedValues = (record: RankedValues): SemanticIssue[] => checkValues(record.values);
 

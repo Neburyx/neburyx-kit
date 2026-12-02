@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COUNT_SCOPES, countLabelSchema, type CountLabel } from './count.ts';
+import { COUNT_SCOPES, checkCountInstants, countLabelSchema, type CountLabel } from './count.ts';
 import { parseWith, type ParseResult } from './parse.ts';
 import type { SemanticIssue } from './shapes.ts';
 
@@ -21,7 +21,7 @@ export type Coverage = z.infer<typeof coverageSchema>;
 const scopeOf = (count: CountLabel): string => count.scope;
 
 export function checkCoverage(coverage: Coverage): SemanticIssue[] {
-  const issues: SemanticIssue[] = [];
+  const issues: SemanticIssue[] = checkCountInstants(coverage);
   if (scopeOf(coverage.retrieved) !== coverage.scope) issues.push({ code: 'retrieved-scope-mismatch', path: 'retrieved.scope' });
   if (scopeOf(coverage.notRetrieved) !== COUNT_SCOPES.notRetrieved) issues.push({ code: 'not-retrieved-scope-mismatch', path: 'notRetrieved.scope' });
   return issues;

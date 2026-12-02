@@ -1,12 +1,13 @@
 import { z } from 'zod';
-import { coverageSchema } from './coverage.ts';
+import { checkCoverage, coverageSchema } from './coverage.ts';
+import { checkCountInstants } from './count.ts';
 import { isJsonValue, jsonObjectSchema } from './json.ts';
 import { checkEmbeddedSchema, compileEmbeddedSchema, type CompiledSchema } from './json-schema-subset.ts';
 import { parseWith, type ParseResult } from './parse.ts';
-import { edgeSchema } from './projection.ts';
+import { checkEdge, edgeSchema } from './projection.ts';
 import type { SemanticIssue } from './shapes.ts';
 import { nameSchema, semverSchema, stableCodeSchema } from './tool.ts';
-import { nodeSchema } from './values.ts';
+import { checkNode, nodeSchema } from './values.ts';
 import { countLabelSchema } from './count.ts';
 
 const wholeNumber = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -41,11 +42,19 @@ export const readResultSchema = z.discriminatedUnion('status', [
 ]);
 export type ReadResult = z.infer<typeof readResultSchema>;
 
-/** A partial result that stopped on its budget must say where to resume. */
+/** The rules on a page: its coverage, each node and edge it holds, and the count of what was not read; a partial result that stopped on its budget must say where to resume. */
 export function checkReadResult(result: ReadResult): SemanticIssue[] {
-  if (result.status !== 'partial') return [];
-  const budget = result.notRead.some((entry) => entry.code === 'budget');
-  return budget && result.continuation === undefined ? [{ code: 'budget-without-continuation', path: 'continuation' }] : [];
+  if (result.status !== 'ok' && result.status !== 'partial') return [];
+  const issues: SemanticIssue[] = checkCoverage(result.coverage).map((issue) => ({ code: issue.code, path: `coverage.${issue.path}` }));
+  result.elements.forEach((element, index) => {
+    const found = 'direction' in element ? checkEdge(element) : checkNode(element);
+    issues.push(...found.map((issue) => ({ code: issue.code, path: `elements.${index}.${issue.path}` })));
+  });
+  if (result.status === 'partial') {
+    issues.push(...checkCountInstants(result.notRead, 'notRead'));
+    if (result.notRead.some((entry) => entry.code === 'budget') && result.continuation === undefined) issues.push({ code: 'budget-without-continuation', path: 'continuation' });
+  }
+  return issues;
 }
 
 export const parseReadRequest = (input: unknown): ParseResult<ReadRequest> => parseWith(readRequestSchema, input);
@@ -96,10 +105,6 @@ const looseRequest = requestShape(z.record(z.string(), z.unknown()));
 
 const fail = (code: CheckCode, path: string): CheckResult => ({ ok: false, code, path });
 
-function compareVersions(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
 export function createOperationRegistry(descriptors: readonly OperationDescriptor[]): OperationRegistry {
   const byName = new Map<string, Map<string, CompiledSchema>>();
   descriptors.forEach((descriptor, index) => {
@@ -123,13 +128,14 @@ export function createOperationRegistry(descriptors: readonly OperationDescripto
       const versions = byName.get(request.operation);
       if (versions !== undefined && request.version === undefined && versions.size > 1) return fail('invalid-request', 'version');
       if (versions === undefined) return fail('unregistered-operation', 'operation');
-      const version = request.version ?? [...versions.keys()].sort(compareVersions)[0];
+      const version = request.version ?? versions.keys().next().value;
       const compiled = version === undefined ? undefined : versions.get(version);
       if (compiled === undefined) return fail('unregistered-operation', 'version');
       if (!isJsonValue(request.parameters)) return fail('invalid-parameters', 'parameters');
       const failing = compiled.firstIssuePath(request.parameters);
       if (failing !== undefined) return fail('invalid-parameters', failing === '' ? 'parameters' : `parameters.${failing}`);
-      return { ok: true, request: request as ReadRequest };
+      const typed = readRequestSchema.safeParse(input);
+      return typed.success ? { ok: true, request: typed.data } : fail('invalid-parameters', 'parameters');
     },
   };
 }

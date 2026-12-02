@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { parseWith, type ParseResult } from './parse.ts';
+import type { SemanticIssue } from './shapes.ts';
+import { isValidDate } from './temporal.ts';
+import { instantSchema } from './values.ts';
 
 export const COUNT_QUALITIES = ['exact', 'estimated', 'lowerBound', 'unknown'] as const;
 export const MAX_COUNT_VALUE = Number.MAX_SAFE_INTEGER;
@@ -19,10 +22,9 @@ export const countScopeSchema = z.string().max(MAX_SCOPE_LENGTH).regex(new RegEx
 export type CountScope = z.infer<typeof countScopeSchema>;
 
 const wholeCount = z.number().int().min(0).max(MAX_COUNT_VALUE);
-const observedAt = z.string().min(1);
 
 const unknownCount = z.strictObject({ quality: z.literal('unknown'), scope: countScopeSchema });
-const estimatedCount = z.strictObject({ quality: z.literal('estimated'), value: wholeCount, scope: countScopeSchema, observedAt: observedAt.optional() });
+const estimatedCount = z.strictObject({ quality: z.literal('estimated'), value: wholeCount, scope: countScopeSchema, observedAt: instantSchema.optional() });
 const knownCount = z.strictObject({ quality: z.enum(['exact', 'lowerBound']), value: wholeCount, scope: countScopeSchema });
 
 /**
@@ -32,5 +34,26 @@ const knownCount = z.strictObject({ quality: z.enum(['exact', 'lowerBound']), va
 export const countLabelSchema = z.union([unknownCount, estimatedCount, knownCount]);
 export type CountLabel = z.infer<typeof countLabelSchema>;
 
-export const parseCountLabel = (input: unknown): ParseResult<CountLabel> => parseWith(countLabelSchema, input);
+const join = (prefix: string, part: string): string => (prefix === '' ? part : `${prefix}.${part}`);
+
+/**
+ * Finds every estimated count inside a value whose `observedAt` is not a day that exists (`invalid-instant`). The walk reads the value only to find
+ * count labels; a path names places, never text.
+ */
+export function checkCountInstants(value: unknown, prefix = ''): SemanticIssue[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => checkCountInstants(item, join(prefix, String(index))));
+  if (typeof value !== 'object' || value === null) return [];
+  const record = Object.fromEntries(Object.entries(value));
+  const own = record.quality === 'estimated' && typeof record.observedAt === 'string' && !isValidDate(record.observedAt) ? [{ code: 'invalid-instant', path: join(prefix, 'observedAt') }] : [];
+  return [...own, ...Object.entries(record).flatMap(([key, item]) => checkCountInstants(item, join(prefix, key)))];
+}
+
+export const checkCountLabel = (count: CountLabel): SemanticIssue[] => checkCountInstants(count);
+
+export function parseCountLabel(input: unknown): ParseResult<CountLabel> {
+  const parsed = parseWith(countLabelSchema, input);
+  if (!parsed.ok) return parsed;
+  const issues = checkCountLabel(parsed.value);
+  return issues.length === 0 ? parsed : { ok: false, issues: issues.map((issue) => ({ path: issue.path, code: issue.code })) };
+}
 export const parseCountScope = (input: unknown): ParseResult<CountScope> => parseWith(countScopeSchema, input);

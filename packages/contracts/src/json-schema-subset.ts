@@ -56,7 +56,7 @@ function resolvePointer(root: unknown, pointer: string): unknown {
   if (!pointer.startsWith('#/')) return undefined;
   let node: unknown = root;
   for (const part of pointer.slice(2).split('/').map((piece) => piece.replaceAll('~1', '/').replaceAll('~0', '~'))) {
-    if (!isRecord(node) || !(part in node)) return undefined;
+    if (!isRecord(node) || !Object.hasOwn(node, part)) return undefined;
     node = node[part];
   }
   return node;
@@ -125,6 +125,29 @@ function keywordIssue(keyword: string, value: unknown, root: unknown, path: stri
   }
 }
 
+/** The subschemas applied to the same value as `node`: its reference target and the members of its combinators. */
+function sameValueChildren(node: Record<string, unknown>, root: unknown): Record<string, unknown>[] {
+  const children: unknown[] = [typeof node.$ref === 'string' ? resolvePointer(root, node.$ref) : undefined];
+  for (const key of ['allOf', 'anyOf', 'oneOf']) {
+    const members = node[key];
+    if (Array.isArray(members)) children.push(...members);
+  }
+  return children.filter(isRecord);
+}
+
+/** Whether following references and combinators from `start`, without reading into the value, comes back to a node already on the way. */
+function returnsToItself(start: Record<string, unknown>, root: unknown): boolean {
+  const onPath = new Set<Record<string, unknown>>();
+  const visit = (node: Record<string, unknown>): boolean => {
+    if (onPath.has(node)) return true;
+    onPath.add(node);
+    const found = sameValueChildren(node, root).some(visit);
+    onPath.delete(node);
+    return found;
+  };
+  return visit(start);
+}
+
 /**
  * Checks an embedded JSON Schema document against the supported subset: a draft 2020-12 document whose root is an object schema and that uses
  * only the listed keywords with well-formed values and local references. A keyword outside the list is `unsupported-schema`; a malformed
@@ -132,11 +155,13 @@ function keywordIssue(keyword: string, value: unknown, root: unknown, path: stri
  */
 export function checkEmbeddedSchema(document: unknown): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
+  const visited: { node: Record<string, unknown>; path: string }[] = [];
   const walk: Walk = (node, path) => {
     if (!isRecord(node)) {
       issues.push({ code: 'invalid-schema', path });
       return;
     }
+    visited.push({ node, path });
     for (const [keyword, value] of Object.entries(node)) {
       if (!SUPPORTED.has(keyword)) issues.push({ code: 'unsupported-schema', path: path === '' ? keyword : `${path}.${keyword}` });
       else keywordIssue(keyword, value, document, path, walk, (at) => issues.push({ code: 'invalid-schema', path: at }));
@@ -144,6 +169,9 @@ export function checkEmbeddedSchema(document: unknown): SchemaIssue[] {
   };
   if (!isRecord(document) || document.type !== 'object') return [{ code: 'invalid-schema', path: 'type' }];
   walk(document, '');
+  if (issues.length === 0) {
+    for (const { node, path } of visited) if (typeof node.$ref === 'string' && returnsToItself(node, document)) issues.push({ code: 'invalid-schema', path: path === '' ? '$ref' : `${path}.$ref` });
+  }
   return issues;
 }
 
@@ -156,13 +184,12 @@ export interface CompiledSchema {
 
 function deepEqual(left: unknown, right: unknown): boolean {
   if (left === right) return true;
-  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
   if (Array.isArray(left) || Array.isArray(right)) {
     return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => deepEqual(item, right[index]));
   }
-  const leftKeys = Object.keys(left);
-  const rightRecord = right as Record<string, unknown>;
-  return leftKeys.length === Object.keys(right).length && leftKeys.every((key) => key in rightRecord && deepEqual((left as Record<string, unknown>)[key], rightRecord[key]));
+  if (!isRecord(left) || !isRecord(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
 }
 
 function hasType(type: string, value: unknown): boolean {
@@ -189,7 +216,10 @@ const join = (path: string, part: string): string => (path === '' ? part : `${pa
 /** The path of the first place `value` fails `node`, or `undefined` when it meets it. Written for the supported keywords only; no value is read into a path. */
 function evaluate(node: Record<string, unknown>, value: unknown, root: unknown, path: string): string | undefined {
   const valid = (schema: unknown): boolean => isRecord(schema) && evaluate(schema, value, root, path) === undefined;
-  const list = (key: string): unknown[] => (Array.isArray(node[key]) ? (node[key] as unknown[]) : []);
+  const list = (key: string): unknown[] => {
+    const items = node[key];
+    return Array.isArray(items) ? items : [];
+  };
   if (typeof node.$ref === 'string') {
     const target = resolvePointer(root, node.$ref);
     const inner = isRecord(target) ? evaluate(target, value, root, path) : path;
@@ -197,7 +227,7 @@ function evaluate(node: Record<string, unknown>, value: unknown, root: unknown, 
   }
   if (typeof node.type === 'string' && !hasType(node.type, value)) return path;
   if (Array.isArray(node.enum) && !node.enum.some((item) => deepEqual(item, value))) return path;
-  if ('const' in node && !deepEqual(node.const, value)) return path;
+  if (Object.hasOwn(node, 'const') && !deepEqual(node.const, value)) return path;
   if (list('allOf').some((schema) => !valid(schema))) return path;
   if (Array.isArray(node.anyOf) && !node.anyOf.some((schema) => valid(schema))) return path;
   if (Array.isArray(node.oneOf) && node.oneOf.filter((schema) => valid(schema)).length !== 1) return path;
@@ -225,13 +255,14 @@ function evaluate(node: Record<string, unknown>, value: unknown, root: unknown, 
   }
   if (isRecord(value)) {
     const properties = isRecord(node.properties) ? node.properties : {};
-    for (const key of list('required')) if (typeof key === 'string' && !(key in value)) return join(path, key);
+    for (const key of list('required')) if (typeof key === 'string' && !Object.hasOwn(value, key)) return join(path, key);
     for (const [key, item] of Object.entries(value)) {
-      const schema = key in properties ? properties[key] : node.additionalProperties;
-      if (schema === false) return join(path, key);
+      const declared = Object.hasOwn(properties, key);
+      const schema = declared ? properties[key] : node.additionalProperties;
+      if (schema === false) return path;
       if (isRecord(schema)) {
-        const failing = evaluate(schema, item, root, join(path, key));
-        if (failing !== undefined) return failing;
+        const failing = evaluate(schema, item, root, declared ? join(path, key) : path);
+        if (failing !== undefined) return declared ? failing : path;
       }
     }
   }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LABEL_PATTERN } from './analysis.ts';
-import { countLabelSchema } from './count.ts';
+import { checkCountInstants, countLabelSchema } from './count.ts';
 import { parseWith, type ParseResult } from './parse.ts';
 import { elementRefSchema } from './references.ts';
 import type { SemanticIssue } from './shapes.ts';
@@ -71,6 +71,7 @@ const EXPECTED: Readonly<Record<string, AuditResult>> = {
 
 export function checkAuditEvent(event: AuditEvent): SemanticIssue[] {
   const issues = checkInstant(event.at).map((issue) => ({ code: issue.code, path: 'at' }));
+  issues.push(...checkCountInstants(event.detail, 'detail'));
   const outcome = event.detail.kind === 'model-call' ? event.detail.record.outcome : event.detail.outcome;
   if (EXPECTED[outcome] !== event.result) issues.push({ code: 'result-outcome-mismatch', path: 'result' });
   return issues;

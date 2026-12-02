@@ -2,36 +2,72 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neburyx-kit.example/schemas/count-label",
   "title": "Count label",
-  "description": "A count with its quality and scope. An unknown count has no value; only an estimated count may carry the time its source computed it.",
+  "description": "A count with its quality and scope. An unknown count has no value; only an estimated count may carry the instant its source computed it.",
   "anyOf": [
     {
       "type": "object",
       "properties": {
-        "quality": { "const": "unknown" },
-        "scope": { "$ref": "https://neburyx-kit.example/schemas/count-scope" }
+        "quality": {
+          "const": "unknown"
+        },
+        "scope": {
+          "$ref": "https://neburyx-kit.example/schemas/count-scope"
+        }
       },
-      "required": ["quality", "scope"],
+      "required": [
+        "quality",
+        "scope"
+      ],
       "additionalProperties": false
     },
     {
       "type": "object",
       "properties": {
-        "quality": { "const": "estimated" },
-        "value": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-        "scope": { "$ref": "https://neburyx-kit.example/schemas/count-scope" },
-        "observedAt": { "type": "string", "minLength": 1 }
+        "quality": {
+          "const": "estimated"
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope": {
+          "$ref": "https://neburyx-kit.example/schemas/count-scope"
+        },
+        "observedAt": {
+          "$ref": "https://neburyx-kit.example/schemas/instant"
+        }
       },
-      "required": ["quality", "value", "scope"],
+      "required": [
+        "quality",
+        "value",
+        "scope"
+      ],
       "additionalProperties": false
     },
     {
       "type": "object",
       "properties": {
-        "quality": { "enum": ["exact", "lowerBound"] },
-        "value": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-        "scope": { "$ref": "https://neburyx-kit.example/schemas/count-scope" }
+        "quality": {
+          "enum": [
+            "exact",
+            "lowerBound"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope": {
+          "$ref": "https://neburyx-kit.example/schemas/count-scope"
+        }
       },
-      "required": ["quality", "value", "scope"],
+      "required": [
+        "quality",
+        "value",
+        "scope"
+      ],
       "additionalProperties": false
     }
   ]

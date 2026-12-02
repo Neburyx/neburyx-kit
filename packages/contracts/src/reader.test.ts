@@ -64,7 +64,7 @@ describe('check', () => {
     const cases: [unknown, string][] = [
       [{ limit: secret }, 'parameters.limit'],
       [{}, 'parameters.limit'],
-      [{ limit: 1, extra: secret }, 'parameters.extra'],
+      [{ limit: 1, [secret]: 1 }, 'parameters'],
       [{ limit: 1, filter: { tag: 5 } }, 'parameters.filter.tag'],
       [{ limit: 1, filter: {} }, 'parameters.filter.tag'],
       [{ limit: () => 1 }, 'parameters'],
@@ -110,6 +110,8 @@ describe('the supported keywords act as Ajv does', () => {
     anyOf: { schema: { type: 'object', properties: { a: { anyOf: [{ type: 'integer' }, { type: 'string' }] } } }, values: [{ a: 1 }, { a: 'x' }, { a: 1.5 }, { a: null }] },
     allOf: { schema: { type: 'object', properties: { a: { allOf: [{ type: 'number', minimum: 1 }, { type: 'number', maximum: 3 }] } } }, values: [{ a: 0 }, { a: 2 }, { a: 4 }] },
     refAndDefs: { schema: { type: 'object', $defs: { n: { type: 'integer', minimum: 0 } }, properties: { a: { $ref: '#/$defs/n' }, b: { type: 'array', items: { $ref: '#/$defs/n' } } } }, values: [{ a: 1 }, { a: -1 }, { b: [1, 2] }, { b: [1, -2] }] },
+    inheritedNames: { schema: { type: 'object', properties: { a: {} }, additionalProperties: false }, values: [{ toString: 1 }, { constructor: 1 }, JSON.parse('{"__proto__":1}') as unknown, { a: 1 }] },
+    inheritedRequired: { schema: { type: 'object', properties: { constructor: {} }, required: ['constructor'] }, values: [{}, { constructor: 1 }] },
     metadata: { schema: { $schema: 'https://json-schema.org/draft/2020-12/schema', title: 't', description: 'd', type: 'object', properties: { a: { title: 'x', description: 'y', type: 'string' } } }, values: [{ a: 'x' }, { a: 1 }] },
   };
 
@@ -123,10 +125,37 @@ describe('the supported keywords act as Ajv does', () => {
       const compiled = compileEmbeddedSchema(entry.schema);
       expect(compiled.ok).toBe(true);
       if (!compiled.ok) return;
-      const validate = new Ajv2020({ strict: true, allErrors: true }).compile(entry.schema);
+      // `ownProperties` makes Ajv read a JSON document by its own keys, as JSON means; by default it counts inherited names such as `constructor` as present.
+      const validate = new Ajv2020({ strict: true, allErrors: true, ownProperties: true }).compile(entry.schema);
       for (const value of entry.values) expect(compiled.compiled.check(value), JSON.stringify(value)).toBe(validate(value));
     });
   }
+});
+
+describe('a reference that reads nothing of the value', () => {
+  const loops: Record<string, unknown>[] = [
+    { type: 'object', $defs: { a: { $ref: '#/$defs/a' } }, properties: { x: { $ref: '#/$defs/a' } } },
+    { type: 'object', $defs: { a: { $ref: '#/$defs/b' }, b: { allOf: [{ $ref: '#/$defs/a' }] } }, properties: { x: { $ref: '#/$defs/a' } } },
+  ];
+
+  it('is refused at registration as an invalid schema, naming the keyword', () => {
+    for (const parameters of loops) {
+      let error: unknown;
+      try {
+        createOperationRegistry([{ name: 'loop', version: '1.0.0', parameters }]);
+      } catch (caught) {
+        error = caught;
+      }
+      expect((error as RegistrationError).code).toBe('invalid-schema');
+      expect((error as RegistrationError).path).toContain('$ref');
+    }
+  });
+
+  it('still allows a reference that reads into the value before it comes back', () => {
+    const tree = { type: 'object', $defs: { n: { type: 'object', properties: { next: { $ref: '#/$defs/n' } }, additionalProperties: false } }, properties: { root: { $ref: '#/$defs/n' } } };
+    const registry = createOperationRegistry([{ name: 'tree', version: '1.0.0', parameters: tree }]);
+    expect(registry.check({ operation: 'tree', parameters: { root: { next: { next: {} } } } }).ok).toBe(true);
+  });
 });
 
 describe('read result', () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COUNT_SCOPES, countLabelSchema, type CountLabel } from './count.ts';
+import { COUNT_SCOPES, checkCountInstants, countLabelSchema, type CountLabel } from './count.ts';
 import { checkCoverage } from './coverage.ts';
 import { jsonObjectSchema } from './json.ts';
 import { parseWith, type ParseResult } from './parse.ts';
@@ -58,6 +58,7 @@ export const checkInputCoverage = (coverage: InputCoverage): SemanticIssue[] => 
 
 export function checkAnalysisResult(result: AnalysisResult): SemanticIssue[] {
   const issues: SemanticIssue[] = checkInputCoverage(result.input).map((issue) => ({ code: issue.code, path: `input.${issue.path}` }));
+  issues.push(...checkCountInstants(result.skipped, 'skipped'), ...checkCountInstants(result.findings, 'findings'), ...checkCountInstants(result.completion, 'completion'));
   const seen = new Set<string>();
   result.skipped.forEach((skip, index) => {
     if (seen.has(skip.code)) issues.push({ code: 'duplicate-skip-code', path: `skipped.${index}.code` });

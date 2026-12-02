@@ -1,0 +1,19 @@
+{
+  "coverage": {
+    "scope": "input",
+    "retrieved": {
+      "quality": "exact",
+      "value": 4,
+      "scope": "page"
+    },
+    "notRetrieved": {
+      "quality": "exact",
+      "value": 0,
+      "scope": "not-retrieved"
+    },
+    "uncounted": 0
+  },
+  "nodes": [],
+  "edges": [],
+  "incompleteLinks": []
+}

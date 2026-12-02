@@ -9,8 +9,8 @@ the checks a schema cannot state, and the ports. It opens no connection and read
 
 1. **Structural.** The JSON Schema and its Zod binding accept and refuse the same documents. A test holds them equal with a stock validator
    (Ajv, strict, draft 2020-12, development only) and a comparison of the schema with the schema the binding produces.
-2. **Semantic.** Rules a schema cannot state are pure functions that return `{ code, path }` issues and never a value. Every `parse...` function runs the
-   binding and then these rules.
+2. **Semantic.** Rules a schema cannot state are pure functions that return `{ code, path }` issues and never a value. A `parse...` function runs the
+   binding and then the rules of its shape, and those rules include the rules of the shapes nested in it (a projection runs its coverage, nodes and edges).
 3. **Documented.** The sections below say which rules a stock validator performs and which need the semantic functions.
 
 | A stock JSON Schema validator performs | Needs the semantic functions (code) |
@@ -39,7 +39,8 @@ edge counts 1, an aggregate counts its member count (with the weakest quality am
 none. It carries the coverage's own scope (`input` or `page`). `notRetrieved` counts what the loaded elements have beyond that, with the scope `not-retrieved`,
 and `uncounted` is how many loaded elements the remainder could not be counted for. When `notRetrieved` is `estimated`, `lowerBound` or `unknown`, a consumer
 shows that weaker label and never an exact total. For example, two stored edges, one aggregate of 7 members with quality `estimated` and one value-carrying
-link make a `retrieved` of 11 with quality `estimated`.
+link make a `retrieved` of 11 with quality `estimated`. `retrieved` counts what was loaded from the source, whether or not the projection holds an edge for it: a lone
+leg of a link that could not be built is counted and listed as an incomplete link.
 
 ## References
 
@@ -80,7 +81,8 @@ its binding, the embedded schemas by `checkDescriptorSchemas`. A host-owned disp
 are not part of this contract. What a model may see of a result is the host's decision.
 
 Embedded schemas are draft 2020-12 documents whose root is an object schema and that use only these keywords: `$schema`, `$defs`, `$ref (local)`, `additionalProperties`, `allOf`, `anyOf`, `const`, `description`, `enum`, `exclusiveMaximum`, `exclusiveMinimum`, `items`, `maxItems`, `maxLength`, `maximum`, `minItems`, `minLength`, `minimum`, `oneOf`, `pattern`, `properties`, `required`, `title`, `type`. Anything else is
-`unsupported-schema`. The package checks values against them with its own small evaluator, and a test shows its verdicts equal Ajv's on every keyword.
+`unsupported-schema`. `type` is a single name (a list of types is `invalid-schema`), a `$ref` that returns to itself without reading into the value is `invalid-schema`,
+and a value's own keys are what is read (an inherited name such as `constructor` is not a key). The package checks values against them with its own small evaluator, and a test shows its verdicts equal Ajv's on every keyword.
 
 A `ReadRequest` has `operation`, optional `version`, `parameters`, optional `limits` (`pageSize` and `deadlineMs`, in milliseconds) and an optional opaque
 `continuation`. It has no field for query text, and any other field is refused. `createOperationRegistry` takes operation descriptors (a duplicate name and version,
@@ -102,8 +104,8 @@ payload, a non-empty evidence list and named counts), what it skipped (closed co
 
 A model-call record holds the model label, the prompt's identifier, version and SHA-256, the usage (known or unknown) and the outcome; it has no field that can
 hold a prompt, a question or a reply. An audit event wraps one model call, tool call or operation call with a lower-case event identifier, an instant, labels for
-the action, actor and trace, up to 20 element references and a result that must follow the detail's outcome. No free field can carry a sentence, a parameter or a
-property value.
+the action, actor and trace, up to 20 element references and a result that must follow the detail's outcome. It has no field for a prompt, a reply, a parameter
+or a property value; its text fields are labels, instants, codes and counts.
 
 `AuditSink.record(event, signal)` resolves when the host has accepted the event under its own durability rules and rejects when it cannot. This package promises no
 durable write. A caller records a failed or cancelled call before it rethrows, and a sink must not drop an event because the call's own signal is aborted.
@@ -146,7 +148,9 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `checkAnalysisResult` | Semantic rules of an analysis result: `duplicate-skip-code`, `skip-scope-mismatch`, `duplicate-count-name`, `refused-with-findings`, and the input coverage rules. |
 | `checkAuditEvent` | Semantic rules of an event: the result follows the outcome (`result-outcome-mismatch`) and the instant exists. |
 | `CheckCode` | Codes a registry check may return. |
-| `checkCoverage` | Semantic rules of a coverage: the retrieved count carries the coverage scope, the not-retrieved count carries `not-retrieved`. |
+| `checkCountInstants` | Finds every estimated count inside a value whose `observedAt` is not a day that exists (`invalid-instant`). |
+| `checkCountLabel` | Semantic rule of a count label: its `observedAt` instant must exist. |
+| `checkCoverage` | Semantic rules of a coverage: the retrieved count carries the coverage scope, the not-retrieved count carries `not-retrieved`, and an estimate's instant exists. |
 | `checkDescriptorSchemas` | Checks the embedded schemas of a tool descriptor against the supported subset. |
 | `checkEdge` | Semantic rules of one edge (time order, member consistency, instants). |
 | `checkEmbeddedSchema` | Checks an embedded schema against the supported subset; returns `invalid-schema` or `unsupported-schema` with a keyword path. |
@@ -155,9 +159,10 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `checkInstant` | Semantic rule of an instant: the day must exist (`invalid-instant`). |
 | `checkLookupResult` | Semantic rule of a lookup result: the retrieval instant exists. |
 | `checkNode` | Semantic rules of a node (its values). |
-| `checkProjection` | Semantic rules across a projection: dangling ends, repeats, legs and counts. |
+| `checkProjection` | Semantic rules across a projection: its coverage, each node and edge, dangling ends, repeats and how intermediaries are used. |
 | `checkRankedValues` | Semantic rules of ranked values (the rules of values). |
-| `checkReadResult` | Semantic rule of a read result: a budget stop needs a continuation (`budget-without-continuation`). |
+| `checkReadRecord` | Semantic rules of a read record: its coverage. |
+| `checkReadResult` | Semantic rules of a read result: its coverage, each node and edge it holds, and that a budget stop has a continuation (`budget-without-continuation`). |
 | `CheckResult` | Result of a registry check. |
 | `checkSentenceCitations` | Semantic rules of one sentence's citations: `unknown-read`, `unknown-coverage`, `unlisted-element`. |
 | `checkToolResult` | Checks a tool result against its descriptor: output against the output schema, citations for `read` and `analysis`. |

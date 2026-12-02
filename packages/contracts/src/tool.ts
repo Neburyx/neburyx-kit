@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { citationSchema } from './citation.ts';
-import { coverageSchema } from './coverage.ts';
-import { countLabelSchema } from './count.ts';
+import { checkCoverage, coverageSchema } from './coverage.ts';
+import { checkCountInstants, countLabelSchema } from './count.ts';
 import { compileEmbeddedSchema, checkEmbeddedSchema } from './json-schema-subset.ts';
 import { jsonObjectSchema } from './json.ts';
 import { parseWith, type ParseResult } from './parse.ts';
@@ -49,6 +49,13 @@ export const toolResultSchema = z.discriminatedUnion('status', [
 ]);
 export type ToolResult = z.infer<typeof toolResultSchema>;
 
+/** The rules on a result's own parts: its coverage and the counts of what was left out. */
+export function checkToolResultParts(result: ToolResult): SemanticIssue[] {
+  if (result.status === 'refused' || result.status === 'failed') return [];
+  const coverage = result.coverage === undefined ? [] : checkCoverage(result.coverage).map((issue) => ({ code: issue.code, path: `coverage.${issue.path}` }));
+  return [...coverage, ...(result.status === 'partial' ? checkCountInstants(result.omitted, 'omitted') : [])];
+}
+
 /** The embedded schemas of a descriptor, each checked against the supported subset. The envelope is checked by its own shape. */
 export function checkDescriptorSchemas(descriptor: ToolDescriptor): SemanticIssue[] {
   return [
@@ -60,7 +67,7 @@ export function checkDescriptorSchemas(descriptor: ToolDescriptor): SemanticIssu
 /** Checks a result against its descriptor: the output meets the output schema, and a `read` or `analysis` result that carries output names what it rests on. */
 export function checkToolResult(descriptor: ToolDescriptor, result: ToolResult): SemanticIssue[] {
   if (result.status === 'refused' || result.status === 'failed') return [];
-  const issues: SemanticIssue[] = [];
+  const issues: SemanticIssue[] = checkToolResultParts(result);
   const compiled = compileEmbeddedSchema(descriptor.outputSchema);
   if (!compiled.ok) issues.push({ code: 'output-schema-unsupported', path: 'outputSchema' });
   else if (!compiled.compiled.check(result.output)) issues.push({ code: 'output-schema-mismatch', path: 'output' });
@@ -75,4 +82,9 @@ export function parseToolDescriptor(input: unknown): ParseResult<ToolDescriptor>
   return issues.length === 0 ? parsed : { ok: false, issues: issues.map((issue) => ({ path: issue.path, code: issue.code })) };
 }
 
-export const parseToolResult = (input: unknown): ParseResult<ToolResult> => parseWith(toolResultSchema, input);
+export function parseToolResult(input: unknown): ParseResult<ToolResult> {
+  const parsed = parseWith(toolResultSchema, input);
+  if (!parsed.ok) return parsed;
+  const issues = checkToolResultParts(parsed.value);
+  return issues.length === 0 ? parsed : { ok: false, issues: issues.map((issue) => ({ path: issue.path, code: issue.code })) };
+}

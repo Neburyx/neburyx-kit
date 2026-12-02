@@ -1,4 +1,4 @@
-export { COUNT_QUALITIES, COUNT_SCOPES, MAX_COUNT_VALUE, MAX_SCOPE_LENGTH, SCOPE_PATTERN, countLabelSchema, countScopeSchema, parseCountLabel, parseCountScope } from './count.ts';
+export { COUNT_QUALITIES, COUNT_SCOPES, checkCountInstants, checkCountLabel, MAX_COUNT_VALUE, MAX_SCOPE_LENGTH, SCOPE_PATTERN, countLabelSchema, countScopeSchema, parseCountLabel, parseCountScope } from './count.ts';
 export type { CountLabel, CountScope } from './count.ts';
 export { parseWith } from './parse.ts';
 export type { ContractIssue, ParseResult } from './parse.ts';
@@ -14,7 +14,7 @@ export { compareDateTimes, compareDates, compareLocalDateTimes, compareNumbers, 
 export { DIRECTIONS, INCOMPLETE_REASONS, MEMBER_DATA_STATES, checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, parseProjection, projectionSchema } from './projection.ts';
 export type { AggregateMember, IncompleteLink, Projection, ProjectionEdge } from './projection.ts';
 export { derivedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';
-export { checkRankedValues, checkSentenceCitations, citationSchema, parseCitation, parseRankedValues, parseSentenceCitations, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
+export { checkRankedValues, checkReadRecord, checkSentenceCitations, citationSchema, parseCitation, parseRankedValues, parseSentenceCitations, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
 export type { Citation, RankedValues, ReadRecord, SentenceCitations } from './citation.ts';
 export { rankedValueSchema } from './values.ts';
 export type { RankedValue } from './values.ts';

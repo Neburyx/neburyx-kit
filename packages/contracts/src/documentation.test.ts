@@ -8,6 +8,7 @@ import { SCHEMAS_FOLDER } from './testing/schema-files.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const packageFolder = join(here, '..');
 const repositoryRoot = join(packageFolder, '..', '..');
+const PRIVATE_ID = /\b(EP|FE|DC|DD|OD|B)-?\d/;
 const read = (path: string): string => readFileSync(path, 'utf8');
 
 function typeExports(): string[] {
@@ -36,7 +37,7 @@ describe('the package README', () => {
   });
 
   it('holds no private ID, label or feature name', () => {
-    expect(readme).not.toMatch(/\b(EP|FE|DC|DD)-?\d/);
+    expect(readme).not.toMatch(PRIVATE_ID);
   });
 });
 
@@ -44,6 +45,10 @@ describe('the schemas README', () => {
   const readme = read(join(SCHEMAS_FOLDER, 'README.md'));
   const files = readdirSync(SCHEMAS_FOLDER).filter((name) => name.endsWith('.schema.json'));
   const listed = listedNames(readme, '## Shapes');
+
+  it('holds no private ID, label or feature name', () => {
+    expect(readme).not.toMatch(PRIVATE_ID);
+  });
 
   it('lists every schema file and no other', () => {
     expect(files.filter((name) => !listed.includes(name))).toEqual([]);

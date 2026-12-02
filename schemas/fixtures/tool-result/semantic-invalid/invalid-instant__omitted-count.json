@@ -1,0 +1,16 @@
+{
+  "status": "partial",
+  "output": {},
+  "citations": [],
+  "omitted": [
+    {
+      "code": "x",
+      "count": {
+        "quality": "estimated",
+        "value": 1,
+        "scope": "page",
+        "observedAt": "2026-02-30T00:00:00Z"
+      }
+    }
+  ]
+}

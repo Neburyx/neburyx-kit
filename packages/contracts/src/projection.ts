@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { coverageSchema } from './coverage.ts';
-import { COUNT_SCOPES, countLabelSchema } from './count.ts';
+import { checkCoverage, coverageSchema } from './coverage.ts';
+import { COUNT_SCOPES, checkCountInstants, countLabelSchema } from './count.ts';
 import { parseWith, type ParseResult } from './parse.ts';
 import { aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema, type ElementRef, type EvidenceRef } from './references.ts';
 import type { SemanticIssue } from './shapes.ts';
@@ -118,7 +118,7 @@ function checkVia(ref: Extract<EvidenceRef, { form: 'via' }>): SemanticIssue[] {
 
 /** The rules on one edge that a schema cannot state. */
 export function checkEdge(edge: ProjectionEdge): SemanticIssue[] {
-  const issues = [...checkInstants(edge, ''), ...checkValues(edge.values ?? [])];
+  const issues = [...checkInstants(edge, ''), ...checkValues(edge.values ?? []), ...checkCountInstants(edge)];
   if ('memberData' in edge) issues.push(...checkMembers(edge));
   if (edge.ref.form === 'via') issues.push(...checkVia(edge.ref));
   return issues;
@@ -188,7 +188,12 @@ function checkIncomplete(projection: Projection): SemanticIssue[] {
 }
 
 /** Every rule on a projection that a schema cannot state: its nodes, its edges, and how its intermediaries are used. */
-export const checkProjection = (projection: Projection): SemanticIssue[] => [...checkNodes(projection), ...checkEdges(projection), ...checkIncomplete(projection)];
+export const checkProjection = (projection: Projection): SemanticIssue[] => [
+  ...checkCoverage(projection.coverage).map((issue) => ({ code: issue.code, path: `coverage.${issue.path}` })),
+  ...checkNodes(projection),
+  ...checkEdges(projection),
+  ...checkIncomplete(projection),
+];
 
 export function parseProjection(input: unknown): ParseResult<Projection> {
   const parsed = parseWith(projectionSchema, input);

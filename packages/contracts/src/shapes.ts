@@ -4,10 +4,10 @@ import { auditEventSchema, checkAuditEvent, modelCallRecordSchema } from './audi
 import { checkReadResult, operationDescriptorSchema, readRequestSchema, readResultSchema } from './reader.ts';
 import { checkEmbeddedSchema } from './json-schema-subset.ts';
 import { analysisResultSchema, checkAnalysisResult, checkInputCoverage, findingSchema, inputCoverageSchema } from './analysis.ts';
-import { checkDescriptorSchemas, toolDescriptorSchema, toolResultSchema } from './tool.ts';
-import { checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
+import { checkDescriptorSchemas, checkToolResultParts, toolDescriptorSchema, toolResultSchema } from './tool.ts';
+import { checkReadRecord, checkRankedValues, checkSentenceCitations, citationSchema, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from './citation.ts';
 import { checkCoverage, coverageSchema } from './coverage.ts';
-import { countLabelSchema, countScopeSchema } from './count.ts';
+import { checkCountLabel, countLabelSchema, countScopeSchema } from './count.ts';
 import { checkEdge, checkIncompleteLink, checkProjection, edgeSchema, incompleteLinkSchema, memberSchema, projectionSchema } from './projection.ts';
 import { amountSchema, rankedValueSchema, checkInstant, checkNode, checkValues, instantSchema, nodeSchema, propertyValueSchema } from './values.ts';
 import { aggregateEvidenceRefSchema, derivedEvidenceRefSchema, elementRefSchema, evidenceRefSchema, storedEvidenceRefSchema, viaEvidenceRefSchema } from './references.ts';
@@ -36,7 +36,7 @@ export function defineShape<T>(binding: z.ZodType<T>, semantic?: (value: T) => r
 
 /** Every shape by the name of its schema file. */
 export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
-  'count-label': defineShape(countLabelSchema),
+  'count-label': defineShape(countLabelSchema, checkCountLabel),
   'count-scope': defineShape(countScopeSchema),
   coverage: defineShape(coverageSchema, checkCoverage),
   'element-ref': defineShape(elementRefSchema),
@@ -45,7 +45,7 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   'aggregate-evidence-ref': defineShape(aggregateEvidenceRefSchema),
   amount: defineShape(amountSchema),
   'tool-descriptor': defineShape(toolDescriptorSchema, checkDescriptorSchemas),
-  'tool-result': defineShape(toolResultSchema),
+  'tool-result': defineShape(toolResultSchema, checkToolResultParts),
   'input-coverage': defineShape(inputCoverageSchema, checkInputCoverage),
   finding: defineShape(findingSchema),
   'analysis-result': defineShape(analysisResultSchema, checkAnalysisResult),
@@ -59,7 +59,7 @@ export const CONTRACT_SHAPES: Readonly<Record<string, ShapeEntry>> = {
   citation: defineShape(citationSchema),
   'ranked-value': defineShape(rankedValueSchema),
   'ranked-values': defineShape(rankedValuesSchema, checkRankedValues),
-  'read-record': defineShape(readRecordSchema),
+  'read-record': defineShape(readRecordSchema, checkReadRecord),
   'sentence-citations': defineShape(sentenceCitationsSchema, checkSentenceCitations),
   'derived-evidence-ref': defineShape(derivedEvidenceRefSchema),
   'via-evidence-ref': defineShape(viaEvidenceRefSchema),
