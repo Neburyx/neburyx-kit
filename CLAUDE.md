@@ -29,6 +29,8 @@ never edited from here.
 - **The contracts are the shared language.** `packages/contracts` defines the shapes the other packages exchange: JSON Schema in `schemas/` is the source,
   the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
   binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.
+- **The answer check engine is `packages/grounded-answers`.** It removes every sentence of an answer that does not hold against the text it was written from; its core opens no connection and reads no file.
+  Every export has a line in its README, and a test keeps the two in step.
 
 ## Git
 

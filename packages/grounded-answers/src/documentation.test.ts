@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const README = read('../README.md');
+const INDEX = read('./index.ts');
+
+const exportsOf = (source: string): string[] =>
+  [...source.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/gu)].flatMap((match) => (match[1] ?? '').split(',').map((name) => name.trim().replace(/^type\s+/u, '')).filter((name) => name !== ''));
+
+const documented = (): string[] => {
+  const section = README.slice(README.indexOf('## Exports'), README.indexOf('## Line conventions'));
+  return [...section.matchAll(/^\| `([^`]+)` \|/gmu)].map((match) => match[1] ?? '');
+};
+
+describe('the documentation of the package', () => {
+  it('has an entry for every export and names no export that does not exist', () => {
+    const exported = exportsOf(INDEX).sort();
+    expect(exported.length).toBeGreaterThan(30);
+    expect(documented().sort()).toEqual(exported);
+  });
+
+  it('gives each export a line of text', () => {
+    const section = README.slice(README.indexOf('## Exports'), README.indexOf('## Line conventions'));
+    for (const match of section.matchAll(/^\| `[^`]+` \| (.*) \|$/gmu)) expect((match[1] ?? '').length).toBeGreaterThan(10);
+  });
+
+  it('names no private ID, planning label or feature name', () => {
+    expect(README).not.toMatch(/\bEP-\d|\bGA\d|\bS\d[a-z]\b|\bDD\d|\bB-\d{3}\b/u);
+  });
+});
+
+describe('the metadata of the package', () => {
+  const meta: unknown = JSON.parse(read('../package.json'));
+  const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value)) : {});
+
+  it('is a private, Apache-2.0, ESM package under the kit scope that depends on the contracts alone', () => {
+    const pkg = record(meta);
+    expect(pkg['name']).toBe('@neburyx-kit/grounded-answers');
+    expect(pkg['license']).toBe('Apache-2.0');
+    expect(pkg['type']).toBe('module');
+    expect(pkg['private']).toBe(true);
+    expect(Object.keys(record(pkg['dependencies']))).toEqual(['@neburyx-kit/contracts']);
+    expect(record(pkg['exports'])).toEqual({ '.': './src/index.ts' });
+  });
+});

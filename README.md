@@ -39,7 +39,7 @@ pnpm check:hooks
 
 | Folder | Holds |
 |---|---|
-| `packages/` | The libraries, each under the `@neburyx-kit/` scope. `packages/contracts` holds the shared contracts: bindings, semantic checks and ports (see its [README](packages/contracts/README.md)); `packages/llm-runtime` holds the model ports, the audited call, recording and replay, and conformance cases for adapters (see its [README](packages/llm-runtime/README.md)) |
+| `packages/` | The libraries, each under the `@neburyx-kit/` scope. `packages/contracts` holds the shared contracts: bindings, semantic checks and ports (see its [README](packages/contracts/README.md)); `packages/llm-runtime` holds the model ports, the audited call, recording and replay, and conformance cases for adapters (see its [README](packages/llm-runtime/README.md)); `packages/grounded-answers` holds the answer check engine (see its [README](packages/grounded-answers/README.md)) |
 | `schemas/` | JSON Schema sources and fixtures for the shared contracts, listed in its [README](schemas/README.md) |
 | `examples/` | Runnable examples that use the libraries with no product code |
 | `tools/` | Repo tooling: the package-boundary check, the vocabulary check, the licence check and the hook checks |
