@@ -25,6 +25,7 @@ never edited from here.
   never vendored, modified or packed). A package pin is added only with the check: `pnpm check:licences` must pass, and
   `NOTICE` is kept in step with `pnpm licences:update`.
 
+- **The model runtime** (`packages/llm-runtime`) holds the `TextModel` and `ToolChatModel` ports, the audited call that writes one neutral event per model call, recording and replay, and the conformance cases an adapter must pass, shipped through its `./testing` entry. It takes the sink, the clock and the event IDs from the host.
 - **The contracts are the shared language.** `packages/contracts` defines the shapes the other packages exchange: JSON Schema in `schemas/` is the source,
   the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
   binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.

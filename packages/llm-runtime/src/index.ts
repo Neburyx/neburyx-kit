@@ -1,0 +1,10 @@
+export { FAILURE_CODES, promptRecordOf } from './text-model.ts';
+export type { FailureCode, ModelAnswer, ModelRequest, PromptRecord, TextModel, TokenUsage } from './text-model.ts';
+export { AuditUnavailableError, createAuditedModelCall, createCallRecorder } from './audited.ts';
+export type { AuditedCallContext, AuditedModelCall, AuditedModelOptions, CallOutcome, CallRecorder, CallRecorderOptions } from './audited.ts';
+export { BudgetReached, percentileOf, recordingModel } from './recording.ts';
+export type { Recording, Usage } from './recording.ts';
+export { REPLAY_MODEL, replayModel } from './replay.ts';
+export type { ReplayAnswer } from './replay.ts';
+export { AUDITED_MODEL_NAME, AuditedModelFailure, auditChatModel, failureCodeOf, failureDetailOf, systemTextOf, usageOf, withCacheMarkers, withoutEarlierThinking, withoutThinking } from './audited-chat-model.ts';
+export type { AuditedModelHook, CallTrace, FailureDetail, ToolChatModel } from './audited-chat-model.ts';
