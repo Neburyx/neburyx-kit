@@ -459,3 +459,46 @@ export function screenWithIt(lists: readonly ScreeningList[], name: string) {
 Pass your matchers in `options.matchers`. That list replaces the default matchers, so add `DEFAULT_MATCHERS` to it when you want the shipped ones too. `matcherContractFailures(matcher, cases)` lists how a matcher fails: `invalid-matcher` (an empty `id` or `version`, or a wrong `kind`), and on fixed probe pairs (empty text, equal and unequal text, 256 characters) `threw`, `score-out-of-range`, `reasons-missing` and `not-deterministic`, each with the index of the probe. Your own cases state `match` or `no-match` for a pair, and a pair the matcher answers the other way is listed as `case-disagrees` with its index.
 
 Limits: `screen` bounds every run: at most 10 names and 10 identifiers a query, a terms-length ceiling, a `limit` on the matches returned and `maxComparisons`, the most matcher calls one run makes. A run the budget stopped has `matched` as a `lowerBound` and `complete` false; a count is never `exact` when a comparison was left undone. A matcher is called once for each pair, so keep its cost to a small multiple of the length of the strings. A screening result is for server-side use: the host decides what a model sees of it, and it is the host's duty never to pass a masked or unavailable value as a query term or as a list entry: `screen` cannot tell one from any other text, and a score would reveal a match.
+
+## Expose the tools over MCP
+
+A host that wants an MCP client to use the kit's tools does not change them: it lists the tools of its tool set and answers each call through the set's own `dispatch`, so it serves the same typed tools, over the same ports (the `Reader` behind the read dispatch, the analysis runner), with the same checks on the way in and out. The example in [`examples/mcp-server`](../examples/mcp-server/README.md) does this for one registered read tool and four analysis tools over synthetic, in-memory data, on standard input and output. It opens no network port, reads no file or environment variable and calls no model. To start it, run `pnpm install --frozen-lockfile` and then `node examples/mcp-server/src/main.ts`; a client launches it with `node`, never through `pnpm`, because `pnpm` prints a banner line on standard output that is not a protocol line.
+
+It speaks a small, documented subset of the protocol itself and uses no SDK: the lifecycle (`initialize`, the `initialized` notification and `ping`) and two methods, `tools/list` and `tools/call`, as newline-delimited JSON-RPC 2.0. The example's README says which versions, what it refuses (batches, a `cursor`, an over-long line) and why it does not use the official SDK. A host that needs more of the protocol uses the SDK in its own dependency tree.
+
+```ts
+import type { AgentControl, ToolSet } from '@neburyx-kit/agent-kit';
+import { parseToolResult, type ToolDescriptor, type ToolResult } from '@neburyx-kit/contracts';
+
+let calls = 0;
+const control = (): AgentControl => ({ stop: false, calls: 0, extra: 0, answerOnly: false, answered: false });
+
+/** What `tools/list` answers: the closed input schema of each descriptor, unchanged. */
+export function listTools(toolSet: ToolSet, descriptors: readonly ToolDescriptor[]) {
+  const byName = new Map(descriptors.map((descriptor) => [descriptor.name, descriptor]));
+  return toolSet.offers().map((offer) => {
+    const descriptor = byName.get(offer.name);
+    if (descriptor === undefined) throw new Error(`no descriptor for ${offer.name}`);
+    return { name: offer.name, description: offer.description, inputSchema: descriptor.inputSchema, _meta: { version: descriptor.version } };
+  });
+}
+
+/** What `tools/call` answers: the contract result exactly as the tool returned it, as text and as structured content. */
+export async function callTool(toolSet: ToolSet, name: string, args: Record<string, unknown>): Promise<{ content: [{ type: 'text'; text: string }]; structuredContent: ToolResult; isError: boolean }> {
+  if (!toolSet.offers().some((offer) => offer.name === name)) throw new Error('unknown tool');
+  calls += 1;
+  const text = await toolSet.dispatch({ callId: `mcp-${calls}`, name, args }, control());
+  const parsed = parseToolResult(JSON.parse(text));
+  if (!parsed.ok) throw new Error('the tool returned a result that is not a tool result');
+  return { content: [{ type: 'text', text }], structuredContent: parsed.value, isError: parsed.value.status === 'failed' || parsed.value.status === 'refused' };
+}
+```
+
+What makes this safe to expose, and what the host keeps doing:
+
+- **Typed values only.** The listed input schema is the closed schema of the descriptor, so a client cannot send a field the schema does not name (a query or a projection, for example): an extra field is refused as `invalid-arguments` before anything runs. A client can only name an offered tool and give values. A limit that a tool's schema does name, such as the `maxLength` of `find_cycles`, is a typed value held to the maximum in the schema; a client can never raise a limit of the read dispatch or of the runner. The dispatch ID of a call comes from the server (a counter), never from the client.
+- **Bounded.** Every tool keeps the limits it has in the tool set: the read dispatch's page and budget limits and the analysis runner's limits and deadline. The server adds no way to raise one.
+- **Counts and completion pass through.** `structuredContent` is the whole contract result: its status, output, citations, input coverage and omitted entries, with every count labelled `exact`, `estimated`, `lowerBound` or `unknown`. Nothing is summarized, rounded or dropped, so a client sees whether a result is complete. `isError` is true for a `failed` or a `refused` result.
+- **Cited.** A tool that returns output cites what it rests on; the server never strips a citation.
+- **Masked values stay masked.** The host decides what each tool may return. A server must never add, join or compare the values of a masked or unavailable field, and no error message may hold a value: the example answers every error with a fixed message for its code.
+- **The host owns the rest.** Who may call, which tools a caller sees and how much a caller may spend are the host's decisions; they belong in the tool set (a wrapper, a dropped tool, a budget), not in the protocol layer.

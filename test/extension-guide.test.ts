@@ -197,6 +197,11 @@ describe('the guide', () => {
     expect(privateIdProblems(guide)).toEqual([]);
   });
 
+  it('points to the MCP server example and that example exists', () => {
+    expect(guide).toContain('](../examples/mcp-server/README.md)');
+    expect(existsSync(join(repoRoot, 'examples', 'mcp-server', 'README.md'))).toBe(true);
+  });
+
   it('names the five rules and gives each package a row in the suite table', () => {
     for (const phrase of ['**Values travel only as parameters.**', '**Every read is bounded.**', '**Every count carries a label.** A count is `exact`, `estimated`, `lowerBound` or `unknown`', '**Every answer is cited.**', '**A masked or unavailable value is never an oracle.**']) expect(guide).toContain(phrase);
     for (const folder of ['contracts', 'llm-runtime', 'llm-providers', 'grounded-answers', 'agent-kit', 'graph-analysis', 'evals', 'screening']) expect(guide).toContain(`pnpm vitest run packages/${folder}`);
