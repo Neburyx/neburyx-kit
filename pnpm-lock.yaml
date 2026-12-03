@@ -221,11 +221,29 @@ importers:
         specifier: workspace:*
         version: link:../../tools/package-boundary
 
+  tools/graph-fixtures:
+    dependencies:
+      '@neburyx-kit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+    devDependencies:
+      '@neburyx-kit/package-boundary':
+        specifier: workspace:*
+        version: link:../package-boundary
+      '@neburyx-kit/vocabulary-check':
+        specifier: workspace:*
+        version: link:../vocabulary
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+
   tools/hooks-check: {}
 
   tools/licence-check: {}
 
   tools/package-boundary: {}
+
+  tools/release: {}
 
   tools/vocabulary: {}
 
