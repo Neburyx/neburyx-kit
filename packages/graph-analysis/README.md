@@ -93,6 +93,29 @@ The projections it runs on (`contractProjections`: a link through two legs, a li
 
 **What no finding means.** `from` equal to `to`, or a chosen element the input does not hold, gives no finding and, when the run is not refused by the runner (for example `limit-elements`), a `complete` result: no path **within the input**. The result carries the input coverage, so no finding is never read as no path in the source; and an empty `partial` or `refused` result says nothing about whether a path exists.
 
+## Fan-in and fan-out
+
+Two built-in cooperative algorithms find the nodes with many incoming or outgoing links. Neither is registered by default: a host passes `fanInOut` or `fanInOutWindowed` to `createAlgorithmRegistry`.
+
+| Algorithm | Name and version | Window | Folded edges |
+|---|---|---|---|
+| `fanInOut` | `fan_in_out` 1.0.0 | none | counted whole, by their member count |
+| `fanInOutWindowed` | `fan_in_out_windowed` 1.0.0 | `windowStart`, `windowEnd` | counted through their listed members; it declares `needsMemberData` |
+
+**Settings.** `minLinks` (a whole number from 1 to `MAX_COUNT_VALUE`, required), `direction` (`in`, `out` or `both`; absent means `both`) and `linkRole` (a non-empty string, optional). The windowed algorithm adds `windowStart` and `windowEnd` (instants; at least one is required, and a missing one leaves the window open on that side). Any other key is refused as `invalid-settings`. A pattern-valid instant that names a day that does not exist is refused as `invalid-settings` with the path of the setting.
+
+**What counts as a link.** A directed edge that passes the role filter: with `linkRole` set, only edges of that role; without it, every directed edge, so a host passes a projection that holds only the links it wants counted. An undirected edge is never a link. For `in` an edge counts for its target, for `out` for its source. Nodes are told apart by their full element reference, so the same stable ID under two entity types is two nodes. No amount is summed.
+
+**Findings.** One per node and direction that is a `fan` or `undetermined` (see Statuses), ordered by the node's canonical key, `in` before `out`. The payload is `{ node, direction, status }` with `node` the full element reference. The counts are `links` (scope `members`) and `counterparts` (scope `input`: the distinct nodes at the other end of links that are certain). The evidence is the reference of every counted edge, never shortened; a folded edge is cited by its aggregate reference. An incomplete link is never an edge or evidence; it is counted in `skipped` as `incomplete-link`.
+
+**Folded edges, `fan_in_out`.** A single edge is one link and a folded edge is its `memberCount` unchanged; a folded edge with exact count 0 is not a link and is not cited. The `links` label is `sumCounts('members', parts)`, so it is exact only when every part is. When that sum is `unknown` (a lower bound with an estimate, an unknown part, or a sum past `MAX_COUNT_VALUE`) the label is a `lowerBound` of the exact and lower-bound parts only, capped at `MAX_COUNT_VALUE`. `counterparts` is exact unless a folded edge whose count is uncertain (unknown, an estimate, or a lower bound of 0) has an end outside the certain ones, when it is a `lowerBound`. The algorithm cannot see that a stored edge is also listed as a member of a folded edge, so the host passes a projection without such an overlap.
+
+**Statuses.** `fan`: the label's value is at least `minLinks` (exact, lower bound or estimate). `undetermined`: the label is a `lowerBound` below `minLinks`, so uncertain counts could still make a fan; it is not a detected fan and a host shows it as a question. An exact or estimated label below `minLinks` is not reported, and an unknown count alone never gives `fan`.
+
+**The window.** In `fan_in_out_windowed` a link counts when its own `observedAt` is not before `windowStart` and not after `windowEnd`, both inclusive, compared at full fraction precision. An edge that passes the filters and has no `observedAt` is not counted and is reported as `missing-time` once. The span of a folded edge is never used: its listed members count, each by its own time. A folded edge with partial or no member data is left out by the runner and counted as `member-data-unavailable`, so the result is `partial`, or `refused` when nothing else remains. A reversed window reads no time and gives no findings; the runner's completion and skips stand. A reference that is both a stored edge and a listed member counts once, the stored edge supplying the facts. The window is a second algorithm because member data is declared per algorithm: a run of `fan_in_out` never needs it.
+
+**Limits.** The first pass takes one step per edge; the second finalizes each node that has at least one link in batches of at most 1,024 links, each with a step count and a checkpoint. A stop in the first pass refuses the run with `limit-steps`; a stop in the second returns the findings of the nodes finished, `partial`, with a `lowerBound` of the nodes with links not yet examined.
+
 ## API reference
 
 | Export | What it is for |
@@ -143,6 +166,16 @@ The projections it runs on (`contractProjections`: a link through two legs, a li
 | `sumCounts` | Adds counts of one scope without improving a quality |
 | `valuesEqual` | Whether two present values are equal; a masked or unavailable one never is |
 | `pathsBetween` | The cooperative algorithm `paths_between`: the simple paths between two chosen elements, within the path-length and step limits |
+| `FAN_IN_OUT_NAME` | The name of the unwindowed fan algorithm |
+| `fanInOut` | Finds nodes with many incoming or outgoing links, folded edges counted whole |
+| `fanInOutSettingsSchema` | The settings schema of `fanInOut` |
+| `FAN_IN_OUT_WINDOWED_NAME` | The name of the windowed fan algorithm |
+| `fanInOutWindowed` | The same, counting links seen inside a time window through their members |
+| `fanInOutWindowedSettingsSchema` | The settings schema of `fanInOutWindowed` |
+| `FAN_DIRECTIONS` | The directions a fan setting accepts |
+| `FanDirection` | One of those directions |
+| `FanSettings` | The settings the fan algorithms read |
+| `FanStatus` | `fan` or `undetermined` |
 
 ## Testing entry reference
 

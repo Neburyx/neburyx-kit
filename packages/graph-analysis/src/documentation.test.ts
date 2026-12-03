@@ -77,3 +77,22 @@ describe('the package metadata and the repository documents', () => {
     expect(read(join(packageFolder, 'CHANGELOG.md'))).toContain('## Unreleased');
   });
 });
+
+describe('the fan-in and fan-out section of the README', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const section = (readme.split('## Fan-in and fan-out')[1] ?? '').split('\n## ')[0] ?? '';
+
+  it('states the settings, the link rules, the folded edges, the window, the statuses and the labels', () => {
+    for (const phrase of ['`minLinks`', '`direction`', '`linkRole`', '`windowStart`', '`windowEnd`', 'An undirected edge is never a link', 'MAX_COUNT_VALUE', '`fan`', '`undetermined`', 'not a detected fan', '`missing-time`', '`member-data-unavailable`', '`sumCounts', '`lowerBound`', 'second algorithm', 'without such an overlap']) expect(section, phrase).toContain(phrase);
+  });
+
+  it('describes the algorithms as the code declares them', () => {
+    expect(section).toContain(`${api.FAN_IN_OUT_NAME}\` ${api.fanInOut.version}`);
+    expect(section).toContain(`${api.FAN_IN_OUT_WINDOWED_NAME}\` ${api.fanInOutWindowed.version}`);
+    expect(api.fanInOut.needsMemberData).toBeUndefined();
+    expect(api.fanInOutWindowed.needsMemberData).toBe(true);
+    expect(api.FAN_DIRECTIONS).toEqual(['in', 'out', 'both']);
+    expect(api.fanInOutSettingsSchema).toMatchObject({ required: ['minLinks'], additionalProperties: false });
+    expect(api.fanInOutWindowedSettingsSchema).toMatchObject({ anyOf: [{ required: ['windowStart'] }, { required: ['windowEnd'] }] });
+  });
+});

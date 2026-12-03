@@ -21,3 +21,7 @@ export { defineSynchronous } from './synchronous.ts';
 export type { SynchronousContext, SynchronousOutput, SynchronousRequest } from './synchronous.ts';
 export type { SynchronousAlgorithm } from './algorithm.ts';
 export { pathsBetween } from './paths-between.ts';
+export { FAN_IN_OUT_NAME, fanInOut, fanInOutSettingsSchema } from './algorithms/fan-in-out.ts';
+export { FAN_DIRECTIONS } from './algorithms/fan-core.ts';
+export type { FanDirection, FanSettings, FanStatus } from './algorithms/fan-core.ts';
+export { FAN_IN_OUT_WINDOWED_NAME, fanInOutWindowed, fanInOutWindowedSettingsSchema } from './algorithms/fan-in-out-windowed.ts';
