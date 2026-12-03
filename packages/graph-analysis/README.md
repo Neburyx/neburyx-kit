@@ -39,7 +39,7 @@ The runner validates the projection once and hands the algorithm an `AnalysisInp
 | Limit | Default | Ceiling | Checked |
 |---|---|---|---|
 | `maxElements` (nodes) | 2000 | 10000 | before the algorithm starts: `limit-elements` |
-| `maxEdges` | 10000 | 50000 | before the algorithm starts, after members are listed: `limit-edges` |
+| `maxEdges` | 10000 | 50000 | before the algorithm starts: `limit-edges` (for an algorithm that needs member data, also the number of edges once the members of complete folded edges are listed, counted before the list is built) |
 | `maxPathLength` | 4 | 8 | by the algorithm: `limit-path-length` |
 | `maxCycles` | 1000 | 100000 | by the algorithm: `limit-cycles` |
 | `maxSteps` | 1000000 | 50000000 | by the algorithm: `limit-steps` |

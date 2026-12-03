@@ -6,7 +6,7 @@ import { AnalysisFaultError, AnalysisRequestError } from './errors.ts';
 import { checkFindings } from './findings.ts';
 import { createSkipLedger, type SkippedEntry } from './ledger.ts';
 import { createLimitBounds, type LimitSettings, type Limits } from './limits.ts';
-import { withMemberData } from './member-data.ts';
+import { expandedEdgeCount, withMemberData } from './member-data.ts';
 import { RunStopped, createMeter } from './meter.ts';
 import { parseSynchronousOutput } from './synchronous.ts';
 import { createWorkerRunner } from './worker-runner.ts';
@@ -93,9 +93,9 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
       if (request.signal?.aborted === true) return refuse('cancelled');
       if (prepared.nodes.length > limits.maxElements) return refuse('limit-elements');
       if (prepared.edges.length > limits.maxEdges) return refuse('limit-edges');
+      if (algorithm.needsMemberData === true && expandedEdgeCount(prepared) > limits.maxEdges) return refuse('limit-edges');
       const { input, leftOut } = algorithm.needsMemberData === true ? withMemberData(prepared) : { input: prepared, leftOut: 0 };
       const counted = [...incomplete, ...skipEntry('member-data-unavailable', leftOut)];
-      if (input.edges.length > limits.maxEdges) return refuse('limit-edges');
       if (leftOut > 0 && input.edges.length === 0) return refuse('member-data-unavailable', counted);
       try {
         const { output, entries } = await execute(algorithm, input, settings, limits, request);
