@@ -31,3 +31,4 @@ export { degreeCentrality } from './degree.ts';
 export { betweennessCentrality } from './betweenness.ts';
 export { pagerank } from './pagerank.ts';
 export { CENTRALITY_ALGORITHMS } from './centrality.ts';
+export { sharedIdentifiers } from './shared-identifiers.ts';

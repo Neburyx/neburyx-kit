@@ -163,6 +163,15 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 **The window.** In `fan_in_out_windowed` a link counts when its own `observedAt` is not before `windowStart` and not after `windowEnd`, both inclusive, compared at full fraction precision. An edge that passes the filters and has no `observedAt` is not counted and is reported as `missing-time` once. The span of a folded edge is never used: its listed members count, each by its own time. A folded edge with partial or no member data is left out by the runner and counted as `member-data-unavailable`, so the result is `partial`, or `refused` when nothing else remains. A reversed window reads no time and gives no findings; the runner's completion and skips stand. A reference that is both a stored edge and a listed member counts once, the stored edge supplying the facts. The window is a second algorithm because member data is declared per algorithm: a run of `fan_in_out` never needs it.
 
 **Limits.** The first pass takes one step per edge; the second finalizes each node that has at least one link in batches of at most 1,024 links, each with a step count and a checkpoint. A stop in the first pass refuses the run with `limit-steps`; a stop in the second returns the findings of the nodes finished, `partial`, with a `lowerBound` of the nodes with links not yet examined.
+## Shared identifiers
+
+`sharedIdentifiers` is a cooperative algorithm registered as `shared_identifiers` (version `1.0.0`). Its settings are `{ actorRole, identifierRole, valueKey? }`: the roles are non-empty strings, the roles the host gave its nodes (a node holds a role through its `role`); `valueKey` is an optional non-empty string. Any other key is refused with `invalid-settings`. An edge counts when one end has `identifierRole` and the other `actorRole`, whatever its direction; an edge from a node to itself is ignored. A folded edge is cited as its aggregate.
+
+**Two bases.** *By node:* an identifier node joined to two or more distinct actors is one finding. *By value* (only with `valueKey`): identifier nodes that hold the same present value (same class and same canonical text) form one finding when the actors joined to them number two or more; the finding lists every such identifier node that has an actor, and all of those actors. The two bases give separate findings. A finding's payload is `{ basis: 'node' | 'value', identifiers, actors, value? }`, each list in canonical key order; its evidence is the reference of every edge between its actors and its identifier nodes, once each; its counts `actors` and `identifiers` are exact within the input. Node findings come first, by the canonical key of the identifier node; then value findings by value text, then data class, then the first identifier node. A masked or unavailable value is never grouped: the runner counts each skipped node once as `masked-value` or `unavailable-value`.
+
+**Limits.** Work is counted in steps: one per edge indexed; then, with `valueKey`, one per identifier node read for its value (all of them, before any finding, so a partial result carries the whole skipped count); then one per identifier node examined and one per node finding; then one per value finding. A finding is emitted whole or not at all. A stop before any finding is `refused` with `limit-steps`; a stop after at least one finding is `partial` with `limit-steps`, an `unknown` count and the findings so far. A deadline or a cancellation is `refused`. Writing the lists of a large finding yields once for every 64 entries.
+
+**What no finding means.** No finding is no shared identifier **within the input**, never none in the source: the result carries the input coverage, and an empty `partial` or `refused` result says nothing about the source.
 
 ## API reference
 
@@ -232,6 +241,7 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 | `pagerank` | The PageRank of every node by power iteration with damping, directed or undirected, ranked in one finding that cites every counted edge and says whether it converged |
 | `CENTRALITY_ALGORITHMS` | The three centrality measures, `degreeCentrality`, `betweennessCentrality` and `pagerank`, in that order, ready for `createAlgorithmRegistry` |
 | `degreeCentrality` | The degree of every node (in, out, undirected, total), ranked, in one finding that cites every counted edge |
+| `sharedIdentifiers` | The cooperative algorithm `shared_identifiers`: the actors that share an identifier node or an identifier value, each group citing its edges |
 
 ## Testing entry reference
 

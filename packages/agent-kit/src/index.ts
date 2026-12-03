@@ -31,3 +31,5 @@ export { LIST_NOT_LOADED_CODE, NOT_COMPARED_CODE, NOT_RETURNED_CODE, NO_LIST_LOA
 export type { ScreenListOptions } from './screen-list.ts';
 export { MAX_NODES, MAX_VALUE_LENGTH, SEARCH_ENTITIES, SEARCH_ENTITIES_OPERATION, SearchConfigError, createSearchEntitiesSpec, searchEntitiesDescriptor } from './search-entities.ts';
 export type { SearchEntitiesOptions } from './search-entities.ts';
+export { SharedIdentifiersToolError, createSharedIdentifiersTool } from './shared-identifiers-tool.ts';
+export type { SharedIdentifiersArgs, SharedIdentifiersBasis, SharedIdentifiersProjection, SharedIdentifiersRoles, SharedIdentifiersToolErrorCode, SharedIdentifiersToolOptions } from './shared-identifiers-tool.ts';

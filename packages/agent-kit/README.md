@@ -211,6 +211,12 @@ of its own name from its dispatch through the same budget.
 `createCheckedAnswer(check)` makes the one way a turn produces an answer. The host's dispatch routes the final tool's requests to its `handle`; `check` receives the arguments and returns an accepted value or the sentence
 the model reads. An accepted answer is held once, sets `control.answered` and `control.stop`, and the loop ends before the next model call; `value()` returns it.
 
+## The shared identifiers tool
+
+`createSharedIdentifiersTool({ runner, project, roles, limits?, runnerLimits?, signal? })` makes the tool `shared_identifiers` (kind `analysis`, cost class `medium`, version `1.0.0`) for the tool set. `runner` is a `@neburyx-kit/graph-analysis` runner whose registry holds `sharedIdentifiers` (pass the limit settings the runner was built with as `runnerLimits`, so `limits` are checked against its own ceilings; a limit above a ceiling the tool was not told about would throw from the runner on every run); `project` is the host's function from the arguments and the control to a projection, or to `{ ok: false, code }`: how the projection is built, through the host's own gate, is the host's business. `roles` are the host's fixed `actorRole`, `identifierRole` and optional `valueKey`. The model supplies only `{ basis? }` (`node`, `value` or `both`, default `both`); it never gives a query, a role, a limit or a projection. Roles or limits that are not valid (limits are checked against `runnerLimits`, the shipped ceilings when it is not given) make `createSharedIdentifiersTool` throw `SharedIdentifiersToolError` with `invalid-options`, and no tool is made.
+
+**Result.** `ok` when the run is complete: `{ groups, skipped, valueKeyConfigured }`, the groups of the basis asked for (each `{ basis, identifiers, actors, value?, counts }`, in the algorithm's order), citations that are the evidence of the groups returned (each edge once) and the input coverage. A result with no group also cites `{ kind: 'coverage', key: 'shared_identifiers.input' }`. `partial` when the run stopped at the step limit, with `omitted`; `refused` with the runner's code (`limit-steps`, `deadline`, `cancelled`, ...); `failed` with `projection-refused` when `project` refuses and `invalid-projection` when the projection fails the runner's check. An error `project` throws is thrown as it was. With no `valueKey`, `valueKeyConfigured` is false and only node groups exist. `sharedIdentifiersContractCases` (from `@neburyx-kit/agent-kit/testing`) are the cases for `toolContractFailures`.
+
 ## API reference
 
 | Export | What it is |
@@ -322,6 +328,14 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `PATHS_OPERATION` | The operation descriptor a host registers: the two entities and the hop and path bounds, closed at every depth |
 | `createPathToolSpec` | Builds the `ReadToolSpec` of `find_paths` from the host's `recordCoverage` |
 | `PathToolOptions` | The host's `recordCoverage` function |
+| `createSharedIdentifiersTool` | Makes the tool `shared_identifiers` over a runner and the host's projection function |
+| `SharedIdentifiersToolOptions` | The runner, `project`, the roles, the optional limits, `runnerLimits` and signal |
+| `SharedIdentifiersRoles` | The actor role, the identifier role and the optional value key |
+| `SharedIdentifiersArgs` | The arguments the model gives: `basis` |
+| `SharedIdentifiersBasis` | `node`, `value` or `both` |
+| `SharedIdentifiersProjection` | What `project` returns: the projection, or a refusal code |
+| `SharedIdentifiersToolError` | Thrown when the tool is built with roles or limits it must not serve |
+| `SharedIdentifiersToolErrorCode` | `invalid-options` |
 
 ## Testing entry reference
 
@@ -347,6 +361,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `updateRecord` | Writes the record from the lockfile only when each guarded package resolves to one version and the guarded suites passed |
 | `getElementsContractCases` | The descriptor of `get_elements` with the arguments a tool must accept and refuse, for `toolContractFailures` |
 | `searchEntitiesContractCases` | The descriptor of `search_entities` for a searchable list, with the arguments a tool must accept and refuse, for `toolContractFailures` |
+| `sharedIdentifiersContractCases` | The descriptor and the arguments to accept and refuse for `toolContractFailures` on the shared identifiers tool |
 | `createMemoryReader` | A `Reader` that serves named operations from pages a test gives it, with continuations and a log of the requests |
 | `MemoryReader` | The in-memory reader: a `Reader` with the `log` of requests served |
 | `MemoryOperation` | A function from parameters to an outcome |
