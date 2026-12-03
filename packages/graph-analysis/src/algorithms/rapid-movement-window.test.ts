@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAlgorithmRegistry } from '../registry.ts';
 import { createAnalysisRunner, serializeAnalysisResult } from '../runner.ts';
 import { buildProjection, elementRef, node, storedEdge, TEST_EDGE_TYPE, TEST_NODE_TYPE, TEST_SOURCE } from '../testing/projections.ts';
-import { windowedMovementAnswers, windowedMovementCase } from './rapid-movement-cases.ts';
+import { windowedMovementAnswers, windowedMovementCase } from '../testing/rapid-movement-cases.ts';
 import { rapidMovement } from './rapid-movement.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

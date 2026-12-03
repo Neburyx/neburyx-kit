@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { PackError } from './errors.ts';
 import { packPackage, stageManifest } from './pack.ts';
@@ -12,6 +13,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 afterAll(removeFolders);
 
 const scratch = makeFolder('kit-release-scratch-');
+const KIT_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 function pack(root: string, outDir: string = makeFolder('kit-release-out-')) {
   return packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir, schemasDir: 'schemas', scratchRoot: scratch });
@@ -75,10 +77,16 @@ describe('refusing to pack', () => {
     }
   });
 
-  it('refuses a package that exports ./testing when no schemas folder is given', () => {
-    const files = { 'packages/sample/package.json': JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', exports: { '.': './src/index.ts', './testing': './src/index.ts' } }) };
-    const root = createRepo(syntheticFiles(files));
-    expect(() => packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch })).toThrow(/pass the schemas folder/);
+  it.each([
+    ['a workspace range that is not workspace:*', { '@neburyx-kit/other': 'workspace:^' }, /workspace range workspace:\^ for @neburyx-kit\/other/, {}],
+    ['a workspace entry that is not a kit package', { 'left-pad': 'workspace:*' }, /left-pad, which is not a package of this repository/, {}],
+    ['a workspace entry outside packages/', { '@neburyx-kit/../tools': 'workspace:*' }, /not under packages\//, {}],
+    ['a sibling that is not found', { '@neburyx-kit/missing': 'workspace:*' }, /missing, which is not found under packages\//, {}],
+    ['a sibling with another name', { '@neburyx-kit/other': 'workspace:*' }, /points at a package with another name/, { 'packages/other/package.json': JSON.stringify({ name: '@neburyx-kit/else', version: '1.0.0' }) }],
+    ['a sibling with no semantic version', { '@neburyx-kit/other': 'workspace:*' }, /sibling with no semantic version/, { 'packages/other/package.json': JSON.stringify({ name: '@neburyx-kit/other', version: 'latest' }) }],
+  ])('refuses %s and names the dependency', (_label, dependencies, message, extra) => {
+    const manifest = JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', dependencies });
+    expectRefusal({ 'packages/sample/package.json': manifest, ...extra }, 'manifest', message);
   });
 
   it('refuses an export whose target was not built', () => {
@@ -104,6 +112,46 @@ describe('refusing to pack', () => {
     const out = makeFolder('kit-release-out-');
     pack(root, out);
     expect(() => pack(root, out)).toThrow(/already holds a tarball/);
+  });
+});
+
+describe('sibling dependencies and schemas', () => {
+  const sibling = { 'packages/other/package.json': JSON.stringify({ name: '@neburyx-kit/other', version: '0.4.0' }) };
+
+  function stagedManifest(files: Record<string, string | null>, options: { schemasDir?: string } = {}): Record<string, unknown> {
+    const root = createRepo(syntheticFiles(files));
+    const result = packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch, ...options });
+    return JSON.parse(spawnSync('tar', ['-xOzf', result.tarball, 'package/package.json'], { encoding: 'utf8' }).stdout);
+  }
+
+  it('writes the sibling exact version in the same field and leaves the source manifest unchanged', () => {
+    const source = JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', dependencies: { '@neburyx-kit/other': 'workspace:*', zod: '4.6.7' }, peerDependencies: { '@neburyx-kit/other': 'workspace:*' } });
+    const root = createRepo(syntheticFiles({ 'packages/sample/package.json': source, ...sibling }));
+    const result = packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch });
+    const manifest: Record<string, unknown> = JSON.parse(spawnSync('tar', ['-xOzf', result.tarball, 'package/package.json'], { encoding: 'utf8' }).stdout);
+    expect(manifest.dependencies).toEqual({ '@neburyx-kit/other': '0.4.0', zod: '4.6.7' });
+    expect(manifest.peerDependencies).toEqual({ '@neburyx-kit/other': '0.4.0' });
+    expect(readFileSync(join(root, 'packages/sample/package.json'), 'utf8')).toBe(source);
+  });
+
+  it('packs a package that exports ./testing with no schemas option and no schemas folder of its own', () => {
+    const manifest = stagedManifest({ 'packages/sample/package.json': JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', exports: { '.': './src/index.ts', './testing': './src/index.ts' } }) });
+    expect(manifest.files).not.toContain('schemas');
+  });
+
+  it('refuses a schemas folder with no tracked schema file, whether it is the option or the own folder', () => {
+    const files = { 'packages/sample/schemas/README.md': '# none\n' };
+    const root = createRepo(syntheticFiles(files));
+    expect(() => packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch })).toThrow(/no schema file under packages\/sample\/schemas/);
+  });
+
+  it('stages the own schemas folder at schemas/, the option wins over it, and neither carries the other\'s files', () => {
+    const own = { 'packages/sample/schemas/own.schema.json': '{"$id":"own"}\n', 'packages/sample/schemas/fixtures/a/valid/x.json': '{}\n' };
+    const root = createRepo(syntheticFiles(own));
+    const members = (options: { schemasDir?: string }) => listTarballMembers(packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch, ...options }).tarball).filter((member) => member.startsWith('package/schemas/'));
+    expect(members({})).toEqual(['package/schemas/fixtures/a/valid/x.json', 'package/schemas/own.schema.json']);
+    expect(members({ schemasDir: 'schemas' })).toEqual(['package/schemas/README.md', 'package/schemas/fixtures/thing/invalid/two.json', 'package/schemas/fixtures/thing/valid/one.json', 'package/schemas/thing.schema.json']);
+    expect(members({ schemasDir: 'packages/sample/schemas' })).toEqual(['package/schemas/fixtures/a/valid/x.json', 'package/schemas/own.schema.json']);
   });
 });
 
@@ -178,5 +226,33 @@ describe('packing a package', () => {
     const root = createRepo(syntheticFiles());
     const result = packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-') });
     expect(listTarballMembers(result.tarball).some((member) => member.startsWith('package/schemas/'))).toBe(false);
+  });
+});
+
+describe('the real packages with their own schemas', () => {
+  const schemaMembers = (packageDir: string, schemasDir?: string): string[] => {
+    const result = packPackage({ repoRoot: KIT_ROOT, packageDir, outDir: makeFolder('kit-release-out-'), scratchRoot: scratch, ...(schemasDir === undefined ? {} : { schemasDir }) });
+    return listTarballMembers(result.tarball).filter((member) => member.startsWith('package/schemas/'));
+  };
+
+  it('ships only its own files for contracts (the root schemas folder) and for evals (its own folder), and nothing of the other', () => {
+    const rootFiles = git(KIT_ROOT, ['ls-files', 'schemas']).split('\n').filter((line) => line !== '').map((path) => `package/${path}`).sort();
+    const evalsFiles = git(KIT_ROOT, ['ls-files', 'packages/evals/schemas']).split('\n').filter((line) => line !== '').map((path) => `package/schemas/${path.slice('packages/evals/schemas/'.length)}`).sort();
+    expect(schemaMembers('packages/contracts', 'schemas').sort()).toEqual(rootFiles);
+    expect(schemaMembers('packages/evals').sort()).toEqual(evalsFiles);
+    expect(rootFiles.some((member) => member.includes('eval-'))).toBe(false);
+    expect(evalsFiles.some((member) => member.includes('count-label'))).toBe(false);
+  });
+
+  it('stages evals with the same exact Ajv optional peer as contracts and no workspace range', () => {
+    const peer = (packageDir: string, schemasDir?: string): unknown => {
+      const result = packPackage({ repoRoot: KIT_ROOT, packageDir, outDir: makeFolder('kit-release-out-'), scratchRoot: scratch, ...(schemasDir === undefined ? {} : { schemasDir }) });
+      const text = spawnSync('tar', ['-xOzf', result.tarball, 'package/package.json'], { encoding: 'utf8' }).stdout;
+      expect(text).not.toContain('workspace:');
+      const manifest: { peerDependencies?: Record<string, string>; peerDependenciesMeta?: unknown } = JSON.parse(text);
+      expect(manifest.peerDependenciesMeta).toEqual({ ajv: { optional: true } });
+      return manifest.peerDependencies;
+    };
+    expect(peer('packages/evals')).toEqual(peer('packages/contracts', 'schemas'));
   });
 });

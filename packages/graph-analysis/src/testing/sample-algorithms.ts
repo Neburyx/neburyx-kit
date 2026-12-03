@@ -1,5 +1,5 @@
 import type { Finding } from '@neburyx-kit/contracts';
-import type { CooperativeAlgorithm, SynchronousAlgorithm } from '../algorithm.ts';
+import type { CooperativeAlgorithm } from '../algorithm.ts';
 
 /** A sample cooperative algorithm: the nodes with at least `minDegree` edges, each citing its edges. It counts a step and yields at each node. */
 export const degreeSample: CooperativeAlgorithm = {
@@ -89,18 +89,5 @@ export function createLoopSample(hooks: LoopHooks = {}): CooperativeAlgorithm {
       }
       return answer(batches);
     },
-  };
-}
-
-const SAMPLE_MODULE = new URL('./sample-sync-module.ts', import.meta.url).href;
-
-/** A sample synchronous algorithm: the function `exportName` of the sample module, run in a worker thread. */
-export function createSyncSample(exportName: string, name = 'sample_sync'): SynchronousAlgorithm {
-  return {
-    kind: 'synchronous',
-    name,
-    version: '1.0.0',
-    settingsSchema: { type: 'object', properties: { minDegree: { type: 'integer', minimum: 1 }, ms: { type: 'number', minimum: 0 }, batches: { type: 'integer', minimum: 0 }, usable: { type: 'boolean' } }, additionalProperties: false },
-    module: { url: SAMPLE_MODULE, exportName },
   };
 }

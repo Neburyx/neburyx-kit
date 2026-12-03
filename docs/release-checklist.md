@@ -58,6 +58,32 @@ The tarball path and its SHA-256 are in `state.json` in the state folder, and ea
 At the source revision (`<name>` is the package folder, for example `contracts`): `pnpm exec vitest run packages/<name>/src/documentation.test.ts packages/<name>/src/package-boundary.test.ts` (the documented API and the
 boundary test pass). From the installed tarball: the contract suite of step 9. Record all three.
 
+## A real release
+
+A real release takes every package through the same steps, with three differences from a rehearsal: the tag is kept, its history scan runs on a fresh mirror of what
+is public, and each tarball is installed from the probe of its package. Nothing here pushes a tag or a branch or publishes a package: the tags and the tarballs stay on
+this machine, in folders outside the repository, until their owner decides otherwise.
+
+1. **Version and changelog.** Each package has its version in `package.json` and a `## <version> - <date>` entry in its `CHANGELOG.md`, with nothing left under `## Unreleased`; both
+   are in the commit that is released, so every tarball is built from the commit that is tagged. Right before that commit, set the date of each release heading to the commit's own date and check it after committing with `git log -1 --format=%ad --date=short`; if the dates differ, fix the commit before anything is tagged. Run `pnpm install --frozen-lockfile` and `pnpm check` on that commit. It is pushed and its
+   hosted run is green before the tags are cut.
+2. **History scan of what is public.** In a folder outside the repository run `git clone --mirror <the remote that holds the commit> <folder>` and run the private history scan with its
+   library profile on that mirror at the commit (remote-only refs count there; the runner's local mirror, which holds only the candidate branch, is the rehearsal's stand-in). Record the exit code beside the runner's.
+3. **Order.** Pack, scan and tag in dependency order: `contracts`, `llm-runtime`, `screening`, `evals`, `grounded-answers`, `graph-analysis`, `llm-providers`, `agent-kit`. The packer writes each
+   sibling dependency as that sibling's exact version, so a package's tarball names the versions released before it.
+4. **Per package**, with a neutral tag message (`<package> <version>`), the tag name `<folder>-v<version>` and a state folder of its own outside the repository (`contracts` also takes `--schemas schemas`):
+
+   ```bash
+   pnpm release:rehearse run --hooks <private hooks folder> --package packages/<folder> \
+     --candidate-ref <branch at the commit> --tag <folder>-v<version> --tag-message "<package> <version>" --keep-tag --state <folder outside the repository>
+   ```
+
+   Read the tarball as in step 7 above, write the review file, then `pnpm release:rehearse resume --state <the same folder> --review <review file> --keep-tag --tag-message "<package> <version>"`
+   (`resume` refuses a message or flag that differs from the one `run` stored). The tag is kept when the tag scan passes and deleted when it fails; the record has a `tag-kept` step with the tag object.
+5. **Install check per package**, from every sibling tarball it needs and its own probe: `pnpm check:install --with-optional-peers --kit-lockfile pnpm-lock.yaml --probe tools/release/probes/<folder>.mjs --artifact <name>@<version>=<sha256>=<tarball> ...`
+   (`llm-providers` needs `contracts` and `llm-runtime`; `agent-kit` needs `contracts`, `graph-analysis`, `llm-runtime` and `screening`; the others need `contracts`). Exit 0, and no `@neburyx/*` package is resolved.
+6. **Record** as in the table below, in the private plan: no tarball, state folder or scratch path is committed.
+
 ## Record
 
 Keep one record per artifact (kept with the private plan, never in this repository):

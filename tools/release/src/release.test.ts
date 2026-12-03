@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT_AWAITING_REVIEW, EXIT_COULD_NOT_RUN, EXIT_FAILED, EXIT_PASSED, resumeRelease, startRelease, type ReleaseResult } from './release.ts';
 import { sha256Of } from './tarball.ts';
@@ -13,14 +14,19 @@ const TARBALL = 'out/neburyx-kit-sample-1.2.3.tgz';
 
 afterEach(removeFolders);
 
+interface TagFlags {
+  readonly tagMessage?: string;
+  readonly keepTag?: boolean;
+}
+
 interface Rehearsal {
   readonly repo: string;
   readonly state: string;
   readonly shims: Shims;
   readonly output: string[];
   readonly environment: (extra?: Record<string, string>) => NodeJS.ProcessEnv;
-  readonly start: (extra?: Record<string, string>, tagName?: string) => ReleaseResult;
-  readonly resume: (review: string, extra?: Record<string, string>) => ReleaseResult;
+  readonly start: (extra?: Record<string, string>, tagName?: string, flags?: TagFlags) => ReleaseResult;
+  readonly resume: (review: string, extra?: Record<string, string>, flags?: TagFlags) => ReleaseResult;
   readonly calls: () => string[];
   readonly tarball: string;
 }
@@ -40,8 +46,8 @@ function rehearsal(): Rehearsal {
     output,
     environment,
     tarball,
-    start: (extra, tagName = TAG) => startRelease({ repoRoot: repo, hooksDir: shims.hooks, packageDir: 'packages/sample', schemasDir: 'schemas', candidateRef: 'main', tagName, stateDir: state, env: environment(extra), write: (text) => output.push(text) }),
-    resume: (review, extra) => resumeRelease({ stateDir: state, reviewFile: review, env: environment(extra), write: (text) => output.push(text) }),
+    start: (extra, tagName = TAG, flags = {}) => startRelease({ ...flags, repoRoot: repo, hooksDir: shims.hooks, packageDir: 'packages/sample', schemasDir: 'schemas', candidateRef: 'main', tagName, stateDir: state, env: environment(extra), write: (text) => output.push(text) }),
+    resume: (review, extra, flags = {}) => resumeRelease({ ...flags, stateDir: state, reviewFile: review, env: environment(extra), write: (text) => output.push(text) }),
     calls: () => readFileSync(shims.log, 'utf8').split('\n').filter((line) => line !== ''),
   };
 }
@@ -208,6 +214,98 @@ describe('the disposable tag', () => {
     expect(result.exitCode).toBe(EXIT_FAILED);
     expect(result.record.tagDeleted).toBe(false);
     expect(result.record.steps.at(-1)).toMatchObject({ name: 'tag-cleanup', exit: EXIT_FAILED });
+  });
+});
+
+describe('a kept tag', () => {
+  const real = { tagMessage: 'sample 1.2.3', keepTag: true } as const;
+  const tagText = (run: Rehearsal): string => git(run.repo, ['for-each-ref', '--format=%(objecttype) %(contents:subject) %(*objectname)', `refs/tags/${TAG}`]).trim();
+
+  it('is kept with the given message on the scanned commit, and the record names the tag object and has no cleanup', () => {
+    const run = rehearsal();
+    run.start(undefined, TAG, real);
+    const result = run.resume(cleanReview(run));
+    expect(result.exitCode).toBe(EXIT_PASSED);
+    expect(tagText(run)).toBe(`tag sample 1.2.3 ${git(run.repo, ['rev-parse', 'HEAD']).trim()}`);
+    const saved = record(run);
+    expect(saved.steps.map((step) => step.name)).toEqual(['install', 'licences', 'pack', 'mirror', 'history-scan', 'archive-scan', 'licence-archive', 'review', 'tag', 'tag-scan', 'tag-kept']);
+    expect(saved.steps.at(-1)).toMatchObject({ name: 'tag-kept', exit: 0, tagObject: git(run.repo, ['rev-parse', `refs/tags/${TAG}`]).trim() });
+    expect(saved.tagDeleted).toBeUndefined();
+    expect(result.record.tagKept).toBe(true);
+  });
+
+  it.each([
+    ['a finding', '1', EXIT_FAILED],
+    ['a scan that could not finish', '2', EXIT_COULD_NOT_RUN],
+  ])('is deleted when the tag scan reports %s', (_label, code, exitCode) => {
+    const run = rehearsal();
+    run.start(undefined, TAG, real);
+    const result = run.resume(cleanReview(run), { STUB_EXIT_TAG: code });
+    expect(result.exitCode).toBe(exitCode);
+    expect(result.record.tagDeleted).toBe(true);
+    expect(result.record.tagKept).toBeUndefined();
+    expect(tags(run.repo)).toBe('');
+  });
+
+  it.each([
+    ['a different message', { tagMessage: 'other' }],
+    ['no keep flag given as false', { keepTag: false }],
+  ])('is not created when resume is given %s, and the run can still be resumed with the stored flags', (_label, flags) => {
+    const run = rehearsal();
+    run.start(undefined, TAG, real);
+    const refused = run.resume(cleanReview(run), undefined, flags);
+    expect(refused.exitCode).toBe(EXIT_FAILED);
+    expect(refused.record.failedStep).toBe('flags');
+    expect(created(run.calls())).toBe(false);
+    expect(tags(run.repo)).toBe('');
+    const resumed = run.resume(cleanReview(run));
+    expect(resumed.exitCode).toBe(EXIT_PASSED);
+    expect(tags(run.repo)).toBe(TAG);
+    expect(resumed.record.tagKept).toBe(true);
+  });
+
+  it('accepts the same flags on resume and reads them from the state when none are given', () => {
+    const run = rehearsal();
+    run.start(undefined, TAG, real);
+    expect(run.resume(cleanReview(run), undefined, real).exitCode).toBe(EXIT_PASSED);
+    expect(tags(run.repo)).toBe(TAG);
+  });
+
+  it.each([['an empty message', ' '], ['a message with a line break', 'a\nb'], ['a message over the limit', 'x'.repeat(201)]])('refuses %s before any step', (_label, tagMessage) => {
+    const run = rehearsal();
+    const result = run.start(undefined, TAG, { tagMessage, keepTag: true });
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(run.calls().some((call) => call.startsWith('pnpm'))).toBe(false);
+  });
+
+  it('refuses a kept tag with no message of its own before any step', () => {
+    const run = rehearsal();
+    const result = run.start(undefined, TAG, { keepTag: true });
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(run.calls().some((call) => call.startsWith('pnpm'))).toBe(false);
+  });
+});
+
+describe('the command line', () => {
+  const main = fileURLToPath(new URL('./release-main.ts', import.meta.url));
+  const call = (...args: string[]): { status: number | null; stderr: string } => {
+    const result = spawnSync(process.execPath, [main, ...args], { encoding: 'utf8' });
+    return { status: result.status, stderr: result.stderr };
+  };
+  const run = ['run', '--hooks', 'h', '--package', 'p', '--candidate-ref', 'main', '--tag', 't', '--state', 's'];
+  const resume = ['resume', '--state', 's', '--review', 'r'];
+
+  it.each([
+    ['run with a tag message and no value', [...run, '--tag-message']],
+    ['run with a tag message that looks like a flag', [...run, '--tag-message', '--keep-tag']],
+    ['run with a kept tag and no message', [...run, '--keep-tag']],
+    ['run with a flag value that looks like a flag', ['run', '--hooks', '--package', 'p', '--candidate-ref', 'main', '--tag', 't', '--state', 's']],
+    ['resume with a tag message and no value', [...resume, '--tag-message']],
+    ['resume with a tag message that looks like a flag', [...resume, '--tag-message', '--keep-tag']],
+  ])('refuses %s with the usage text', (_label, args) => {
+    const result = call(...args);
+    expect(result.status).toBe(EXIT_COULD_NOT_RUN);
+    expect(result.stderr).toContain('usage:');
   });
 });
 

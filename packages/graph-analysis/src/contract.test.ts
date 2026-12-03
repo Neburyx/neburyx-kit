@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLoopSample, createSyncSample, degreeSample, memberDegreeSample, sharedValueSample } from './testing/sample-algorithms.ts';
+import { createLoopSample, degreeSample, memberDegreeSample, sharedValueSample } from './testing/sample-algorithms.ts';
+import { createSyncSample } from './testing/sync-sample.ts';
 import { ContractFailure, algorithmContractCases, runAlgorithmContract, type ContractSubject } from './testing/index.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

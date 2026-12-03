@@ -11,6 +11,7 @@ export const EXIT_COULD_NOT_RUN = 2;
 export const EXIT_AWAITING_REVIEW = 3;
 
 const TAG_MESSAGE = 'disposable rehearsal tag';
+const MAX_TAG_MESSAGE = 200;
 
 export interface ReleaseOptions {
   readonly repoRoot: string;
@@ -19,6 +20,10 @@ export interface ReleaseOptions {
   readonly schemasDir?: string;
   readonly candidateRef: string;
   readonly tagName: string;
+  /** The annotated tag's message; the rehearsal's message when absent. */
+  readonly tagMessage?: string;
+  /** Keep the tag when the tag scan passes (a real release); the default deletes it (a rehearsal). */
+  readonly keepTag?: boolean;
   readonly stateDir: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly write?: (text: string) => void;
@@ -27,6 +32,9 @@ export interface ReleaseOptions {
 export interface ResumeOptions {
   readonly stateDir: string;
   readonly reviewFile: string;
+  /** When given, must equal the value stored by `run`. */
+  readonly tagMessage?: string;
+  readonly keepTag?: boolean;
   readonly env?: NodeJS.ProcessEnv;
   readonly write?: (text: string) => void;
 }
@@ -36,6 +44,8 @@ export interface StepRecord {
   readonly exit: number;
   readonly commit?: string;
   readonly sha256?: string;
+  /** The SHA of the tag object, on the `tag-kept` step. */
+  readonly tagObject?: string;
 }
 
 export interface RehearsalRecord {
@@ -46,12 +56,15 @@ export interface RehearsalRecord {
   outcome: 'awaiting-review' | 'passed' | 'failed';
   failedStep?: string;
   tagDeleted?: boolean;
+  tagKept?: boolean;
 }
 
 interface RunState {
   readonly repoRoot: string;
   readonly hooksDir: string;
   readonly tagName: string;
+  readonly tagMessage: string;
+  readonly keepTag: boolean;
   readonly commit: string;
   readonly packageName: string;
   readonly packageVersion: string;
@@ -98,7 +111,7 @@ class Session {
     writeFileSync(this.recordPath, `${JSON.stringify(this.record, null, 2)}\n`);
   }
 
-  step(name: string, exit: number, details: { commit?: string; sha256?: string } = {}): void {
+  step(name: string, exit: number, details: { commit?: string; sha256?: string; tagObject?: string } = {}): void {
     this.record.steps.push({ name, exit, ...details });
     this.save();
   }
@@ -191,6 +204,10 @@ function requireTreeAt(session: Session, repoRoot: string, commit: string): void
   if (session.git(repoRoot, ['status', '--porcelain']).output.trim() !== '') throw new Stop(EXIT_FAILED, 'the tree is not clean');
 }
 
+function requireValidMessage(message: string): void {
+  if (message.trim() === '' || message.length > MAX_TAG_MESSAGE || /[\u0000-\u001f\u007f]/u.test(message)) throw new Stop(EXIT_COULD_NOT_RUN, 'the tag message is empty, too long or holds a control character');
+}
+
 function requireValidTag(session: Session, repoRoot: string, tagName: string): void {
   if (tagName === '' || tagName.startsWith('-') || session.git(repoRoot, ['check-ref-format', `refs/tags/${tagName}`]).exit !== 0) throw new Stop(EXIT_COULD_NOT_RUN, 'the tag name is not a valid tag name');
   if (session.git(repoRoot, ['rev-parse', '--verify', '-q', `refs/tags/${tagName}`]).exit === 0) throw new Stop(EXIT_FAILED, 'a tag of that name already exists');
@@ -246,6 +263,9 @@ export function startRelease(options: ReleaseOptions): ReleaseResult {
   try {
     for (const script of ['scan-history.sh', 'scan-archive.sh', 'scan-tag.sh']) if (!existsSync(join(hooksDir, script))) throw new Stop(EXIT_COULD_NOT_RUN, `the hooks folder lacks ${script}`);
     requireValidTag(session, repoRoot, options.tagName);
+    if (options.keepTag === true && options.tagMessage === undefined) throw new Stop(EXIT_COULD_NOT_RUN, 'a kept tag needs its own message');
+    const tagMessage = options.tagMessage ?? TAG_MESSAGE;
+    requireValidMessage(tagMessage);
     const commit = candidateCommit(session, repoRoot, options.candidateRef);
     record.commit = commit;
     session.exec('install', 'pnpm', ['install', '--frozen-lockfile'], repoRoot);
@@ -264,7 +284,7 @@ export function startRelease(options: ReleaseOptions): ReleaseResult {
     const licences = session.exec('licence-archive', 'pnpm', ['check:licences', '--archive', packed.tarball], repoRoot, { details: { sha256: packed.sha256 } });
     requireDigest(session, 'licence-archive', licences, LICENCE_DIGEST, packed.sha256);
     requireUnchanged(session, 'review-gate', packed.tarball, packed.sha256);
-    const state: RunState = { repoRoot, hooksDir, tagName: options.tagName, commit, packageName: packed.name, packageVersion: packed.version, tarball: packed.tarball, sha256: packed.sha256 };
+    const state: RunState = { repoRoot, hooksDir, tagName: options.tagName, tagMessage, keepTag: options.keepTag === true, commit, packageName: packed.name, packageVersion: packed.version, tarball: packed.tarball, sha256: packed.sha256 };
     writeFileSync(join(stateDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`);
     session.say('awaiting review: read the tarball member list and packing inputs, write the review file, then resume');
     return finish(session, 'awaiting-review', EXIT_AWAITING_REVIEW);
@@ -299,7 +319,7 @@ function packOrStop(session: Session, options: Parameters<typeof packPackage>[0]
 function readRecord(stateDir: string): RehearsalRecord {
   const saved = readJsonFile(join(stateDir, 'record.json'), 'the record', EXIT_COULD_NOT_RUN);
   if (!isRecord(saved) || typeof saved.package !== 'string' || typeof saved.commit !== 'string' || !Array.isArray(saved.refsScanned) || !Array.isArray(saved.steps)) throw new Stop(EXIT_COULD_NOT_RUN, 'the record is unreadable');
-  const steps: StepRecord[] = saved.steps.filter(isRecord).flatMap((step) => (typeof step.name === 'string' && typeof step.exit === 'number' ? [{ name: step.name, exit: step.exit, ...(typeof step.commit === 'string' ? { commit: step.commit } : {}), ...(typeof step.sha256 === 'string' ? { sha256: step.sha256 } : {}) }] : []));
+  const steps: StepRecord[] = saved.steps.filter(isRecord).flatMap((step) => (typeof step.name === 'string' && typeof step.exit === 'number' ? [{ name: step.name, exit: step.exit, ...(typeof step.commit === 'string' ? { commit: step.commit } : {}), ...(typeof step.sha256 === 'string' ? { sha256: step.sha256 } : {}), ...(typeof step.tagObject === 'string' ? { tagObject: step.tagObject } : {}) }] : []));
   const outcome = saved.outcome === 'passed' || saved.outcome === 'failed' ? saved.outcome : 'awaiting-review';
   return { package: saved.package, commit: saved.commit, refsScanned: saved.refsScanned.filter((ref): ref is string => typeof ref === 'string'), steps, outcome };
 }
@@ -307,17 +327,24 @@ function readRecord(stateDir: string): RehearsalRecord {
 function readState(stateDir: string): RunState {
   const parsed = readJsonFile(join(stateDir, 'state.json'), 'the state file', EXIT_COULD_NOT_RUN);
   if (!isRecord(parsed)) throw new Stop(EXIT_COULD_NOT_RUN, 'the state file is unreadable');
-  const { repoRoot, hooksDir, tagName, commit, packageName, packageVersion, tarball, sha256 } = parsed;
-  if (typeof packageName !== 'string' || typeof packageVersion !== 'string' || typeof repoRoot !== 'string' || typeof hooksDir !== 'string' || typeof tagName !== 'string' || typeof commit !== 'string' || typeof tarball !== 'string' || typeof sha256 !== 'string') throw new Stop(EXIT_COULD_NOT_RUN, 'the state file is incomplete');
-  return { repoRoot, hooksDir, tagName, commit, packageName, packageVersion, tarball, sha256 };
+  const { repoRoot, hooksDir, tagName, tagMessage, keepTag, commit, packageName, packageVersion, tarball, sha256 } = parsed;
+  if (typeof packageName !== 'string' || typeof packageVersion !== 'string' || typeof repoRoot !== 'string' || typeof hooksDir !== 'string' || typeof tagName !== 'string' || typeof tagMessage !== 'string' || typeof keepTag !== 'boolean' || typeof commit !== 'string' || typeof tarball !== 'string' || typeof sha256 !== 'string') throw new Stop(EXIT_COULD_NOT_RUN, 'the state file is incomplete');
+  return { repoRoot, hooksDir, tagName, tagMessage, keepTag, commit, packageName, packageVersion, tarball, sha256 };
 }
 
 function requireConsistent(record: RehearsalRecord, state: RunState): void {
   const packed = record.steps.find((step) => step.name === 'pack');
   const archived = record.steps.find((step) => step.name === 'licence-archive');
-  const reached = record.steps.some((step) => step.name === 'tag' || step.name === 'tag-cleanup');
+  const reached = record.steps.some((step) => step.name === 'tag' || step.name === 'tag-cleanup' || step.name === 'tag-kept');
   if (record.outcome === 'passed' || reached) throw new Stop(EXIT_FAILED, 'this run was already resumed');
   if (record.commit !== state.commit || packed?.sha256 !== state.sha256 || packed.commit !== state.commit || archived?.exit !== 0 || archived.sha256 !== state.sha256) throw new Stop(EXIT_COULD_NOT_RUN, 'the record and the state file do not describe the same verified run');
+}
+
+function requireSameFlags(session: Session, state: RunState, options: ResumeOptions): void {
+  if ((options.tagMessage !== undefined && options.tagMessage !== state.tagMessage) || (options.keepTag !== undefined && options.keepTag !== state.keepTag)) {
+    session.step('flags', EXIT_FAILED);
+    throw new Stop(EXIT_FAILED, 'the tag message or keep-tag flag differs from the one stored by run');
+  }
 }
 
 function requireCleanReview(file: string, sha256: string): void {
@@ -346,6 +373,7 @@ export function resumeRelease(options: ResumeOptions): ReleaseResult {
   try {
     state = readState(stateDir);
     requireConsistent(record, state);
+    requireSameFlags(session, state, options);
     requireTreeAt(session, state.repoRoot, state.commit);
     requireUnchanged(session, 'review-gate', state.tarball, state.sha256);
     try {
@@ -357,7 +385,7 @@ export function resumeRelease(options: ResumeOptions): ReleaseResult {
     session.step('review', 0, { sha256: state.sha256 });
     requireValidTag(session, state.repoRoot, state.tagName);
     requireUnchanged(session, 'tag', state.tarball, state.sha256);
-    const created = session.git(state.repoRoot, ['tag', '-a', '-m', TAG_MESSAGE, '--', state.tagName, state.commit]);
+    const created = session.git(state.repoRoot, ['tag', '-a', '-m', state.tagMessage, '--', state.tagName, state.commit]);
     if (created.exit === 0) tagObject = session.git(state.repoRoot, ['rev-parse', '--verify', '-q', `refs/tags/${state.tagName}`]).output.trim();
     session.step('tag', created.exit === 0 ? 0 : EXIT_FAILED, { commit: state.commit });
     if (created.exit !== 0) throw new Stop(EXIT_FAILED, 'the step tag exited 1');
@@ -381,7 +409,9 @@ function deleteOwnTag(session: Session, state: RunState, tagObject: string): boo
 function finalize(session: Session, tagObject: string | undefined, state: RunState | undefined, stop: Stop | undefined): ReleaseResult {
   let exitCode = stop?.exitCode ?? EXIT_PASSED;
   let cleanup: boolean | undefined;
-  if (tagObject !== undefined && state !== undefined) {
+  let kept = false;
+  if (tagObject !== undefined && state !== undefined && state.keepTag && stop === undefined) kept = true;
+  else if (tagObject !== undefined && state !== undefined) {
     cleanup = deleteOwnTag(session, state, tagObject);
     if (!cleanup) {
       session.say('the disposable tag could not be deleted');
@@ -389,6 +419,10 @@ function finalize(session: Session, tagObject: string | undefined, state: RunSta
     }
   }
   try {
+    if (kept && tagObject !== undefined && state !== undefined) {
+      session.record.tagKept = true;
+      session.step('tag-kept', 0, { commit: state.commit, tagObject });
+    }
     if (cleanup !== undefined) {
       session.record.tagDeleted = cleanup;
       session.step('tag-cleanup', cleanup ? 0 : EXIT_FAILED);

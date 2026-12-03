@@ -5,7 +5,7 @@ import { createAlgorithmRegistry } from '../registry.ts';
 import { createAnalysisRunner, serializeAnalysisResult } from '../runner.ts';
 import { buildProjection, elementRef, node, storedEdge, TEST_EDGE_TYPE, TEST_NODE_TYPE, TEST_SOURCE } from '../testing/projections.ts';
 import { fanInOut } from './fan-in-out.ts';
-import { burstAnswers, burstCase } from './fan-in-out-cases.ts';
+import { burstAnswers, burstCase } from '../testing/fan-in-out-cases.ts';
 import { fanInOutWindowed } from './fan-in-out-windowed.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

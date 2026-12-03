@@ -3,7 +3,7 @@ import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync, wri
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { chainsTo, closureEdges, graphDifferences } from './graph.ts';
+import { chainsTo, closureEdges, forgivenEdges, graphDifferences } from './graph.ts';
 import { createHash } from 'node:crypto';
 import { checkEmptyWorkspaceInstall, isSupportedRange, satisfies, type InstallArtifact, type InstallOptions } from './install-check.ts';
 import { packPackage } from './pack.ts';
@@ -319,10 +319,37 @@ describe('the dependency graph reader', () => {
   });
 
   it('compares peer-qualified paths, so the same version under another peer context differs', () => {
-    const one = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@1.0.0)\n\n  c@1.0.0(p@1.0.0): {}\n");
-    const two = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@2.0.0)\n\n  c@1.0.0(p@2.0.0): {}\n");
+    const one = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@1.0.0)\n\n  c@1.0.0(p@1.0.0): {}\n\n  p@1.0.0: {}\n");
+    const two = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@2.0.0)\n\n  c@1.0.0(p@2.0.0): {}\n\n  p@2.0.0: {}\n");
     expect(graphDifferences(one, one, ['a@1.0.0'])).toEqual([]);
     expect(graphDifferences(one, two, ['a@1.0.0']).length).toBeGreaterThan(0);
+  });
+
+  it('ignores a peer the install does not hold at all, and still reports one held at another version', () => {
+    const wanted = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@1.0.0(q@3.0.0))\n\n  c@1.0.0(p@1.0.0(q@3.0.0)): {}\n\n  p@1.0.0(q@3.0.0): {}\n");
+    const without = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0\n\n  c@1.0.0: {}\n");
+    const other = lock("  a@1.0.0:\n    dependencies:\n      c: 1.0.0(p@2.0.0)\n\n  c@1.0.0(p@2.0.0): {}\n\n  p@2.0.0: {}\n");
+    expect(graphDifferences(wanted, without, ['a@1.0.0'])).toEqual([]);
+    expect(graphDifferences(wanted, other, ['a@1.0.0']).length).toBeGreaterThan(0);
+  });
+
+  const lockWith = (packages: string, snapshots: string): string => `lockfileVersion: '9.0'\n\nimporters: {}\n\npackages:\n\n${packages}\nsnapshots:\n\n${snapshots}`;
+  const without = lock("  a@1.0.0:\n    dependencies:\n      b: 1.0.0\n\n  b@1.0.0: {}\n");
+
+  it('reports a required dependency the install does not hold, and a package held at another version', () => {
+    const wanted = lock("  a@1.0.0:\n    dependencies:\n      b: 1.0.0\n      o: 2.0.0\n\n  b@1.0.0: {}\n\n  o@2.0.0: {}\n");
+    const changed = lock("  a@1.0.0:\n    dependencies:\n      b: 1.0.1\n\n  b@1.0.1: {}\n");
+    expect(graphDifferences(wanted, without, ['a@1.0.0'])).toEqual(['missing a@1.0.0>o@2.0.0']);
+    expect(graphDifferences(wanted, changed, ['a@1.0.0']).length).toBeGreaterThan(0);
+  });
+
+  it('leaves out an uninstalled package the parent lists as optional or declares as a peer, and names it', () => {
+    const optional = lock("  a@1.0.0:\n    dependencies:\n      b: 1.0.0\n    optionalDependencies:\n      o: 2.0.0\n\n  b@1.0.0: {}\n\n  o@2.0.0:\n    dependencies:\n      z: 1.0.0\n\n  z@1.0.0: {}\n");
+    expect(graphDifferences(optional, without, ['a@1.0.0'])).toEqual([]);
+    expect(forgivenEdges(optional, without, ['a@1.0.0'])).toEqual(['a@1.0.0>o']);
+    const peer = lockWith("  a@1.0.0:\n    peerDependencies:\n      o: ^2.0.0\n", "  a@1.0.0:\n    dependencies:\n      b: 1.0.0\n      o: 2.0.0\n\n  b@1.0.0: {}\n\n  o@2.0.0: {}\n");
+    expect(graphDifferences(peer, without, ['a@1.0.0'])).toEqual([]);
+    expect(forgivenEdges(peer, without, ['a@1.0.0'])).toEqual(['a@1.0.0>o']);
   });
 });
 

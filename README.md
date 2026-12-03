@@ -6,7 +6,7 @@ can use them (an investigation product, an MCP server, a standalone tool) and so
 
 **Licence:** Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
-**Status:** the repository foundation. No package has been released yet.
+**Status:** the eight packages are released as tagged, checksummed local tarballs, built by the [release checklist](docs/release-checklist.md); each package's `CHANGELOG.md` lists what it holds. Nothing is published to a registry.
 
 ## Quickstart
 

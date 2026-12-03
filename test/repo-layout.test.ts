@@ -98,12 +98,6 @@ describe('the changelog rule', () => {
   });
 });
 
-describe('the contracts changelog during the rehearsal', () => {
-  it('has the Unreleased section and no release entry', () => {
-    expect(read('packages/contracts/CHANGELOG.md').split('\n').filter((line) => line.startsWith('#'))).toEqual(['# Changelog', '## Unreleased']);
-  });
-});
-
 describe('the package changelogs', () => {
   it('lists at least one package', () => {
     expect(packageFolders).toContain('contracts');

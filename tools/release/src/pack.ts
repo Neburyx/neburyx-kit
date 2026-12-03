@@ -68,6 +68,36 @@ export function validateManifest(manifest: Manifest): { name: string; version: s
   return { name, version };
 }
 
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+
+/** Turns `workspace:*` on a package under `packages/` of this repository into that sibling's exact version; refuses every other workspace form. The source manifest is not changed. */
+export function rewriteSiblings(manifest: Manifest, repoRoot: string): Manifest {
+  const rewritten: Manifest = { ...manifest };
+  for (const field of DEPENDENCY_FIELDS) {
+    const entries = manifest[field];
+    if (!isRecord(entries)) continue;
+    const next: Record<string, unknown> = {};
+    for (const [dependency, range] of Object.entries(entries)) {
+      next[dependency] = typeof range === 'string' && range.startsWith('workspace:') ? siblingVersion(repoRoot, field, dependency, range) : range;
+    }
+    rewritten[field] = next;
+  }
+  return rewritten;
+}
+
+function siblingVersion(repoRoot: string, field: string, dependency: string, range: string): string {
+  if (range !== 'workspace:*') throw new PackError('manifest', `the field ${field} has the workspace range ${range} for ${dependency}, which is not workspace:*`);
+  if (!dependency.startsWith(SCOPE)) throw new PackError('manifest', `the field ${field} has a workspace entry for ${dependency}, which is not a package of this repository`);
+  const folder = dependency.slice(SCOPE.length);
+  if (!/^[a-z][a-z0-9-]*$/.test(folder)) throw new PackError('manifest', `the field ${field} has a workspace entry for ${dependency}, which is not under packages/`);
+  const path = join(repoRoot, 'packages', folder, 'package.json');
+  if (!existsSync(path)) throw new PackError('manifest', `the field ${field} has a workspace entry for ${dependency}, which is not found under packages/`);
+  const sibling = readManifest(dirname(path));
+  if (sibling.name !== dependency) throw new PackError('manifest', `the workspace entry for ${dependency} points at a package with another name`);
+  if (typeof sibling.version !== 'string' || !EXACT_VERSION.test(sibling.version)) throw new PackError('manifest', `the workspace entry for ${dependency} has a sibling with no semantic version`);
+  return sibling.version;
+}
+
 function builtTarget(subpath: string, source: string): { types: string; import: string } {
   if (!source.startsWith('./src/') || !source.endsWith('.ts')) throw new PackError('manifest', `the export ${subpath} does not point at a ./src/ TypeScript file`);
   const base = `./dist/${source.slice('./src/'.length, -'.ts'.length)}`;
@@ -108,13 +138,14 @@ function trackedFiles(repoRoot: string, folder: string): string[] {
   return listed.split('\0').filter((path) => path !== '');
 }
 
+/** Stages the tracked files of a schemas folder at `schemas/` in the tarball, the folder's own prefix removed. */
 function copySchemas(repoRoot: string, folder: string, stage: string): void {
   const files = trackedFiles(repoRoot, folder);
   if (!files.some((path) => path.startsWith(`${folder}/`) && !path.slice(folder.length + 1).includes('/') && path.endsWith('.schema.json'))) throw new PackError('copy schemas', `git tracks no schema file under ${folder}`);
   for (const file of files) {
     const source = join(repoRoot, file);
     if (!existsSync(source) || !lstatSync(source).isFile()) throw new PackError('copy schemas', `the tracked file ${file} is not in the working tree`);
-    const target = join(stage, file);
+    const target = join(stage, 'schemas', file.slice(folder.length + 1));
     mkdirSync(dirname(target), { recursive: true });
     cpSync(source, target);
   }
@@ -206,17 +237,18 @@ export function packPackage(options: PackOptions): PackResult {
   if (options.schemasDir !== undefined && existsSync(resolve(repoRoot, options.schemasDir))) requireInside(repoRoot, resolve(repoRoot, options.schemasDir), 'the schemas folder');
   if (options.schemasDir !== undefined && isAbsolute(options.schemasDir)) throw new PackError('inputs', 'the schemas folder must be a path inside the repository');
   requireNoStrayFiles(repoRoot, packageDir);
-  const manifest = readManifest(packageDir);
+  const manifest = rewriteSiblings(readManifest(packageDir), repoRoot);
   const { name, version } = validateManifest(manifest);
-  const staged = stageManifest(manifest, options.schemasDir !== undefined);
-  if (isRecord(staged.exports) && staged.exports['./testing'] !== undefined && options.schemasDir === undefined) throw new PackError('inputs', 'the package exports ./testing, which reads the shipped schemas: pass the schemas folder');
+  const ownSchemas = relative(realpathSync(repoRoot), join(realpathSync(packageDir), 'schemas')).split(sep).join('/');
+  const schemasDir = options.schemasDir ?? (existsSync(join(packageDir, 'schemas')) ? ownSchemas : undefined);
+  const staged = stageManifest(manifest, schemasDir !== undefined);
   if (existsSync(outDir) && readdirSync(outDir).some((file) => file.endsWith('.tgz'))) throw new PackError('output', 'the output folder already holds a tarball');
   const scratch = mkdtempSync(join(options.scratchRoot ?? tmpdir(), 'kit-pack-'));
   try {
     const stage = join(scratch, 'stage');
     mkdirSync(stage);
     build(repoRoot, packageDir, stage);
-    if (options.schemasDir !== undefined) copySchemas(repoRoot, options.schemasDir, stage);
+    if (schemasDir !== undefined) copySchemas(repoRoot, schemasDir, stage);
     copyInputs(repoRoot, packageDir, stage);
     requireExportTargets(stage, staged);
     writeFileSync(join(stage, 'package.json'), `${JSON.stringify(staged, null, 2)}\n`);

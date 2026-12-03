@@ -21,7 +21,10 @@
     "check:install": "node tools/release/src/install-main.ts"
   },
   "devDependencies": {
+    "@neburyx-kit/agent-kit": "workspace:*",
     "@neburyx-kit/contracts": "workspace:*",
+    "@neburyx-kit/graph-analysis": "workspace:*",
+    "@neburyx-kit/screening": "workspace:*",
     "@types/node": "24.19.2",
     "eslint": "10.14.0",
     "typescript": "6.0.3",

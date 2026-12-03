@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isExactVersion } from '../../licence-check/src/pins.ts';
 import { PackError } from './errors.ts';
-import { chainsTo, closureEdges, graphDifferences } from './graph.ts';
+import { chainsTo, closureEdges, forgivenEdges, graphDifferences } from './graph.ts';
 import { MAX_TARBALL_BYTES, sha256Of } from './tarball.ts';
 
 export const KIT_SCOPE = '@neburyx-kit/';
@@ -31,6 +31,8 @@ export interface InstallOptions {
   readonly artifacts: readonly InstallArtifact[];
   readonly kitLockfile?: string;
   readonly suite?: readonly string[];
+  /** Also install the optional peers of every given artifact, not only of the packages named in `suite`. */
+  readonly withOptionalPeers?: boolean;
   readonly probeFile?: string;
   readonly unverifiedThirdParty?: boolean;
   readonly registry?: string;
@@ -137,7 +139,7 @@ function splitIdentity(identity: string): { name: string; version: string } {
   return { name: identity.slice(0, at), version: identity.slice(at + 1) };
 }
 
-function plan(declared: readonly Declared[], kitLock: string | undefined, suite: readonly string[], unverifiedThirdParty: boolean): Plan {
+function plan(declared: readonly Declared[], kitLock: string | undefined, suite: readonly string[], unverifiedThirdParty: boolean, withOptionalPeers: boolean): Plan {
   const byName = new Map(declared.map((entry) => [entry.name, entry]));
   const dependencies: Record<string, string> = {};
   const overrides: Record<string, string> = {};
@@ -165,7 +167,7 @@ function plan(declared: readonly Declared[], kitLock: string | undefined, suite:
         const isOptionalPeer = field === 'peerDependencies';
         if (!isExactVersion(range)) throw new Failure(`${entry.name} declares a range for ${dependency} that is not an exact pin`);
         if (isOptionalPeer) {
-          if (suite.includes(entry.name)) {
+          if (withOptionalPeers || suite.includes(entry.name)) {
             dependencies[dependency] = range;
             roots.push(`${dependency}@${range}`);
           }
@@ -268,7 +270,7 @@ function install(options: InstallOptions, scratch: string, lines: string[]): voi
     declared.push(declare(artifact, copy));
   }
   const kitLock = options.kitLockfile === undefined ? undefined : readText(options.kitLockfile);
-  const planned = plan(declared, kitLock, options.suite ?? [], options.unverifiedThirdParty === true);
+  const planned = plan(declared, kitLock, options.suite ?? [], options.unverifiedThirdParty === true, options.withOptionalPeers === true);
   writeFileSync(join(workspace, 'package.json'), JSON.stringify({ name: 'empty-workspace', private: true, type: 'module', dependencies: planned.dependencies }));
   writeFileSync(join(workspace, 'pnpm-workspace.yaml'), `overrides:\n${Object.entries(planned.overrides).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}\n`).join('')}`);
   if (options.registry !== undefined) writeFileSync(join(workspace, '.npmrc'), `registry=${options.registry}\n`);
@@ -285,6 +287,8 @@ function install(options: InstallOptions, scratch: string, lines: string[]): voi
   if (kitLock !== undefined) {
     const differences = graphDifferences(kitLock, lockfile, planned.roots);
     if (differences.length > 0) throw new Failure(`the installed third-party graph differs from the kit lockfile: ${differences.slice(0, 3).join(', ')}`);
+    const forgiven = forgivenEdges(kitLock, lockfile, planned.roots);
+    if (forgiven.length > 0) lines.push(`optional or peer packages the kit lockfile lists and this install does not hold (left out of the graph comparison): ${forgiven.join(', ')}`);
   }
   const probe = options.probeFile === undefined ? declared.map((entry) => `await import(${JSON.stringify(entry.name)});`).join('\n') : readText(options.probeFile);
   writeFileSync(join(workspace, 'probe.mjs'), `${probe}\n`);

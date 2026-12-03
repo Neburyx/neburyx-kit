@@ -166,9 +166,18 @@ importers:
 
   .:
     devDependencies:
+      '@neburyx-kit/agent-kit':
+        specifier: workspace:*
+        version: link:packages/agent-kit
       '@neburyx-kit/contracts':
         specifier: workspace:*
         version: link:packages/contracts
+      '@neburyx-kit/graph-analysis':
+        specifier: workspace:*
+        version: link:packages/graph-analysis
+      '@neburyx-kit/screening':
+        specifier: workspace:*
+        version: link:packages/screening
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -283,6 +292,9 @@ importers:
       '@neburyx-kit/package-boundary':
         specifier: workspace:*
         version: link:../../tools/package-boundary
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
 
   packages/graph-analysis:
     dependencies:

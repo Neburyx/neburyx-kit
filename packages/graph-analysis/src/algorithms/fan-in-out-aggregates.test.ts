@@ -5,7 +5,7 @@ import { createAlgorithmRegistry } from '../registry.ts';
 import { createAnalysisRunner } from '../runner.ts';
 import { buildProjection, elementRef, node, storedEdge, TEST_SOURCE } from '../testing/projections.ts';
 import { fanInOut } from './fan-in-out.ts';
-import { foldedAnswers, foldedFanCase } from './fan-in-out-cases.ts';
+import { foldedAnswers, foldedFanCase } from '../testing/fan-in-out-cases.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

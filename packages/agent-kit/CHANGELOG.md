@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-03
+
+### Added
+
 - The entity search tool: `search_entities` finds entities by the value of a searchable property. `searchEntitiesDescriptor`, `SEARCH_ENTITIES_OPERATION`, `createSearchEntitiesSpec` (the host's searchable list, a coverage recorder and the dispatch's page settings), `SearchConfigError`, `MAX_NODES` (25 nodes per call) and `MAX_VALUE_LENGTH` (256), both starting figures, and `searchEntitiesContractCases` in the testing entry.
 - Added the `flow_summary` tool (`createFlowSummaryTool`, `flowSummaryDescriptor`, `FLOW_SUMMARY_COVERAGE_KEY`) over the windowed fan algorithm and the rapid movement algorithm of `@neburyx-kit/graph-analysis`: fan-in, fan-out and pass-through nodes of a time window, each with its evidence, the skips of each run, and an honest `partial` or `refused` result when a limit, the shared deadline or a cancellation stops a run; `flowSummaryContractCases` and the behaviour suite `flowSummaryBehaviourFailures` in `./testing`.
 - The `rank_and_group` tool (`createRankAndGroupTool`, `rankAndGroupDescriptor`): the most central nodes of the host's subgraph by degree, betweenness or pagerank, each with its community by Louvain, with the edges as citations and exact counts; where a limit or the deadline stops one of the two runs it returns the other with the stop named. `rankAndGroupContractCases` in `./testing`.

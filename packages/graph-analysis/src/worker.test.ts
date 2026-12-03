@@ -7,7 +7,8 @@ import { createAlgorithmRegistry } from './registry.ts';
 import { createAnalysisRunner, serializeAnalysisResult, type AnalysisRunnerOptions } from './runner.ts';
 import { startRequests } from './testing/host-requests.ts';
 import { buildProjection, elementRef, node, storedEdge } from './testing/projections.ts';
-import { degreeSample, createSyncSample } from './testing/sample-algorithms.ts';
+import { degreeSample } from './testing/sample-algorithms.ts';
+import { createSyncSample } from './testing/sync-sample.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
