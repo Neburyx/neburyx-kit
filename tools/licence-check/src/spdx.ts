@@ -1,7 +1,9 @@
-export type Verdict = 'allowed' | 'weak' | 'copyleft' | 'invalid';
+export type Verdict = 'allowed' | 'listed' | 'weak' | 'copyleft' | 'invalid';
 
 export const ALLOWED_LICENCES: ReadonlySet<string> = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'BlueOak-1.0.0', '0BSD']);
 export const WEAK_COPYLEFT_LICENCE = 'MPL-2.0';
+/** A public-domain dedication, allowed only for the exact package versions the exceptions file lists. */
+export const LISTED_LICENCE = 'Unlicense';
 const COPYLEFT_IDENTIFIERS: ReadonlySet<string> = new Set([
   'GPL-1.0-only', 'GPL-1.0-or-later', 'GPL-2.0-only', 'GPL-2.0-or-later', 'GPL-3.0-only', 'GPL-3.0-or-later',
   'LGPL-2.0-only', 'LGPL-2.0-or-later', 'LGPL-2.1-only', 'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later',
@@ -11,7 +13,7 @@ const COPYLEFT_IDENTIFIERS: ReadonlySet<string> = new Set([
 ]);
 const ALLOWED_LOWER: ReadonlySet<string> = new Set([...ALLOWED_LICENCES].map((identifier) => identifier.toLowerCase()));
 const COPYLEFT_LOWER: ReadonlySet<string> = new Set([...COPYLEFT_IDENTIFIERS].map((identifier) => identifier.toLowerCase()));
-const RANK: Readonly<Record<Verdict, number>> = { allowed: 0, weak: 1, copyleft: 2, invalid: 3 };
+const RANK: Readonly<Record<Verdict, number>> = { allowed: 0, listed: 1, weak: 2, copyleft: 3, invalid: 4 };
 const TOKEN = /\s*(\(|\)|[A-Za-z0-9.+-]+)/y;
 
 export interface Evaluation {
@@ -25,6 +27,7 @@ function leafVerdict(identifier: string): Evaluation {
   const known = identifier.toLowerCase();
   if (ALLOWED_LOWER.has(known)) return { verdict: 'allowed', reason: identifier };
   if (known === WEAK_COPYLEFT_LICENCE.toLowerCase()) return { verdict: 'weak', reason: identifier };
+  if (known === LISTED_LICENCE.toLowerCase()) return { verdict: 'listed', reason: identifier };
   if (COPYLEFT_LOWER.has(known)) return { verdict: 'copyleft', reason: identifier };
   return { verdict: 'invalid', reason: `${identifier} is not a licence the allowed list knows` };
 }

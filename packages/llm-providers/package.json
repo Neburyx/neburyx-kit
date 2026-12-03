@@ -1,0 +1,25 @@
+{
+  "name": "@neburyx-kit/llm-providers",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
+    "@langchain/anthropic": "1.6.6",
+    "@langchain/core": "1.5.0",
+    "@langchain/openai": "1.8.5",
+    "@neburyx-kit/contracts": "workspace:*",
+    "@neburyx-kit/llm-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@neburyx-kit/package-boundary": "workspace:*",
+    "@opentelemetry/api": "1.10.0"
+  }
+}

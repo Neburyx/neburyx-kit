@@ -1,6 +1,7 @@
-# MPL-2.0 exceptions for development tooling only. One line per exact package version:
+# Licence exceptions, one line per exact package version:
 # name@version | licence | approved YYYY-MM-DD | reason
-# A version change invalidates the line until it is approved again. Only MPL-2.0 can be excepted.
+# An Unlicense line has a fifth field, via name@version > name@version: the dependency path, outermost first, that is allowed to reach it.
+# A version change invalidates the line until it is approved again. Only MPL-2.0 (development tooling only) and Unlicense (exact versions, runtime allowed) can be excepted.
 lightningcss-android-arm64@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
 lightningcss-darwin-arm64@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
 lightningcss-darwin-x64@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
@@ -13,3 +14,4 @@ lightningcss-linux-x64-musl@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of
 lightningcss-win32-arm64-msvc@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
 lightningcss-win32-x64-msvc@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
 lightningcss@1.33.0 | MPL-2.0 | approved 2026-12-02 | CSS tool of the test runner; development tooling only, never shipped, vendored or modified
+fast-sha256@1.3.0 | Unlicense | approved 2026-12-03 | Unlicense, OSI-approved public-domain dedication, not vendored, modified or packed | via @anthropic-ai/sdk@1.8.0 > standardwebhooks@1.3.0

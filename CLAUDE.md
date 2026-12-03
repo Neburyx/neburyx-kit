@@ -22,10 +22,11 @@ never edited from here.
   benchmark data, exports or recordings from elsewhere.
 - **Dependencies** are pinned exactly. Permissive licences only apply to everything we ship; development tooling may carry
   listed MPL-2.0 exceptions in `config/licence-exceptions.txt` (exact package and version, a reason and an approval date;
-  never vendored, modified or packed). A package pin is added only with the check: `pnpm check:licences` must pass, and
+  never vendored, modified or packed). The one exact Unlicense version listed there (a transitive of the Anthropic SDK), bound to its one listed dependency path (a new path is refused), may ship; no other Unlicense package is allowed. A package pin is added only with the check: `pnpm check:licences` must pass, and
   `NOTICE` is kept in step with `pnpm licences:update`.
 
 - **The model runtime** (`packages/llm-runtime`) holds the `TextModel` and `ToolChatModel` ports, the audited call that writes one neutral event per model call, recording and replay, and the conformance cases an adapter must pass, shipped through its `./testing` entry. It takes the sink, the clock and the event IDs from the host.
+- **The provider adapters are `packages/llm-providers`.** The Anthropic, OpenAI-compatible and local-server adapters take their destination and a resolved credential from the host, read no environment variable and no file, send to that destination only and follow no redirect. Tests use its loopback stub and make no live call.
 - **The contracts are the shared language.** `packages/contracts` defines the shapes the other packages exchange: JSON Schema in `schemas/` is the source,
   the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
   binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.

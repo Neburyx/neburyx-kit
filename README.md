@@ -21,7 +21,7 @@ pnpm check
 CI runs the same command on every push.
 
 **Licences.** Permissive licences only apply to everything we ship; development tooling may carry listed MPL-2.0
-exceptions in `config/licence-exceptions.txt`. `pnpm check:licences` checks the resolved dependency tree against
+exceptions in `config/licence-exceptions.txt`; one exact Unlicense package version (a public-domain dedication) is listed there too, bound to the one dependency path through the Anthropic SDK that reaches it, and no other Unlicense package is allowed. `pnpm check:licences` checks the resolved dependency tree against
 `NOTICE`; `pnpm licences:update` rewrites the third-party section of `NOTICE`. Before a release artifact is packed,
 run `pnpm install --frozen-lockfile` and `pnpm check:licences` (exit 0), then `pnpm check:licences --archive <tarball>`
 on the exact tarball, after packing and before tagging or vendoring (exit 0; the SHA-256 it prints must equal the one the private archive scan and the release notes record). Read the tarball's member list and the packing inputs too: a renamed copy of plain JavaScript or CSS from an excepted package is not detectable by the check. A package pin is added only with the check.
@@ -39,7 +39,7 @@ pnpm check:hooks
 
 | Folder | Holds |
 |---|---|
-| `packages/` | The libraries, each under the `@neburyx-kit/` scope. `packages/contracts` holds the shared contracts: bindings, semantic checks and ports (see its [README](packages/contracts/README.md)); `packages/llm-runtime` holds the model ports, the audited call, recording and replay, and conformance cases for adapters (see its [README](packages/llm-runtime/README.md)); `packages/grounded-answers` holds the answer check engine (see its [README](packages/grounded-answers/README.md)) |
+| `packages/` | The libraries, each under the `@neburyx-kit/` scope. `packages/contracts` holds the shared contracts: bindings, semantic checks and ports (see its [README](packages/contracts/README.md)); `packages/llm-runtime` holds the model ports, the audited call, recording and replay, and conformance cases for adapters (see its [README](packages/llm-runtime/README.md)); `packages/grounded-answers` holds the answer check engine (see its [README](packages/grounded-answers/README.md)); `packages/llm-providers` holds the Anthropic, OpenAI-compatible and local-server adapters, with a loopback stub for their tests (see its [README](packages/llm-providers/README.md)) |
 | `schemas/` | JSON Schema sources and fixtures for the shared contracts, listed in its [README](schemas/README.md) |
 | `examples/` | Runnable examples that use the libraries with no product code |
 | `tools/` | Repo tooling: the package-boundary check, the vocabulary check, the licence check and the hook checks |
