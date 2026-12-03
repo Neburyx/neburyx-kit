@@ -197,6 +197,21 @@ importers:
         specifier: workspace:*
         version: link:../../tools/graph-fixtures
 
+  examples/mcp-server:
+    dependencies:
+      '@neburyx-kit/agent-kit':
+        specifier: workspace:*
+        version: link:../../packages/agent-kit
+      '@neburyx-kit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@neburyx-kit/graph-analysis':
+        specifier: workspace:*
+        version: link:../../packages/graph-analysis
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   examples/standalone-agent:
     dependencies:
       '@neburyx-kit/agent-kit':
