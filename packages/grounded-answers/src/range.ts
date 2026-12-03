@@ -1,5 +1,6 @@
 import { writes } from './differ-same-share.ts';
 import { INSTANT_IN_TEXT, TEMPORAL_LITERAL_IN_TEXT, partsOfInstant } from './numbers.ts';
+import { ASTRAL_DIGIT, asciiDigitsInPlace, foldScales, wordNumbersIn } from './number-forms.ts';
 import { ORDERED_CLASSES, TIME_CLASSES, compareValues, decimalKey, temporalKey } from './ordered.ts';
 import { type CheckedText, type RankedProperty, type Sentence } from './types.ts';
 import { citedElements, escapeRegex, flatten, termIn, typesSent } from './absence.ts';
@@ -18,9 +19,18 @@ const instantOfLine = (line: string, dataClass: string, value: string): string |
  * date the sentence gives besides (`on 2022-09-09`) is the date of every one of them. A partly cited set, a mixed class, a wrong end and a masked or missing value are not verified.
  */
 export function rangeHolds(sentence: Sentence, assembled: CheckedText): boolean {
-  const text = sentence.text.normalize('NFC');
+  const plain = sentence.text.normalize('NFC');
+  // the ends of a range are figures of one run of digits: a scale after an end is read into the figure, and an end written in words or in digits outside the first plane is a range the check cannot read, so that it is not verified
+  const text = foldScales(asciiDigitsInPlace(plain));
   const range = RANGE.exec(text);
-  if (range === null) return true;
+  if (range === null) {
+    const spoken = wordNumbersIn(plain);
+    const opens = spoken.some((first, index) => {
+      const second = spoken[index + 1];
+      return second !== undefined && /(?:between|from)\s+["“]?$/iu.test(plain.slice(Math.max(0, first.index - 12), first.index)) && /^["”]?\s+(?:and|to)\s+["“]?$/iu.test(plain.slice(first.index + first.length, second.index));
+    });
+    return !opens && !(ASTRAL_DIGIT.test(plain) && /(?<![\p{L}\p{N}_-])(?:between|from)(?![\p{L}\p{N}_-])/iu.test(plain));
+  }
   const [whole = '', first = '', second = ''] = range;
   const cited = citedElements(sentence, assembled);
   const carries = (key: string): readonly RankedProperty[] => assembled.rankedValues?.get(key) ?? [];

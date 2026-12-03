@@ -1,6 +1,6 @@
 import { checkReadRecord, parseCountLabel, parseRankedValues, parseSentenceCitations, parseWith, readRecordSchema, sentenceCitationsSchema } from '@neburyx-kit/contracts';
 import type { ContractIssue, CountLabel, ElementRef, EvidenceRef, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
-import { numbersIn } from './numbers.ts';
+import { plainNumbersIn } from './numbers.ts';
 import { decimalKey, ORDERED_CLASSES, temporalKey, TIME_CLASSES } from './ordered.ts';
 import type { CheckedText, EntityEnd, RankedProperty, Sentence } from './types.ts';
 
@@ -290,9 +290,9 @@ function negatedBefore(line: string, at: number): boolean {
 
 /** Whether the phrase, written whole on the line, is the label of the count: in the form of the list, carrying the value, and not negated where the line writes it. */
 function isCountLabel(line: string, phrase: string, value: number): 'ok' | 'without-value' | 'without-label' {
-  if (!numbersIn(phrase).includes(String(value))) return 'without-value';
+  if (!plainNumbersIn(phrase).includes(String(value))) return 'without-value';
   const form = LABELLED_COUNT.exec(phrase);
-  if (form === null || (form[1] === undefined && form[3] === undefined) || !numbersIn(form[2] ?? '').includes(String(value))) return 'without-label';
+  if (form === null || (form[1] === undefined && form[3] === undefined) || !plainNumbersIn(form[2] ?? '').includes(String(value))) return 'without-label';
   for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) {
     if (standsWholeAt(line, phrase, at) && !negatedBefore(line, at)) return 'ok';
   }

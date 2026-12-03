@@ -32,8 +32,18 @@ describe('the documentation of the package', () => {
     for (const [, words] of read('./removal-note.ts').matchAll(/^  \w+: '(.*)',$/gmu)) expect(README).toContain((words ?? '').replaceAll('|', '\\|'));
   });
 
-  it('names no private ID, planning label or feature name', () => {
-    expect(README).not.toMatch(/\bEP-\d|\bGA\d|\bS\d[a-z]\b|\bDD\d|\bB-\d{3}\b/u);
+  it('names no private ID, planning label, feature name or defect id', () => {
+    expect(README).not.toMatch(/\bEP-\d|\bGA\d|\bS\d[a-z]\b|\bDD\d|\bB-\d{3}\b|\bP\d\b/u);
+  });
+
+  it('states the number forms it reads, the forms it does not and the rule of a count phrase, and no longer the rules that were replaced', () => {
+    expect(README).toContain('digits of any script');
+    expect(README).toContain('a half sign (`½`), Roman numerals');
+    expect(README).toContain('must lie inside an occurrence of the phrase, by position');
+    expect(README).toContain('Known limits of the reading');
+    expect(README).not.toContain('digits followed by a scale word are judged as the digits alone');
+    expect(README).not.toContain('One copy of the phrase in a sentence excuses every occurrence');
+    expect(README).not.toContain('digits of other scripts (Arabic-Indic, full-width), number words with a scale word');
   });
 });
 

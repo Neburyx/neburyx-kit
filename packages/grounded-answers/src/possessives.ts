@@ -22,7 +22,7 @@ function countsBack(sentence: Sentence, assembled: CheckedText, holders: readonl
   const reads = sentence.cites.flatMap((cite) => {
     const line = assembled.lines.get(cite) ?? '';
     const at = line.search(/relationship ends/iu);
-    return assembled.readKeys?.has(cite) === true && at >= 0 ? [{ counts: numbersIn(line.slice(at)), of: assembled.readElements?.get(cite) ?? [] }] : [];
+    return assembled.readKeys?.has(cite) === true && at >= 0 ? [{ counts: numbersIn(line.slice(at), false, 'both'), of: assembled.readElements?.get(cite) ?? [] }] : [];
   });
   const own = reads.filter((read) => holders.some((key) => read.of.includes(key)));
   if (own.length === 0) return false;

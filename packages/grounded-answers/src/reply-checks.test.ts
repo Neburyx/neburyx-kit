@@ -161,6 +161,40 @@ describe('the comparison check: the larger is named only from lines that show wh
   const kept = (text: string, cites: string[], over: Partial<CheckedText> = {}): boolean => judgeSentences([{ text, cites }], { ...LINES_TEXT, ...over }).kept.length === 1;
   const reasonOf = (text: string, cites: string[], over: Partial<CheckedText> = {}): unknown => judgeSentences([{ text, cites }], { ...LINES_TEXT, ...over }).rejected;
 
+  it('reads the mass of a ranking and the ends of a range in the digits of any script as it reads ASCII digits, and removes a ranking whose mass is written in words it cannot read', () => {
+    // the figures of the pinned rows: the parcels hold 4200 and 5000
+    const lines0 = new Map([...LINES_TEXT.lines].map(([key, line]) => [key, line.replace('3150', '4200').replace('3800', '5000')] as const));
+    const rankedBig = new Map([['r1', [{ key: 'mass', dataClass: 'number', value: '4200' }]], ['r2', [{ key: 'mass', dataClass: 'number', value: '5000' }]]]);
+    const two = { lines: lines0, text: [...lines0.values()].join('\n'), rankedValues: rankedBig, elementTypes: new Map([['r1', 'entity parcel'], ['r2', 'entity parcel'], ['r4', 'entity consignee']]) };
+    const ranked = (mass: string): boolean => kept(`Parcel P-2 has the largest mass, ${mass}.`, ['r1', 'r2'], two);
+    expect(ranked('5000')).toBe(true);
+    for (const mass of ['٥٠٠٠', '５０００']) expect(ranked(mass)).toBe(true);
+    for (const mass of ['4200', '٤٢٠٠', '４２００', 'four thousand two hundred', 'five thousand']) expect(ranked(mass)).toBe(false);
+    // a mass of the smallest values written in words, a scale on an end of a range, and an end in digits outside the first plane
+    const lines = new Map([...lines0].map(([key, line]) => [key, line.replace('4200', '3').replace('5000', '7')] as const));
+    const small = { ...two, lines, text: [...lines.values()].join('\n'), rankedValues: new Map([['r1', [{ key: 'mass', dataClass: 'number', value: '3' }]], ['r2', [{ key: 'mass', dataClass: 'number', value: '7' }]]]) };
+    expect(kept('Parcel P-2 has the largest mass, 7.', ['r1', 'r2'], small)).toBe(true);
+    for (const mass of ['3', 'three', 'nine']) expect(kept(`Parcel P-2 has the largest mass, ${mass}.`, ['r1', 'r2'], small)).toBe(false);
+    expect(kept('Parcel P-1 has the smallest mass, nine.', ['r1', 'r2'], small)).toBe(false);
+    // a wrong mass in words after a dash, parentheses or a hedge word
+    for (const tail of ['— nine', '(nine)', ', about nine', ', around nine', ', exactly nine', ', namely nine', ', which is nine', ', standing at nine', ', nine of them', ', more than nine', ', at least nine', ', just over nine', ', a full nine', ', by two']) expect(kept(`Parcel P-2 has the largest mass ${tail}.`.replace('mass ,', 'mass,'), ['r1', 'r2'], small)).toBe(false);
+    expect(kept('Parcel P-2 has the largest mass, 𝟓𝟎𝟎𝟎.', ['r1', 'r2'], two)).toBe(false);
+    // words that are no mass: of the two, one of two, the other one
+    for (const text of ['Parcel P-2 has the largest mass of the two.', 'Parcel P-2 has the largest mass of the two parcels.', 'Parcel P-2 has the largest mass, one of two cited.', 'Parcel P-2 has the largest mass, ahead of the other one.']) expect(kept(text, ['r1', 'r2'], two)).toBe(true);
+    // a mass of digits outside the first plane that reads as the top value in part: 𝟕𝟓 is 75, and r1 holds 75 elsewhere
+    const part = { ...two, lines: new Map([...small.lines].map(([key, line]) => [key, key === 'r1' ? `${line} | count: 75` : line] as const)), rankedValues: small.rankedValues };
+    expect(kept('Parcel P-2 has the largest mass, 𝟕𝟓.', ['r1', 'r2'], part)).toBe(false);
+    for (const text of ['The mass ranges between 5 thousand and 4.2 thousand.', 'The mass ranges between 𝟓𝟎𝟎𝟎 and 𝟒𝟐𝟎𝟎.', 'The mass ranges from 𝟓𝟎𝟎𝟎 to 𝟒𝟐𝟎𝟎.', 'The mass ranges between three and nine.']) expect(kept(text, ['r1', 'r2'], two)).toBe(false);
+    expect(kept('The mass ranges between 4.2 thousand and 5 thousand.', ['r1', 'r2'], two)).toBe(true);
+    // a scale that goes on with a smaller one is one number: 4 thousand 2 hundred is 4200
+    expect(kept('The mass ranges from 4 thousand 2 hundred to 5 thousand.', ['r1', 'r2'], two)).toBe(true);
+    expect(kept('The mass ranges between 5 thousand and 4 thousand 2 hundred.', ['r1', 'r2'], two)).toBe(false);
+    for (const [ascii, other] of [['between 5000 and 4200', 'between ٥٠٠٠ and ٤٢٠٠'], ['between 4200 and 4200', 'between ٤٢٠٠ and ٤٢٠٠']]) {
+      const verdictOf = (text: string): unknown => (reasonOf(`The mass ranges ${text}.`, ['r1', 'r2'], two) as { reason: string }[]).map((each) => each.reason);
+      expect(verdictOf(other)).toEqual(verdictOf(ascii));
+    }
+  });
+
   it('keeps the larger of two parcels that both hold an amount, with its amount', () => {
     expect(kept('Parcel P-2 is the larger, with a mass of 3800.', ['r1', 'r2'])).toBe(true);
   });
@@ -665,7 +699,8 @@ describe('a count of the cited elements', () => {
         expect(judged('Twenty-two vouchers are listed.', ['p1'], held).kept).toEqual([]);
         expect(judged('Twenty-two vouchers are listed.', ['p1'], held).rejected).toEqual([{ text: 'Twenty-two vouchers are listed.', reason: 'count' }]);
       }
-      expect(judged('There are ≥ 22 (lower bound) vouchers, twenty-two of them listed.', ['p1'], lower).kept).toHaveLength(1);
+      expect(judged('There are ≥ 22 (lower bound) vouchers listed.', ['p1'], lower).kept).toHaveLength(1);
+      expect(judged('There are ≥ 22 (lower bound) vouchers, twenty-two of them listed.', ['p1'], lower).kept).toEqual([]);
     });
 
     it('removes another number written in words that no cited line holds, though the count of the sentence stands', () => {

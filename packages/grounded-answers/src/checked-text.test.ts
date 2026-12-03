@@ -232,6 +232,11 @@ describe('every surfaced count is bound to its contract label and the phrase its
     expect(built(readWith({ quality: 'estimated', value: 40, scope: 'page' }, exactNone, 's1: ~40 (estimated).', { retrieved: '~40 (estimated)' })).inexactCounts).toEqual([{ phrase: '~40 (estimated)', value: '40' }]);
   });
 
+  it('refuses a phrase whose number is written with a scale word or in digits of another script, as it did before the engine read those forms', () => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    for (const phrase of ['at least 4 hundred', '≥ ４００', 'at least ٤٠٠']) expect(failure(readWith(lower400, exactNone, `s1: ${phrase} retrieved`, { retrieved: phrase }))).toMatchObject({ problem: 'phrase-without-value', key: 's1' });
+  });
+
   it.each([
     '400 rows', '400;', '(400)', '+400', '400', '400 rows over', '400 (not estimated)', 'no lower bound: 400', '400 under review', '400 up to date', '400 nearly done', '400 around the yard', '400 over 2 days',
     '400, estimate pending', '400 rows, ~ none', 'overall 400', 'aboutness 400', 'a+400', '400 + 3', '约 400', 'ungefähr 400', '~400-500', 'minimum 400', 'maximum 400', '400 at minimum', '≥ 400 or', 'at least or 400', 'not at least 400',

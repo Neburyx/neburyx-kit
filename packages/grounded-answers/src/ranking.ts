@@ -4,6 +4,7 @@ import { CARDINAL_WORDS, QUOTED } from './patterns.ts';
 import { ORDERED_CLASSES, TIME_CLASSES, compareValues, decimalKey, temporalKey } from './ordered.ts';
 import { type CheckedText, type RankedProperty, type Sentence } from './types.ts';
 import { numbersIn } from './numbers.ts';
+import { ASTRAL_DIGIT, SPOKEN_DETERMINED, SPOKEN_PARTITIVE, asciiDigitsInPlace, wordNumbersIn } from './number-forms.ts';
 import { NEGATION, citedElements, clauseAt } from './absence.ts';
 import { enumeratedScope, scopeOf } from './scope.ts';
 
@@ -192,7 +193,7 @@ function refusesToRank(sentence: Sentence, assembled: CheckedText, text: string,
     const until = stop === null ? text.length : from + stop.index;
     const rest = written.slice(from, until);
     if (GOES_ON_TO_HOLD.test(text.slice(from, until)) || names.some((name) => occursWhole(name, rest))) return false;
-    const read = new Set(sentence.cites.filter((cite) => assembled.readKeys?.has(cite) === true).flatMap((cite) => numbersIn(assembled.lines.get(cite) ?? '')));
+    const read = new Set(sentence.cites.filter((cite) => assembled.readKeys?.has(cite) === true).flatMap((cite) => numbersIn(assembled.lines.get(cite) ?? '', false, 'both')));
     const values = new Set(sentence.cites.flatMap((cite) => (assembled.rankedValues?.get(cite) ?? []).flatMap((property) => (property.value === undefined ? [] : [property.value]))));
     return numbersIn(text.slice(from, until)).every((figure) => read.has(figure) && !values.has(figure));
   };
@@ -213,7 +214,8 @@ function refusesToRank(sentence: Sentence, assembled: CheckedText, text: string,
 export function rankingHolds(sentence: Sentence, assembled: CheckedText): boolean {
   const names = namesOfElements(assembled);
   // what names an element is no ranking word and no property: the names are taken out, and what is quoted otherwise stays, since an asserted value may be quoted
-  const text = blankNames(sentence.text.normalize('NFC'), names, true);
+  const blanked = blankNames(sentence.text.normalize('NFC'), names, true);
+  const text = asciiDigitsInPlace(blanked);
   const all = rankingWordsIn(text);
   if (all.length === 0) return true;
   // one ranking is verified at most: a sentence with dozens of ranking words is not read word by word against its rest
@@ -280,6 +282,12 @@ export function rankingHolds(sentence: Sentence, assembled: CheckedText): boolea
   if (top === undefined || (next !== undefined && compareValues(dataClass, top[1].value, next[1].value) === 0)) return false;
   const asserted = writtenValueOf(text, property.end, dataClass);
   if (asserted.invalid === true) return false;
+  const clause = text.slice(property.end).split(/[.;!?](?:\s|$)/u)[0] ?? '';
+  // a digit outside the first plane is not read in place: such a figure is not verified
+  if (ASTRAL_DIGIT.test(blanked.slice(property.end).split(/[.;!?](?:\s|$)/u)[0] ?? '')) return false;
+  // a figure written in words that the check cannot read is no assertion that went unmade: the first number of the clause, straight after the property, and not after a determiner or before a partitive
+  const spoken = wordNumbersIn(clause)[0];
+  if (asserted.value === undefined && spoken !== undefined && !SPOKEN_DETERMINED.test(clause.slice(0, spoken.index)) && !SPOKEN_PARTITIVE.test(clause.slice(spoken.index + spoken.length))) return false;
   const [only] = candidates;
   if (only === undefined && asserted.value === undefined) return false;
   if (only !== undefined && only !== top[0]) return false;
