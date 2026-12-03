@@ -17,7 +17,8 @@
     "licences:update": "node tools/licence-check/src/update-main.ts",
     "check:hooks": "node tools/hooks-check/src/main.ts",
     "pack:package": "node tools/release/src/pack-main.ts",
-    "release:rehearse": "node tools/release/src/release-main.ts"
+    "release:rehearse": "node tools/release/src/release-main.ts",
+    "check:install": "node tools/release/src/install-main.ts"
   },
   "devDependencies": {
     "@neburyx-kit/contracts": "workspace:*",

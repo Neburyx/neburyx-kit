@@ -1,7 +1,7 @@
 import { isMap, parseYamlSubset, splitDocuments } from '../../licence-check/src/yaml-subset.ts';
 import { PackError } from './errors.ts';
 
-interface Snapshot {
+export interface Snapshot {
   readonly key: string;
   readonly identity: string;
   readonly edges: readonly string[];
@@ -13,7 +13,7 @@ function identityOf(key: string): string {
   return key.split('(')[0] ?? key;
 }
 
-function readSnapshots(lockfileText: string): Map<string, Snapshot> {
+export function readSnapshots(lockfileText: string): Map<string, Snapshot> {
   const snapshots = new Map<string, Snapshot>();
   const documents = splitDocuments(lockfileText).map(parseYamlSubset);
   if (documents.length === 0) throw new PackError('lockfile', 'the lockfile holds no document');
@@ -65,4 +65,14 @@ export function identitiesIn(edges: readonly string[]): string[] {
 
 export function missingFromNotice(identities: readonly string[], noticeText: string): string[] {
   return identities.filter((identity) => !noticeText.split('\n').some((line) => line.startsWith(`${identity} |`)));
+}
+
+export function chainsTo(lockfileText: string, prefix: string): string[] {
+  const snapshots = readSnapshots(lockfileText);
+  const chains: string[] = [];
+  for (const snapshot of snapshots.values()) {
+    if (snapshot.identity.startsWith(prefix)) chains.push(snapshot.identity);
+    for (const edge of snapshot.edges) if (identityOf(edge).startsWith(prefix)) chains.push(`${snapshot.identity}>${identityOf(edge)}`);
+  }
+  return [...new Set(chains)].sort();
 }

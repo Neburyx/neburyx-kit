@@ -26,3 +26,4 @@ tools/vocabulary/expected-seed.txt | repaired_by | the expected seed the word li
 tools/vocabulary/expected-seed.txt | transferred_to | the expected seed the word list is compared with
 tools/vocabulary/expected-seed.txt | under_policy | the expected seed the word list is compared with
 tools/vocabulary/expected-seed.txt | uses_device | the expected seed the word list is compared with
+tools/release/src/test-registry.ts | address | the Node server method that reports the port it bound to
