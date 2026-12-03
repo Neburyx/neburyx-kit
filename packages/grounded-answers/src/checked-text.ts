@@ -1,5 +1,6 @@
 import { checkReadRecord, parseCountLabel, parseRankedValues, parseSentenceCitations, parseWith, readRecordSchema, sentenceCitationsSchema } from '@neburyx-kit/contracts';
 import type { ContractIssue, CountLabel, ElementRef, EvidenceRef, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
+import { numbersIn } from './numbers.ts';
 import { decimalKey, ORDERED_CLASSES, temporalKey, TIME_CLASSES } from './ordered.ts';
 import type { CheckedText, EntityEnd, RankedProperty, Sentence } from './types.ts';
 
@@ -272,7 +273,7 @@ class CountBindings {
     if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, field);
     const written = phrase ?? '';
     if (!line.includes(written)) refuse('phrase-not-on-line', key, field);
-    if (!new RegExp(`(?<![\\d.])${String(label.value)}(?!\\d)`, 'u').test(written)) refuse('phrase-without-value', key, field);
+    if (!numbersIn(written).includes(String(label.value))) refuse('phrase-without-value', key, field);
     this.inexactCounts.push({ phrase: written, value: String(label.value) });
   }
 }

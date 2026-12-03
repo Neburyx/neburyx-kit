@@ -21,7 +21,6 @@ export class StatementCheckCaseError extends Error {
   }
 }
 
-/** Runs the cases of a check and throws at the first that is not met, naming it; no test framework is needed. Returns the number of cases run. */
 function judgedBy(caseName: string, sentences: readonly Sentence[], checked: CheckedText, checks: readonly StatementCheck[]): Judged {
   try {
     return judgeSentences(sentences, checked, { statementChecks: checks });
@@ -30,6 +29,7 @@ function judgedBy(caseName: string, sentences: readonly Sentence[], checked: Che
   }
 }
 
+/** Runs the cases of a check and throws at the first that is not met, naming it; no test framework is needed. Returns the number of cases run. */
 export function runStatementCheckCases(check: StatementCheck, cases: readonly StatementCheckCase[]): number {
   for (const each of cases) {
     const judged = judgedBy(each.name, [each.sentence], each.checked, [check]);
@@ -61,7 +61,7 @@ const CONTRACT_SENTENCES: readonly (readonly [name: string, sentence: Sentence, 
   ['a sentence with a key that was not sent', { text: 'Basket A is listed.', cites: ['n9'] }, 'citation'],
   ['a sentence with a number that is on no cited line', { text: 'Basket A has 7311 rows.', cites: ['n1'] }, 'number'],
   ['a sentence that states a verdict', { text: 'Basket B is guilty.', cites: ['n2'] }, 'verdict'],
-  ['a sentence that writes a key that was not sent', { text: 'n1 describes value sent to n2.', cites: ['n1'] }, 'key'],
+  ['a sentence that writes a key where a name stands', { text: 'n1 describes value sent to n2.', cites: ['n1'] }, 'key'],
 ];
 
 const inherited = (reason: RemovalReason): RemovalReason => (reason === 'verdict' || reason === 'key' ? 'citation' : reason);

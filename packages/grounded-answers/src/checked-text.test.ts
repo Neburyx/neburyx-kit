@@ -222,6 +222,12 @@ describe('every surfaced count is bound to its contract label and the phrase its
     expect(built(readWith(lowerBound, exactNone, line, { retrieved: '≥ 40' })).inexactCounts).toEqual([{ phrase: '≥ 40', value: '40' }]);
   });
 
+  it('reads the number of a phrase as the engine reads numbers: a thousands comma is the same number, a decimal is another', () => {
+    const grouped: CountLabel = { quality: 'estimated', value: 1200, scope: 'page' };
+    expect(built(readWith(grouped, exactNone, 's1: ~1,200 (estimated) retrieved', { retrieved: '~1,200 (estimated)' })).inexactCounts).toEqual([{ phrase: '~1,200 (estimated)', value: '1200' }]);
+    expect(failure(readWith(lowerBound, exactNone, 's1: at least 40.5 retrieved', { retrieved: 'at least 40.5' }))).toMatchObject({ problem: 'phrase-without-value', key: 's1' });
+  });
+
   it('refuses a phrase for a label that needs none, and a count for a line that is not held', () => {
     expect(failure(readWith({ quality: 'exact', value: 40, scope: 'page' }, exactNone, 's1: a read, 40 retrieved', { retrieved: '40' }))).toMatchObject({ problem: 'unexpected-phrase', key: 's1' });
     expect(failure({ ...base, counts: [{ key: 'e9', label: { quality: 'unknown', scope: 'members' } }] })).toMatchObject({ problem: 'unresolved-line', key: 'e9' });
@@ -458,7 +464,7 @@ describe('judging with a CheckedText built directly and one built by checkedText
   });
 });
 
-describe('what the adapter preserves of a pinned input', () => {
+describe('what the adapter preserves of a direct input', () => {
   it('keeps a masked value out of a ranking, as the direct input does', () => {
     const masked: HostElement = {
       ...n2,
@@ -507,7 +513,7 @@ describe('what the adapter preserves of a pinned input', () => {
 describe('a sentence that cites a read line and an element that read did not list', () => {
   const sentence: Sentence = { text: 'Beta Crate is a widget.', cites: ['s1', 'n2'] };
 
-  it('is kept on the direct path, as the pinned engine keeps it', () => {
+  it('is kept on the direct path, as the engine keeps it', () => {
     expect(judgeSentences([sentence], built()).kept).toHaveLength(1);
     expect(judgeSentences([sentence], directBase()).kept).toHaveLength(1);
   });
