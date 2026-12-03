@@ -1,6 +1,6 @@
 import { promptRecordOf, type FailureCode, type ModelAnswer, type ModelRequest, type PromptRecord, type TextModel } from '@neburyx-kit/llm-runtime';
 import { startDeadline } from './deadline.ts';
-import { ProviderSettingError, parseServiceUrl } from './errors.ts';
+import { ProviderSettingError, parseServiceUrl, serviceBase } from './errors.ts';
 import { UNKNOWN_USAGE, codeOfStatus, errorTypeOf, isRecord, reportFailure, usageFromCounts, type ProviderFailure } from './reply.ts';
 
 export interface LocalModelOptions {
@@ -24,7 +24,7 @@ function completionsUrl(baseUrl: string): string {
   const parsed = parseServiceUrl(baseUrl, SETTING);
   if (parsed.protocol !== 'http:') throw new ProviderSettingError(`${SETTING} must use http`);
   if (!LOOPBACK_HOSTS.has(parsed.hostname)) throw new ProviderSettingError(`${SETTING} must be a loopback host (127.0.0.1, ::1 or localhost)`);
-  return `${parsed.origin}${COMPLETIONS_PATH}`;
+  return `${serviceBase(parsed)}${COMPLETIONS_PATH}`;
 }
 
 function answerOf(body: unknown, prompt: PromptRecord, model: string): ModelAnswer {

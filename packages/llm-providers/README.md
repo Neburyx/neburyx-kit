@@ -9,7 +9,7 @@ A host that wants none of these clients writes its own adapter against the ports
 
 ## The host gives the destination and the credential
 
-- **Destination.** `baseUrl` is required. Every call goes to its origin, so a URL with a path, a query or a fragment is refused when the model is built (`ProviderSettingError`; a path of `/` is allowed); a redirect is not followed (the call fails as `unreachable`). A URL that is not a URL or holds user
+- **Destination.** `baseUrl` is required. Every call goes to its origin and under the path prefix the URL holds (`https://host/llm` sends to `https://host/llm/v1/…`; trailing slashes are dropped, so a path joins with one slash), so a gateway or proxy under a path works; a URL with a query or a fragment is refused when the model is built (`ProviderSettingError`); a redirect is not followed (the call fails as `unreachable`). A URL that is not a URL or holds user
   information makes the adapter throw `ProviderSettingError` when it is built, with a message that names the setting and never holds the value. The local-server adapter also
   needs `http` and a loopback host. The environment variables the SDKs read (`ANTHROPIC_*`, `OPENAI_*`) never change a destination, a credential or a switch.
 - **Credential.** `credential` is a `CredentialSource`: a function that returns the resolved value, or `undefined`. The text adapters call it for each call, so a changed or
@@ -34,7 +34,7 @@ Both adapters answer with the failure codes of the port (`timeout`, `unreachable
 
 `createAnthropicChatModel(options)` and `createOpenAiCompatibleChatModel(options)` build a chat model and wrap it with `auditChatModel`, so every call writes one event through the `hook` (the recorder, the context
 and the prompt of `llm-runtime`). They make no retry. The Anthropic one sends the effort, the output limit and, with `cache.enabled`, cache breakpoints with the lifetime; the OpenAI-compatible one posts to
-`<baseUrl>/v1/chat/completions` and, with no `credential`, sends a fixed placeholder as the bearer value. The package does not change the environment: the chat frameworks can send tracing data when the
+`<baseUrl>/v1/chat/completions` (the base URL with its path prefix) and, with no `credential`, sends a fixed placeholder as the bearer value. The package does not change the environment: the chat frameworks can send tracing data when the
 host's environment turns tracing on, so a host runs these models under the guard that switches that off.
 
 ## Conformance

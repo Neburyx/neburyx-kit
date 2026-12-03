@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readCredential } from './credential.ts';
 import { EXPIRED, startDeadline } from './deadline.ts';
-import { ProviderSettingError, parseServiceUrl } from './errors.ts';
+import { ProviderSettingError, parseServiceUrl, serviceBase } from './errors.ts';
 import { codeOfStatus, errorTypeOf, reportFailure, usageFromCounts } from './reply.ts';
 
 describe('the usage a reply states', () => {
@@ -46,10 +46,22 @@ describe('the failure a report holds', () => {
   });
 });
 
+describe('the base of a service URL', () => {
+  it.each([
+    ['https://service.test', 'https://service.test'],
+    ['https://service.test/', 'https://service.test'],
+    ['https://service.test/llm', 'https://service.test/llm'],
+    ['https://service.test/llm/', 'https://service.test/llm'],
+    ['https://service.test:8443/a/b//', 'https://service.test:8443/a/b'],
+  ])('keeps the origin and the path prefix of %s and drops the trailing slashes', (value, expected) => {
+    expect(serviceBase(parseServiceUrl(value, 'the service URL'))).toBe(expected);
+  });
+});
+
 describe('the service URL', () => {
   it('accepts http and https and refuses user information, another scheme and text that is not a URL, naming the setting and never the value', () => {
     expect(parseServiceUrl('https://service.test', 'the service URL').hostname).toBe('service.test');
-    for (const [value, reason] of [['https://user:secret@service.test', 'user information'], ['ftp://service.test', 'http or https'], ['::garbage::', 'is not a URL'], ['https://service.test/gateway', 'no path, query or fragment'], ['https://service.test?x=1', 'no path, query or fragment'], ['https://service.test/#x', 'no path, query or fragment']] as const) {
+    for (const [value, reason] of [['https://user:secret@service.test', 'user information'], ['ftp://service.test', 'http or https'], ['::garbage::', 'is not a URL'], ['https://service.test/gateway?x=1', 'no query or fragment'], ['https://service.test?x=1', 'no query or fragment'], ['https://service.test/#x', 'no query or fragment'], ['https://service.test/gateway?', 'no query or fragment']] as const) {
       let failure: unknown;
       try {
         parseServiceUrl(value, 'the service URL');

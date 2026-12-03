@@ -68,6 +68,12 @@ describe('credential handling', () => {
     expect(stub.headers.map((headers) => headers['authorization'])).toEqual(['Bearer timeout']);
   });
 
+  it('sends under the path prefix of the base URL, with no double slash', async () => {
+    const answer = await answerTo(json(200, message()), { baseUrl: `${stub.baseUrl}/llm/` });
+    expect(answer.status).toBe('ok');
+    expect(stub.urls.map((url) => url.split('?')[0])).toEqual(['/llm/v1/messages']);
+  });
+
   it('reads the credential at each call, so a changed or removed one takes effect on the next call', async () => {
     let current: string | undefined = 'first-credential';
     stub.reply = json(200, message());

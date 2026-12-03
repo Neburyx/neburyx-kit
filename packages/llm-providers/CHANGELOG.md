@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- A base URL may hold a path prefix (for a gateway or proxy under a path) in every adapter; a query, a fragment and user information are still refused, and a redirect is still not followed.
+
 ## 0.1.0 - 2026-12-03
 
 ### Added

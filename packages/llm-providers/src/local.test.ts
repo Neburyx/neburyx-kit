@@ -16,6 +16,12 @@ const options = (extra: Partial<LocalModelOptions> = {}): LocalModelOptions => (
 const lastBody = (): Record<string, unknown> => JSON.parse(stub.bodies.at(-1) ?? '{}') as Record<string, unknown>;
 
 describe('the URL of the server', () => {
+  it('sends under the path prefix of the URL, with no double slash', async () => {
+    stub.reply = json(200, completion());
+    await createLocalModel(options({ baseUrl: `${stub.baseUrl}/llm/` })).complete(REQUEST, new AbortController().signal);
+    expect(stub.urls.at(-1)).toBe('/llm/v1/chat/completions');
+  });
+
   it.each(['http://127.0.0.1:8089', 'http://localhost:8089', 'http://[::1]:8089'])('accepts %s', (baseUrl) => {
     expect(() => createLocalModel(options({ baseUrl }))).not.toThrow();
   });

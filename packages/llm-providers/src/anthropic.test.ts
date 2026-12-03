@@ -114,7 +114,7 @@ describe('the request', () => {
     expect(written).not.toContain('a synthetic view');
   });
 
-  it.each(['https://user:secret@service.test', '::garbage::value', 'https://service.test/gateway/secret-path', 'https://service.test?secret=1', 'https://service.test/#secret'])('refuses the URL %s when the model is built, naming the setting and never the value', (baseUrl) => {
+  it.each(['https://user:secret@service.test', '::garbage::value', 'https://service.test/gateway/secret-path?secret=1', 'https://service.test?secret=1', 'https://service.test/#secret'])('refuses the URL %s when the model is built, naming the setting and never the value', (baseUrl) => {
     let failure: unknown;
     try {
       createAnthropicModel(options({ baseUrl }));

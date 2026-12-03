@@ -124,7 +124,16 @@ describe('the OpenAI-compatible chat model', () => {
 });
 
 describe('the destination of both chat models', () => {
-  it.each(['https://user:secret@service.test', '::garbage::value', 'https://service.test/gateway/secret-path', 'https://service.test?secret=1', 'https://service.test/#secret'])('refuses the URL %s when either model is built, naming the setting and never the value', async (baseUrl) => {
+  it.each(['/llm', '/llm/', '/a/b'])('sends under the path prefix %s of the base URL, with no double slash', async (prefix) => {
+    const path = prefix.replace(/\/+$/u, '');
+    stub.reply = json(200, message());
+    await (await createAnthropicChatModel(anthropicOptions(false, [], `${stub.baseUrl}${prefix}`)))?.invoke(messages);
+    stub.reply = json(200, completion());
+    await (await createOpenAiCompatibleChatModel(openAiOptions([], `${stub.baseUrl}${prefix}`)))?.invoke(messages);
+    expect(stub.urls.map((url) => url.split('?')[0])).toEqual([`${path}/v1/messages`, `${path}/v1/chat/completions`]);
+  });
+
+  it.each(['https://user:secret@service.test', '::garbage::value', 'https://service.test/gateway/secret-path?secret=1', 'https://service.test?secret=1', 'https://service.test/#secret'])('refuses the URL %s when either model is built, naming the setting and never the value', async (baseUrl) => {
     for (const build of [() => createAnthropicChatModel(anthropicOptions(false, [], baseUrl)), () => createOpenAiCompatibleChatModel(openAiOptions([], baseUrl))]) {
       const failure = await build().then(
         () => undefined,

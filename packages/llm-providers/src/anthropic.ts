@@ -2,7 +2,7 @@ import Anthropic, { APIConnectionError, APIConnectionTimeoutError, APIError, API
 import { promptRecordOf, type FailureCode, type ModelAnswer, type ModelRequest, type PromptRecord, type TextModel } from '@neburyx-kit/llm-runtime';
 import { readCredential, type CredentialSource } from './credential.ts';
 import { EXPIRED, startDeadline } from './deadline.ts';
-import { parseServiceUrl } from './errors.ts';
+import { parseServiceUrl, serviceBase } from './errors.ts';
 import { UNKNOWN_USAGE, errorTypeOf, isRecord, reportFailure, usageFromCounts, type ProviderFailure } from './reply.ts';
 import { fetchWithoutRedirect } from './transport.ts';
 
@@ -19,7 +19,7 @@ export interface AnthropicLimits {
 
 export interface AnthropicModelOptions {
   readonly model: string;
-  /** The destination of the calls. Every call goes to its origin and to no other; a redirect is not followed. */
+  /** The destination of the calls. Every call goes to its origin, under the path prefix the URL holds, and to no other origin; a redirect is not followed. */
   readonly baseUrl: string;
   /** The resolved credential, read at each call. */
   readonly credential: CredentialSource;
@@ -101,7 +101,7 @@ function failureOf(error: unknown, code: FailureCode): ProviderFailure {
  * Throws `ProviderSettingError` when the URL is not a URL or holds user information.
  */
 export function createAnthropicModel(options: AnthropicModelOptions): TextModel {
-  const baseUrl = parseServiceUrl(options.baseUrl, SETTING).origin;
+  const baseUrl = serviceBase(parseServiceUrl(options.baseUrl, SETTING));
   const { timeoutMs, maxRetries, maxTokens, effort } = options.limits;
   return {
     async complete(request: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> {
