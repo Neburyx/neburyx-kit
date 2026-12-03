@@ -25,3 +25,5 @@ export { GET_ELEMENTS, GET_ELEMENTS_DESCRIPTOR, GET_ELEMENTS_OPERATION, MAX_REFE
 export type { GetElementsOptions, GetElementsRecorder } from './get-elements.ts';
 export { FIND_CYCLES_COVERAGE_KEY, MAX_CYCLE_LENGTH, createFindCyclesTool, findCyclesDescriptor } from './find-cycles-tool.ts';
 export type { FindCyclesToolOptions } from './find-cycles-tool.ts';
+export { PATHS_DEFAULT_MAX_HOPS, PATHS_DEFAULT_MAX_PATHS, PATHS_MAX_HOPS_CEILING, PATHS_MAX_PATHS_CEILING, PATHS_OPERATION, PATHS_OVER_LIMIT_CODE, PATHS_TOOL_NAME, createPathToolSpec } from './path-tool.ts';
+export type { PathToolOptions } from './path-tool.ts';

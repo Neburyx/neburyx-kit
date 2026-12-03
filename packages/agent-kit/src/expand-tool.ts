@@ -8,10 +8,10 @@ export const EXPAND_COVERAGE_KEY = /^c\d+$/u;
 export const INVALID_COVERAGE_KEY_CODE = 'invalid-coverage-key';
 export const FACET_KINDS = ['entityType', 'relationshipType'] as const;
 
-const text = { type: 'string', minLength: 1 } as const;
-const instant = { type: 'string', pattern: INSTANT_PATTERN } as const;
+export const text = { type: 'string', minLength: 1 } as const;
+export const instant = { type: 'string', pattern: INSTANT_PATTERN } as const;
 const typeList = { type: 'array', items: text } as const;
-const entity = { type: 'object', properties: { sourceId: text, entityType: text, stableId: text }, required: ['sourceId', 'entityType', 'stableId'], additionalProperties: false } as const;
+export const entity = { type: 'object', properties: { sourceId: text, entityType: text, stableId: text }, required: ['sourceId', 'entityType', 'stableId'], additionalProperties: false } as const;
 
 /**
  * The operation a host registers for `expand`: the entity to expand and optional filters, closed at every depth, with no field for query text. Direction is read by the host's operation as `any` when absent;
@@ -28,7 +28,7 @@ export const EXPAND_OPERATION: OperationDescriptor = {
   },
 };
 
-const elementRef = { type: 'object', properties: { sourceId: text, entityType: text, stableId: text }, required: ['sourceId', 'entityType', 'stableId'], additionalProperties: false } as const;
+export const elementRef = { type: 'object', properties: { sourceId: text, entityType: text, stableId: text }, required: ['sourceId', 'entityType', 'stableId'], additionalProperties: false } as const;
 const storedRef = { type: 'object', properties: { form: { const: 'stored' }, sourceId: text, type: text, from: text, to: text, stableId: text }, required: ['form', 'sourceId', 'type', 'from', 'to', 'stableId'], additionalProperties: false } as const;
 const aggregateRef = { type: 'object', properties: { form: { const: 'aggregate' }, sourceId: text, type: text, from: elementRef, to: elementRef }, required: ['form', 'sourceId', 'type', 'from', 'to'], additionalProperties: false } as const;
 const derivedRef = {
@@ -38,7 +38,7 @@ const derivedRef = {
   additionalProperties: false,
 } as const;
 const viaRef = { type: 'object', properties: { form: { const: 'via' }, sourceId: text, intermediary: elementRef, firstLeg: storedRef, secondLeg: storedRef }, required: ['form', 'sourceId', 'intermediary', 'firstLeg', 'secondLeg'], additionalProperties: false } as const;
-const edgeRef = { oneOf: [storedRef, aggregateRef, derivedRef, viaRef] } as const;
+export const edgeRef = { oneOf: [storedRef, aggregateRef, derivedRef, viaRef] } as const;
 const count = { type: 'integer', minimum: 0 } as const;
 const label = {
   oneOf: [
@@ -98,7 +98,7 @@ export const expandArgumentsSchema = z
 
 type Page = Extract<ReadResult, { status: 'ok' | 'partial' }>;
 type Element = Page['elements'][number];
-const isEdge = (element: Element): element is Extract<Element, { direction: unknown }> => 'direction' in element;
+export const isEdge = (element: Element): element is Extract<Element, { direction: unknown }> => 'direction' in element;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isFacetKind = (value: unknown): value is (typeof FACET_KINDS)[number] => FACET_KINDS.some((kind) => kind === value);
 
@@ -120,7 +120,7 @@ function facetsOf(data: unknown): Facet[] {
   return facets;
 }
 
-function edgeOutput(edge: Extract<Element, { direction: unknown }>) {
+export function edgeOutput(edge: Extract<Element, { direction: unknown }>) {
   return {
     ref: edge.ref,
     from: edge.from,

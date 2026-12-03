@@ -17,3 +17,6 @@ export type { ExpandBehaviourCode, ExpandBehaviourFailure, ExpandBehaviourFixtur
 export { EXPAND_CONTRACT_CASES } from '../expand-tool.ts';
 export { getElementsContractCases } from './get-elements-cases.ts';
 export { findCyclesContractCases } from './find-cycles-cases.ts';
+export { pathBehaviourFailures } from './path-behaviour.ts';
+export type { PathBehaviourCode, PathBehaviourFailure, PathBehaviourFixture } from './path-behaviour.ts';
+export { PATH_CONTRACT_CASES } from '../path-tool.ts';

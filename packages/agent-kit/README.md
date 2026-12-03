@@ -76,7 +76,7 @@ the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operat
 - **What the reader returns is checked.** Every page is parsed with `parseReadResult`. A first page that is `refused` or `failed` is the result; a first page that breaks the contract is `failed` (`invalid-read-result`). A later page
   that is `refused`, `failed` or broken stops the read `partial` with the earlier pages and the continuation that requested it; a later `partial` page is merged with its own `notRead` and `continuation`. A reader that rejects,
   an abort included, rejects out of `readThrough`.
-- **A read tool from a spec.** `dispatch.tool(spec)` gives a `ToolImplementation` (see the tool set) for a `ReadToolSpec` (descriptor, description, argument schema, `toParameters`, optional `toContinuation`, `toResult`), or
+- **A read tool from a spec.** `dispatch.tool(spec)` gives a `ToolImplementation` (see the tool set) for a `ReadToolSpec` (descriptor, description, argument schema, `toParameters`, optional `toContinuation`, `toResult`, which is given the read and the model's arguments), or
   `undefined` when its tool has no matching operation, so the host adds it with `addStarter` only when it can serve it. A `refused` or `failed` read is the same tool result and `toResult` is not called.
 
 ## The expand tool
@@ -133,6 +133,34 @@ if (tool !== undefined) tools.addStarter(tool);
 `createFindCyclesTool({ runner, projection, signal? })` makes the `find_cycles` tool (version `1.0.0`, kind `analysis`, cost class `medium`) over the cycle finder of `@neburyx-kit/graph-analysis`. The host owns three things: a runner whose registry holds `findCycles`, a `projection` function that returns the subgraph to search (already retrieved, bounded and of one source, through the host's own gate), and an optional signal. The model supplies only two typed arguments, `maxLength` (a whole number from 1 to 8) and `increasingTime` (a boolean); anything else, a projection, a query or a limit included, is refused by the tool set as `invalid-arguments` before the projection function or the runner is called.
 
 The result is `ok` when the run finished, `partial` with `omitted` (each code and count the run gave) when a limit stopped it, and `refused` with only the run's code when it was refused; a request error of the runner (an unregistered algorithm, a projection that fails the contract) is `failed` with its code, and any other error is thrown. The output is `{ cycles, cycleCount }`: each cycle lists its `length`, its `nodes` in walk order and the `edges` it uses; `cycleCount` is `exact` with scope `input` when the run finished and `lowerBound` (the number listed) when it did not. On `ok` and `partial` results the citations are one `element` citation for each distinct edge reference of the cycles and always a `coverage` citation with the key `FIND_CYCLES_COVERAGE_KEY` (`analysis-input`), so a result with no cycle still names what it rests on; the result's `coverage` is the run's input coverage (a `refused` or `failed` result carries neither). The key is the tool's own. A host that checks answers against these citations remaps the coverage citation and its coverage record to one unique `c<number>` key (the form the checked-answer text accepts), built from the result's `coverage`, before it hands them over. `findCyclesContractCases` from `./testing` holds the descriptor and the arguments the tool must accept and refuse, for `toolContractFailures`.
+
+## The find_paths tool
+
+`find_paths` is a read tool that finds the simple paths between two entities of one source, within a hop limit and a path limit. The model gives `from` and `to` (they must differ and share a source), optional `maxHops` (from 1 to 8, default 4), optional `maxPaths` (from 1 to 50, default 10; the path figures are starting figures) and the `continuation` of an earlier result. The tool sends both bounds on every request, never query text; the host's operation and `Reader`
+own authorization, the search and the bounds, and a call follows at most `maxPages` pages of the host's page size.
+
+The reader ends a read that stopped at the path limit with a `partial` result, the code `limit-paths`, a count label and a continuation, and one that left out a longer path with `limit-path-length` and an `unknown` count; the result carries them as `omitted` and copies the reader's coverage as it is: a reader that stops at a limit must not label what it left out `exact`. `output.paths` lists the paths the reader gave in `data.paths` that really connect `from` to `to` (no repeated node, within `maxHops` edges, each edge joining its neighbours and every
+element among the nodes and edges returned); a path that does not is dropped, and more valid paths than `maxPaths` leave the first `maxPaths` with `paths-over-limit` (`PATHS_OVER_LIMIT_CODE`) and the exact count dropped. `data` survives only for one retained page, so an `ok` page with
+a continuation, which the dispatch follows up to `maxPages`, loses `paths` and leaves the merged `nodes` and `edges`; readers should therefore end a path-limit stop with `partial` and a continuation. A result with no node and no edge cites a coverage record
+as in `expand` (`recordCoverage` gives its key; a key of another form makes the tool answer `failed` with `invalid-coverage-key`).
+
+```ts
+import { PATHS_OPERATION, PATHS_TOOL_NAME, createPathToolSpec, createReadDispatch, createToolSet } from '@neburyx-kit/agent-kit';
+import { PATH_CONTRACT_CASES, pathBehaviourFailures, toolContractFailures } from '@neburyx-kit/agent-kit/testing';
+
+// register the operation, bind the tool name to it, and add the tool only when it can be served
+const dispatch = createReadDispatch({ operations: [PATHS_OPERATION], reader, budget, signal, bindings: { [PATHS_TOOL_NAME]: { operation: PATHS_OPERATION.name } }, maxPages: 2, pageSize: 25 });
+const tool = dispatch.tool(createPathToolSpec({ recordCoverage: (coverage) => evidence.recordCoverage(coverage) }));
+const tools = createToolSet();
+if (tool !== undefined) tools.addStarter(tool);
+
+// a fork that replaces the tool runs both suites on its own build
+const contract = await toolContractFailures(myTool, PATH_CONTRACT_CASES);
+const behaviour = await pathBehaviourFailures({ toolFor: (testReader, limits) => buildMyTool(testReader, limits) });
+```
+
+`PATH_CONTRACT_CASES` holds the arguments the schemas agree on; `pathBehaviourFailures` runs the known paths (requests sent, coverage), the hop and path limits and their labelled partial results, paging, the rules a schema cannot state, a result with no
+path, a path the reader made up and another source over a synthetic graph it builds, and lists each case that failed.
 
 ## Budgets
 
@@ -231,6 +259,15 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `EXPAND_OPERATION` | The operation descriptor a host registers: the entity and the optional filters, closed at every depth |
 | `createExpandToolSpec` | Builds the `ReadToolSpec` of `expand` from the host's `recordCoverage` |
 | `ExpandToolOptions` | The host's `recordCoverage` function |
+| `PATHS_TOOL_NAME` | The name of the `find_paths` tool |
+| `PATHS_DEFAULT_MAX_HOPS` | The hop limit when the model gives none (4) |
+| `PATHS_MAX_HOPS_CEILING` | The most hops a request may ask for (8) |
+| `PATHS_DEFAULT_MAX_PATHS` | The path limit when the model gives none (10) |
+| `PATHS_MAX_PATHS_CEILING` | The most paths a request may ask for (50) |
+| `PATHS_OVER_LIMIT_CODE` | The code of the omission for valid paths dropped beyond `maxPaths` |
+| `PATHS_OPERATION` | The operation descriptor a host registers: the two entities and the hop and path bounds, closed at every depth |
+| `createPathToolSpec` | Builds the `ReadToolSpec` of `find_paths` from the host's `recordCoverage` |
+| `PathToolOptions` | The host's `recordCoverage` function |
 
 ## Testing entry reference
 
@@ -270,6 +307,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `ExpandBehaviourFixture` | What a fork supplies: its tool built over the suite's reader and limits |
 | `ExpandBehaviourFailure` | One failed case: a code and its name |
 | `ExpandBehaviourCode` | The codes the behaviour suite uses |
+| `PATH_CONTRACT_CASES` | The contract cases a replacement of `find_paths` must pass with `toolContractFailures` |
+| `pathBehaviourFailures` | Runs the known paths, limits, partial labels, paging, semantic refusals, empty result, made-up path and source cases against a `find_paths` tool and lists the failures |
+| `PathBehaviourFixture` | What a fork supplies: its tool built over the suite's reader and limits |
+| `PathBehaviourFailure` | One failed case: a code and its name |
+| `PathBehaviourCode` | The codes the path behaviour suite uses |
 
 The record is `tool-guard-versions.json` in the package folder. `pnpm --filter @neburyx-kit/agent-kit update:tool-guard` runs the guarded suites and, only if they pass, writes it; set
 `AGENT_KIT_UPDATE_TOOL_GUARD=1` to skip the checks that compare the record with the tree while it is being updated.

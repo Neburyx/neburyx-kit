@@ -66,7 +66,7 @@ export interface ReadToolSpec {
   readonly schema: ZodObject<ZodRawShape>;
   readonly toParameters: (args: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
   readonly toContinuation?: (args: Readonly<Record<string, unknown>>) => string | undefined;
-  readonly toResult: (read: Extract<ReadResult, { status: 'ok' | 'partial' }>) => ToolResult;
+  readonly toResult: (read: Extract<ReadResult, { status: 'ok' | 'partial' }>, args: Readonly<Record<string, unknown>>) => ToolResult;
 }
 
 export interface ReadDispatch {
@@ -190,7 +190,7 @@ export function createReadDispatch(options: ReadDispatchOptions): ReadDispatch {
         run: async (args) => {
           const continuation = spec.toContinuation?.(args);
           const read = await readThrough(name, spec.toParameters(args), continuation === undefined ? {} : { continuation });
-          return read.status === 'refused' || read.status === 'failed' ? { status: read.status, code: read.code } : spec.toResult(read);
+          return read.status === 'refused' || read.status === 'failed' ? { status: read.status, code: read.code } : spec.toResult(read, args);
         },
       };
     },
