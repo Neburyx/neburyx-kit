@@ -47,7 +47,7 @@ async function failureOf(reply: StubReply, limits: Partial<AnthropicModelOptions
   return { answer, records };
 }
 
-describe('a credential that cannot be used', () => {
+describe('credential handling', () => {
   it.each([
     ['absent', () => undefined],
     ['empty', () => ''],
@@ -60,6 +60,12 @@ describe('a credential that cannot be used', () => {
     expect(JSON.stringify(answer)).not.toMatch(/PRIVATE-PATH/);
     expect(stub.bodies).toHaveLength(0);
     expect(records).toEqual([{ code: 'rejected' }]);
+  });
+
+  it('sends a credential whose value is the word timeout, as any nonblank key', async () => {
+    const { answer } = await failureOf(json(200, message()), {}, { credential: () => 'timeout' });
+    expect(answer.status).toBe('ok');
+    expect(stub.headers.map((headers) => headers['authorization'])).toEqual(['Bearer timeout']);
   });
 
   it('reads the credential at each call, so a changed or removed one takes effect on the next call', async () => {

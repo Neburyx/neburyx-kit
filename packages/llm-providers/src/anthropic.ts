@@ -1,7 +1,7 @@
 import Anthropic, { APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
 import { promptRecordOf, type FailureCode, type ModelAnswer, type ModelRequest, type PromptRecord, type TextModel } from '@neburyx-kit/llm-runtime';
 import { readCredential, type CredentialSource } from './credential.ts';
-import { startDeadline } from './deadline.ts';
+import { EXPIRED, startDeadline } from './deadline.ts';
 import { parseServiceUrl } from './errors.ts';
 import { UNKNOWN_USAGE, errorTypeOf, isRecord, reportFailure, usageFromCounts, type ProviderFailure } from './reply.ts';
 import { fetchWithoutRedirect } from './transport.ts';
@@ -121,7 +121,7 @@ export function createAnthropicModel(options: AnthropicModelOptions): TextModel 
     const deadline = startDeadline(timeoutMs, signal);
     try {
       const key = await Promise.race([readCredential(options.credential), deadline.expired]);
-      if (key === 'timeout') return failed('timeout');
+      if (key === EXPIRED) return failed('timeout');
       if (key === undefined) return failed('rejected');
       const client = new Anthropic({
         apiKey: key,
@@ -141,8 +141,8 @@ export function createAnthropicModel(options: AnthropicModelOptions): TextModel 
       // The race keeps a late rejection from the abandoned call from surfacing.
       sent.catch(noop);
       const first = await Promise.race([sent, deadline.expired]);
-      if (first !== 'timeout' && first.status === 'failed') note({ code: first.code, status: 200 });
-      return first === 'timeout' ? failed('timeout') : first;
+      if (first !== EXPIRED && first.status === 'failed') note({ code: first.code, status: 200 });
+      return first === EXPIRED ? failed('timeout') : first;
     } catch (error) {
       if (deadline.signal.aborted) return failed('timeout');
       const code = codeOf(error);

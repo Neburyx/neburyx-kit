@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readCredential } from './credential.ts';
-import { startDeadline } from './deadline.ts';
+import { EXPIRED, startDeadline } from './deadline.ts';
 import { ProviderSettingError, parseServiceUrl } from './errors.ts';
 import { codeOfStatus, errorTypeOf, reportFailure, usageFromCounts } from './reply.ts';
 
@@ -84,13 +84,13 @@ describe('the one deadline', () => {
     const caller = new AbortController();
     const later = startDeadline(10_000, caller.signal);
     caller.abort();
-    expect(await later.expired).toBe('timeout');
+    expect(await later.expired).toBe(EXPIRED);
     later.stop();
   });
 
   it('ends when the time passes', async () => {
     const run = startDeadline(20, new AbortController().signal);
-    expect(await run.expired).toBe('timeout');
+    expect(await run.expired).toBe(EXPIRED);
     run.stop();
   });
 });

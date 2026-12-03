@@ -1,6 +1,8 @@
+export const EXPIRED: unique symbol = Symbol('expired');
+
 export interface Deadline {
   readonly signal: AbortSignal;
-  readonly expired: Promise<'timeout'>;
+  readonly expired: Promise<typeof EXPIRED>;
   stop: () => void;
 }
 
@@ -9,8 +11,8 @@ export function startDeadline(timeoutMs: number, caller: AbortSignal): Deadline 
   const controller = new AbortController();
   const abort = (): void => controller.abort();
   // Listening before any abort, so that `expired` settles for a signal that is already aborted too.
-  const expired = new Promise<'timeout'>((resolve) => {
-    controller.signal.addEventListener('abort', () => resolve('timeout'), { once: true });
+  const expired = new Promise<typeof EXPIRED>((resolve) => {
+    controller.signal.addEventListener('abort', () => resolve(EXPIRED), { once: true });
   });
   const timer = setTimeout(abort, timeoutMs);
   if (caller.aborted) abort();
