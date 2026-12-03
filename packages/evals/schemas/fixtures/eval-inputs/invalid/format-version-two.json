@@ -1,0 +1,33 @@
+{
+  "formatVersion": 2,
+  "setId": "sample-set",
+  "cases": [
+    {
+      "id": "c1",
+      "input": {
+        "question": "first"
+      }
+    },
+    {
+      "id": "c2",
+      "input": {
+        "question": "second",
+        "options": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "c3",
+      "input": {}
+    },
+    {
+      "id": "c4",
+      "input": {
+        "start": "n-1"
+      }
+    }
+  ]
+}

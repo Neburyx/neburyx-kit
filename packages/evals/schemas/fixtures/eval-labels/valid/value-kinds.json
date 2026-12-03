@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "setId": "s",
+  "labels": [
+    {
+      "caseId": "a",
+      "expect": {
+        "kind": "value",
+        "value": null
+      }
+    },
+    {
+      "caseId": "b",
+      "expect": {
+        "kind": "value",
+        "value": "text"
+      }
+    },
+    {
+      "caseId": "c",
+      "expect": {
+        "kind": "value",
+        "value": [
+          1,
+          {
+            "x": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "formatVersion": 1,
+  "setId": "sample-set",
+  "labels": [
+    {
+      "caseId": "c1",
+      "expect": {
+        "kind": "value",
+        "value": {
+          "intent": "find",
+          "entities": {
+            "id": "K-7"
+          }
+        }
+      },
+      "group": "g1",
+      "slices": [
+        "alpha"
+      ]
+    },
+    {
+      "caseId": "c2",
+      "expect": {
+        "kind": "refusal"
+      }
+    },
+    {
+      "caseId": "c3",
+      "expect": {
+        "kind": "refusal",
+        "causes": [
+          "no-intent"
+        ]
+      },
+      "slices": [
+        "alpha",
+        "beta"
+      ]
+    },
+    {
+      "caseId": "c4",
+      "expect": {
+        "kind": "ranking",
+        "k": 3,
+        "relevant": [
+          "n-2",
+          "n-2"
+        ]
+      },
+      "group": "g2",
+      "slices": [
+        "beta"
+      ]
+    }
+  ]
+}
