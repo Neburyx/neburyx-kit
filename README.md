@@ -35,6 +35,8 @@ pnpm check:hooks
 
 **Versions.** Each package has its own version and changelog; see [versioning and changelogs](docs/versioning.md) and the [release checklist](docs/release-checklist.md).
 
+**Extending.** [Extending the libraries](docs/extending.md) shows how to add a tool, a graph algorithm, a statement check, a model adapter, an evaluation set or a screening matcher, and how to run each package's contract suite.
+
 ## Layout
 
 | Folder | Holds |

@@ -40,6 +40,8 @@ never edited from here.
 - **A test file that may run a process or the TypeScript compiler sets its own generous timeout.** It calls `vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })` at the top (at least 30 s each); `test/process-timeouts.test.ts` finds those files by what they import (a process or worker module, a TypeScript program, or a helper that uses one) and fails when one has no such line or when any other test file sets a timeout. The default of 5 s stays everywhere else.
 - **The bounded analysis runner is `packages/graph-analysis`.** It runs a registered graph algorithm on a projection within explicit limits, a deadline and cancellation, and returns the one analysis result of `contracts`. A synchronous algorithm runs in a worker thread it can terminate (`analysis-worker.ts`); a cooperative one yields between batches.
 
+- **The extension guide is `docs/extending.md`.** `test/extension-guide.test.ts` checks it: every name a `ts` block imports from an entry is exported there, and all `ts` blocks compile together (a fragment is fenced as `text`). `test/export-documentation.test.ts` requires every package to keep a `src/documentation.test.ts` that reads its README and every entry its manifest lists, and the nine starter tool names in the `agent-kit` README. A change to a public name updates the guide in the same change.
+
 ## Git
 
 - If a GitHub remote is created by the founder, it is private until the founder decides otherwise.
