@@ -67,21 +67,63 @@ rests on what is left of a sentence that was removed (it then takes that sentenc
 
 ## Line conventions
 
-The text sent is made of lines, each opened by a key. An element is `n1`, `e1`, `r1` or `a1`; a typology line is `t1`, a coverage line `c1`, a read line `s1`, and a
-line that says what a type means `m1`. A sentence cites keys; a key written inside the sentence's own text is taken out when it holds and removes the sentence when it does not. What a citation may
-support: an element line supports the numbers, names and values it holds; a read or coverage line supports what it says of the read and only the elements it listed; a typology or description line is plain
-text the operator wrote and supports no number of an element.
+The text sent is made of lines, each opened by a key and a colon (`n1: …`). Element lines use the keys `n`, `e` and `r` followed by a number (entities and relationships); a typology line is `t1`, a
+coverage line `c1`, a read line `s1`, and a line that says what a type means `m1`. A sentence cites keys. A key written inside a sentence's own text is taken out when the text holds it and removes the
+sentence (reason `key`) when it does not, so keys belong in the citations only.
+
+What each kind of citation may support:
+
+- An **element line** supports the numbers, names, ids, quoted texts and values it holds, and a number that is the count of the cited elements of the type the sentence names. A sentence that cites an
+  element is checked for names against the whole text sent, and for numbers against the element lines alone.
+- A **read line** (`s1`) says what a read found and lists the elements it listed; it supports statements about that read (an absence, a total, all of a set) and only for the elements it listed. A
+  sentence that cites only read lines is checked for names against the lines it cites, so it cannot name an element it does not cite.
+- A **coverage line** (`c1`) keeps the labels of its counts: a count that is estimated or a lower bound is written with the phrase the host sent for it, and a count that is unknown is never given as a number.
+- A **description line** (`m1`) is plain text the operator wrote, no element; a sentence that cites only descriptions and reads is checked for names against the lines it cites, and a number in
+  a description does not stand for a number of an element.
+- A **typology line** (`t1`) is carried as text the host supplies and supports no number of an element.
 
 ## The ten reasons
 
 The built-in checks produce `verdict`, `key`, `citation`, `number`, `count`, `comparison` and `name`. `label`, `cell` and `row` come from a host's own table check and are accepted by statement checks.
-The fixed words a model is told for each are in `removalNoteOf` and do not change.
+`removalNoteOf` writes the note a model is told, one line for each removed sentence: `Removed: "<the sentence as written>" (<the words below>).` The words do not change.
+
+| Reason | Fixed words |
+|---|---|
+| `verdict` | it states a conclusion about guilt, intent or an offence; describe only what the elements show |
+| `key` | it writes an element key in the sentence; keys belong in the list of citations only |
+| `citation` | it cites nothing, or cites a key that was not sent, or says that something is absent or not shown, speaks of all of a set, or describes what a read returned, without citing the line or the elements that back it, or is too long to be checked (write shorter sentences, each with its own citations); or it says that something belongs to a named element (a possessive, or "of" the name) without citing a relationship that joins that element: cite a relationship that joins it |
+| `number` | a number in it is not on the lines it cites and is not the count of the cited elements of the type it names |
+| `count` | it states a number for a count that is not known, or an estimated or lower-bound count without its label as written |
+| `comparison` | it compares elements that the lines it cites do not all show, or ranks them (the largest, the smallest, the top, the latest, the earliest, the most or the fewest) in a way that cannot be verified against the cited values: a tie, a value that is missing, masked or of another kind, an element that was not cited, or a property that is not named once; or it says that elements differ, are the same or share something that the cited elements do not show: cite every element compared and the relationships that join them, name the property or the connected element, when it says that they differ, that none have one in common or that only one is in common, limit that statement to what you have with the words "in view" or "among those read"; state a ranking or comparison without words for how large the gap is, and give the cited values instead; or leave the sentence out |
+| `name` | it holds a name, an identifier or a quoted text that the text sent does not hold |
+| `label` | a column label of the table is not a word of the text sent |
+| `cell` | a number in a cell of the row is not on the lines the row cites; in a table the count of the cited elements does not stand for it |
+| `row` | the row cites a line that is no element a read returned (a line of a read, a meaning or a note), which a row may not rest on |
+
+A sentence that rests on what is left of a set an earlier sentence spoke of (`the rest`, `the other`, `the remaining`) is removed with that sentence and takes its reason; where that reason is `key` or
+`verdict` it takes `citation`. A sentence whose own checks fail takes its own reason.
 
 ## Building the input
 
-Build a `CheckedText` directly, or let `checkedTextOf` build it from the host's evidence and the contract records (`checkReadRecord`, ranked values, count labels). `sentenceOf` is the strict path: it applies
-the contract's sentence-citation rules and refuses a citation of an element a read did not list (`unlisted-element`). A `CheckedText` built directly and judged with the host's own `cites` is not
-held to that rule.
+There are two paths, and each judges with the same engine.
+
+The direct path: build a `CheckedText` yourself (the text sent, the `keys` it holds, the `lines`, the `inexactCounts` with the phrase each is written with, the `unknownCountKeys`, and the optional maps
+the checks use) and the sentences as `{ text, cites }`.
+
+```ts
+const checked = { text: 'n1: Crate A (id a1)', keys: new Map([['n1', 'entity']]), lines: new Map([['n1', 'Crate A (id a1)']]), inexactCounts: [], unknownCountKeys: new Set() };
+judgeSentences([{ text: 'Crate A is listed.', cites: ['n1'] }], checked);
+```
+
+The checked path: give `checkedTextOf` the host's typed evidence (`HostEvidence`: the lines, the read and coverage records joined to their line, the ranked values, the count labels with their phrases). It
+validates the records with the contracts and returns `{ ok: true, value }` or a failure that forwards the contract's code and path, or names an adapter problem and the key. `sentenceOf` converts the
+structured citations of one sentence to `{ text, cites }`: it applies the contract's sentence-citation rules once, against the host's own read and coverage records, and refuses a citation of an element a
+read did not list (`unlisted-element`). That is where the checked path refuses more: a `CheckedText` built directly and judged with the host's own `cites` is not held to the rule.
+
+```ts
+const built = checkedTextOf(evidence);
+if (built.ok) judgeSentences(sentences, built.value);
+```
 
 ## Adding a check
 

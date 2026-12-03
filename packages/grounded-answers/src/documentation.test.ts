@@ -22,7 +22,14 @@ describe('the documentation of the package', () => {
 
   it('gives each export a line of text', () => {
     const section = README.slice(README.indexOf('## Exports'), README.indexOf('## Line conventions'));
-    for (const match of section.matchAll(/^\| `[^`]+` \| (.*) \|$/gmu)) expect((match[1] ?? '').length).toBeGreaterThan(10);
+    for (const name of exportsOf(INDEX)) {
+      const row = new RegExp(`^\\| \`${name}\` \\| (.*) \\|$`, 'mu').exec(section);
+      expect(row?.[1]?.length ?? 0, name).toBeGreaterThan(10);
+    }
+  });
+
+  it('holds the fixed words of every reason', () => {
+    for (const [, words] of read('./removal-note.ts').matchAll(/^  \w+: '(.*)',$/gmu)) expect(README).toContain((words ?? '').replaceAll('|', '\\|'));
   });
 
   it('names no private ID, planning label or feature name', () => {
