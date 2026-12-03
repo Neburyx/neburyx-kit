@@ -57,7 +57,7 @@ describe.each([
     `The largest ${key} cannot be identified from the read.`,
     `I cannot identify the largest among the ${many}.`,
     `The lowest can't be determined here.`,
-    `The newest ${many} could not be picked out.`,
+    `The latest ${many} could not be picked out.`,
   ])('keeps a refusal to rank: %s', (text) => {
     expect(verdict(text, ['s1'])).not.toBe('comparison');
   });

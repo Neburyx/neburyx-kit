@@ -105,6 +105,7 @@ export type AdapterProblem =
   | 'missing-phrase'
   | 'unexpected-phrase'
   | 'phrase-not-on-line'
+  | 'phrase-without-value'
   | 'ranked-ref-mismatch'
   | 'duplicate-property'
   | 'conflicting-property'
@@ -208,15 +209,28 @@ function indexLines(evidence: HostEvidence): LineIndex {
 
 const orderedKeyOf = (dataClass: string, text: string): string | undefined => (dataClass === 'number' ? decimalKey(text) : temporalKey(dataClass, text));
 
-/** Whether a ranked property and the value its line sent tell the same story about the mask, the presence and the class. */
+/** Whether a ranked property and the value its line sent tell the same story about the mask, the presence, the class and the value; an ordered value is compared by its canonical key, so `900.0` and `900` agree. */
 function agreesWithSent(property: HostRankedProperty, sent: HostSentValue | undefined): boolean {
   if (sent === undefined) return true;
-  if (property.state === 'present') return !sent.masked && sent.dataClass === property.dataClass;
-  return property.state === 'masked' ? sent.masked : false;
+  if (property.state !== 'present') return property.state === 'masked' && sent.masked;
+  if (sent.masked || sent.dataClass !== property.dataClass) return false;
+  if (!ORDERED_CLASSES.has(property.dataClass) && !TIME_CLASSES.has(property.dataClass)) return sent.text === property.text;
+  const shown = orderedKeyOf(sent.dataClass, sent.text);
+  return shown !== undefined && shown === orderedKeyOf(property.dataClass, property.text);
+}
+
+/** A key the line sent two values for cannot be told apart in a ranking or a sameness statement: it is refused. */
+function checkSentValues(element: HostElement, path: string): void {
+  const seen = new Set<string>();
+  (element.values ?? []).forEach((value, position) => {
+    if (seen.has(value.key)) refuse('duplicate-property', element.key, `${path}.values.${position}`);
+    seen.add(value.key);
+  });
 }
 
 /** The ranked properties of one element: only a present, ordered value that reads becomes the engine's comparison key; the key and class of every other property are kept. */
 function rankedPropertiesOf(element: HostElement, path: string): RankedProperty[] {
+  checkSentValues(element, path);
   const properties: RankedProperty[] = [];
   const convert = (value: HostRankedProperty, at: string): RankedProperty => {
     if (!agreesWithSent(value, element.values?.find((sent) => sent.key === value.key))) return refuse('conflicting-property', element.key, at);
@@ -248,15 +262,18 @@ class CountBindings {
   readonly inexactCounts: { phrase: string; value: string }[] = [];
   readonly unknownCountKeys = new Set<string>();
 
-  bind(label: CountLabel, key: string, line: string, phrase: string | undefined, path: string): void {
+  /** `field` is the place of the phrase in the host evidence, reported as it is. */
+  bind(label: CountLabel, key: string, line: string, phrase: string | undefined, field: string): void {
     if (label.quality === 'unknown' || label.quality === 'exact') {
-      if (phrase !== undefined) refuse('unexpected-phrase', key, `${path}.phrase`);
+      if (phrase !== undefined) refuse('unexpected-phrase', key, field);
       if (label.quality === 'unknown') this.unknownCountKeys.add(key);
       return;
     }
-    if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, `${path}.phrase`);
-    if (!line.includes(phrase ?? '')) refuse('phrase-not-on-line', key, `${path}.phrase`);
-    this.inexactCounts.push({ phrase: phrase ?? '', value: String(label.value) });
+    if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, field);
+    const written = phrase ?? '';
+    if (!line.includes(written)) refuse('phrase-not-on-line', key, field);
+    if (!new RegExp(`(?<![\\d.])${String(label.value)}(?!\\d)`, 'u').test(written)) refuse('phrase-without-value', key, field);
+    this.inexactCounts.push({ phrase: written, value: String(label.value) });
   }
 }
 
@@ -274,7 +291,7 @@ function countsOf(evidence: HostEvidence, index: LineIndex): CountBindings {
     if (!parsed.ok) forward(parsed.issues, `${path}.label`);
     const line = index.lines.get(count.key);
     if (line === undefined) refuse('unresolved-line', count.key, `${path}.key`);
-    bindings.bind(count.label, count.key, line ?? '', count.phrase, path);
+    bindings.bind(count.label, count.key, line ?? '', count.phrase, `${path}.phrase`);
   });
   return bindings;
 }

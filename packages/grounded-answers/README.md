@@ -67,14 +67,18 @@ rests on what is left of a sentence that was removed (it then takes that sentenc
 
 ## Line conventions
 
-The text sent is made of lines, each opened by a key and a colon (`n1: …`). Element lines use the keys `n`, `e` and `r` followed by a number (entities and relationships); a typology line is `t1`, a
-coverage line `c1`, a read line `s1`, and a line that says what a type means `m1`. A sentence cites keys. A key written inside a sentence's own text is taken out when the text holds it and removes the
-sentence (reason `key`) when it does not, so keys belong in the citations only.
+The text sent is made of lines, and a line is found by its key: one letter followed by a number. Element lines use `n`, `e` and `r` (entities and relationships); a typology line is `t1`, a
+coverage line `c1`, a read line `s1`, and a line that says what a type means `m1`. A sentence cites keys.
+
+A key written inside the sentence's own text is handled by where it stands. A held key alone or in a list inside parentheses or brackets (`(n1)`, `(n1, e2)`) is taken out with the space before it,
+and the sentence goes on to the other checks. A held key anywhere else stands in the grammar for a name, so the sentence is removed with reason `key`. A group that holds a key the text does not hold is
+left in the sentence, and the later checks (the names) remove it.
 
 What each kind of citation may support:
 
 - An **element line** supports the numbers, names, ids, quoted texts and values it holds, and a number that is the count of the cited elements of the type the sentence names. A sentence that cites an
-  element is checked for names against the whole text sent, and for numbers against the element lines alone.
+  element is checked for names against the whole text sent, and for numbers against all the lines it cites that are not descriptions (an exact date or time that is a part of an instant on any cited
+  line is judged with that instant first).
 - A **read line** (`s1`) says what a read found and lists the elements it listed; it supports statements about that read (an absence, a total, all of a set) and only for the elements it listed. A
   sentence that cites only read lines is checked for names against the lines it cites, so it cannot name an element it does not cite.
 - A **coverage line** (`c1`) keeps the labels of its counts: a count that is estimated or a lower bound is written with the phrase the host sent for it, and a count that is unknown is never given as a number.
@@ -122,7 +126,10 @@ read did not list (`unlisted-element`). That is where the checked path refuses m
 
 ```ts
 const built = checkedTextOf(evidence);
-if (built.ok) judgeSentences(sentences, built.value);
+if (built.ok) {
+  const sentence = sentenceOf(text, citations, evidence); // { ok, value: { text, cites } } or a failure
+  if (sentence.ok) judgeSentences([sentence.value], built.value);
+}
 ```
 
 ## Adding a check

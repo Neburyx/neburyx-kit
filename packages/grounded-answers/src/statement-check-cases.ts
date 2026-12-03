@@ -74,64 +74,52 @@ const CONTRACT_PAIRS: readonly (readonly [name: string, sentences: readonly Sent
 
 const reasonIn = (judged: Judged, text: string): RemovalReason | 'kept' => judged.rejected.find((each) => each.text === text)?.reason ?? 'kept';
 
-/** What refusals must leave: each newly removed sentence listed once with its submitted text and the check's reason (or, for a sentence that rests on a removed one, that reason as a citation where it was a key or a verdict), counted once, the stripped keys of kept sentences only, and the counters of the reason. */
-function assertRefusalFields(name: string, sentences: readonly Sentence[], base: Judged, withCheck: Judged, check: StatementCheck): void {
+const CONTRACT_CASES: readonly (readonly [name: string, sentences: readonly Sentence[]])[] = [
+  ...CONTRACT_SENTENCES.map(([name, sentence]): readonly [string, readonly Sentence[]] => [name, [sentence]]),
+  ...CONTRACT_PAIRS,
+];
+
+/** Judges a case with the check recorded, and compares the whole result with what the recorded calls and returns require: the check runs once for each sentence that reaches it and for no other, a sentence it refuses is removed once with its reason, one it accepts is as it was without the check, and the counters follow. */
+function runContractCase(name: string, sentences: readonly Sentence[], check: StatementCheck): void {
   const fail = (detail: string): never => {
     throw new StatementCheckCaseError(name, detail);
   };
+  const base = judgedBy(name, sentences, TEXT, []);
+  const calls: boolean[] = [];
+  const watched: StatementCheck = { name: check.name, reason: check.reason, refuses: (each, checked) => {
+    const refused = check.refuses(each, checked);
+    calls.push(refused);
+    return refused;
+  } };
+  const withCheck = judgedBy(name, sentences, TEXT, [watched]);
+  let call = 0;
+  let before: RemovalReason | 'kept' = 'kept';
   let refusedByCheck = 0;
-  sentences.forEach((sentence, index) => {
-    const before = reasonIn(base, sentence.text);
-    const after = reasonIn(withCheck, sentence.text);
-    if (before !== 'kept') {
-      if (after !== before) fail('a sentence the built-in checks removed stays removed for the same reason');
-      return;
+  sentences.forEach((sentence) => {
+    const built = reasonIn(base, sentence.text);
+    let expected: RemovalReason | 'kept';
+    if (built !== 'kept') expected = built;
+    else if (/^The rest/u.test(sentence.text) && before !== 'kept') expected = inherited(before);
+    else {
+      const refused = calls[call];
+      call += 1;
+      if (refused === undefined) return fail('the check was not run for a sentence that reached it');
+      expected = refused ? check.reason : 'kept';
+      if (refused) refusedByCheck += 1;
     }
-    if (after === 'kept') return;
-    const previous = sentences[index - 1];
-    const resting = /^The rest/u.test(sentence.text) && previous !== undefined && reasonIn(withCheck, previous.text) !== 'kept';
-    if (resting) {
-      if (after !== inherited(reasonIn(withCheck, previous.text) as RemovalReason)) fail('the sentence that rests on a removed one takes its reason');
-      return;
-    }
-    if (after !== check.reason) fail('a refusal carries the reason of the check');
-    refusedByCheck += 1;
+    if (reasonIn(withCheck, sentence.text) !== expected) fail(`the sentence ${JSON.stringify(sentence.text)} should be ${expected === 'kept' ? 'kept' : `removed for ${expected}`}`);
+    before = expected;
   });
+  if (call !== calls.length) fail('the check was run for a sentence the built-in checks or the dependence check had removed');
   if (withCheck.removed !== withCheck.rejected.length || withCheck.kept.length + withCheck.removed !== sentences.length) fail('each sentence is kept or removed, and each removal is counted once');
   if (withCheck.keysStripped !== withCheck.kept.filter((each) => !sentences.some((original) => original.text === each.text)).length) fail('only a kept sentence counts a stripped key');
   if (withCheck.keysRemoved !== base.keysRemoved + (check.reason === 'key' ? refusedByCheck : 0)) fail('a refusal with the reason key counts a removed key, and no other does');
   if (withCheck.verdictFound !== (base.verdictFound || (check.reason === 'verdict' && refusedByCheck > 0))) fail('a refusal with the reason verdict sets verdictFound, and no other does');
+  if (refusedByCheck === 0 && JSON.stringify(base) !== JSON.stringify(withCheck)) fail('a check that refuses nothing must leave the result unchanged');
 }
 
-/** Runs the contract cases the package ships against a check: it is never run for a sentence the built-in checks removed; one that refuses nothing changes nothing; one that refuses leaves the fields a refusal must. Throws at the first case it breaks, naming it, with the error of the check as its cause when the check threw. Returns the number of cases run. */
+/** Runs the contract cases the package ships against a check, comparing each result with what the check returned. Throws at the first case it breaks, naming it, with the error of the check as its cause when the check threw. Returns the number of cases run. */
 export function runStatementCheckContract(check: StatementCheck): number {
-  let ran = 0;
-  for (const [name, sentence, builtIn] of CONTRACT_SENTENCES) {
-    ran += 1;
-    const base = judgedBy(name, [sentence], TEXT, []);
-    const seen: Sentence[] = [];
-    const watched: StatementCheck = { name: check.name, reason: check.reason, refuses: (each, checked) => (seen.push(each), check.refuses(each, checked)) };
-    const withCheck = judgedBy(name, [sentence], TEXT, [watched]);
-    if (builtIn !== undefined) {
-      if (seen.length !== 0) throw new StatementCheckCaseError(name, 'the check was run for a sentence the built-in checks had removed');
-      if (JSON.stringify(base) !== JSON.stringify(withCheck) || base.rejected[0]?.reason !== builtIn) throw new StatementCheckCaseError(name, 'a sentence the built-in checks removed stays removed for the same reason');
-    } else if (seen.length !== 1) {
-      throw new StatementCheckCaseError(name, 'the check is run once for a sentence the built-in checks kept');
-    } else if (withCheck.removed === 0 && JSON.stringify(base) !== JSON.stringify(withCheck)) {
-      throw new StatementCheckCaseError(name, 'a check that refuses nothing must leave the result unchanged');
-    } else if (withCheck.removed !== 0) {
-      assertRefusalFields(name, [sentence], base, withCheck, check);
-    }
-  }
-  for (const [name, sentences] of CONTRACT_PAIRS) {
-    ran += 1;
-    const base = judgedBy(name, sentences, TEXT, []);
-    const withCheck = judgedBy(name, sentences, TEXT, [check]);
-    if (withCheck.removed === base.removed) {
-      if (JSON.stringify(base) !== JSON.stringify(withCheck)) throw new StatementCheckCaseError(name, 'a check that refuses nothing must leave the result unchanged');
-    } else {
-      assertRefusalFields(name, sentences, base, withCheck, check);
-    }
-  }
-  return ran;
+  for (const [name, sentences] of CONTRACT_CASES) runContractCase(name, sentences, check);
+  return CONTRACT_CASES.length;
 }

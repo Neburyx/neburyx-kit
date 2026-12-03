@@ -175,6 +175,30 @@ describe('checkedTextOf names the problems the contracts do not express', () => 
   });
 });
 
+describe('property evidence that contradicts itself is refused', () => {
+  it('refuses a ranked value that differs from the value its line sent', () => {
+    const ranked: RankedValues = { ref: refN1, values: [{ key: 'weight', state: 'present', dataClass: 'number', text: '100' }] };
+    expect(failure(withElements({ ...n1, values: present('weight', '8'), ranked }))).toMatchObject({ problem: 'conflicting-property', key: 'n1' });
+    expect(failure(withElements({ ...n1, values: present('weight', 'eight'), ranked }))).toMatchObject({ problem: 'conflicting-property' });
+    const text: RankedValues = { ref: refN1, values: [{ key: 'weight', state: 'present', dataClass: 'text', text: 'abc' }] };
+    expect(failure(withElements({ ...n1, values: present('weight', 'abd', 'text'), ranked: text }))).toMatchObject({ problem: 'conflicting-property' });
+    expect(failure(withElements({ ...n1, values: present('weight', 'abc', 'text'), ranked: text }))).toBe('built');
+  });
+
+  it('accepts equivalent spellings of one value', () => {
+    const number: RankedValues = { ref: refN1, values: [{ key: 'weight', state: 'present', dataClass: 'number', text: '900' }] };
+    expect(failure(withElements({ ...n1, values: present('weight', '900.0'), ranked: number }))).toBe('built');
+    const instant: RankedValues = { ref: refN1, values: [{ key: 'seen', state: 'present', dataClass: 'dateTime', text: '2026-01-02T03:04:05Z' }] };
+    expect(failure(withElements({ ...n1, values: present('seen', '2026-01-02T04:04:05+01:00', 'dateTime'), ranked: instant }))).toBe('built');
+    expect(failure(withElements({ ...n1, values: present('seen', '2026-01-02T04:04:06+01:00', 'dateTime'), ranked: instant }))).toMatchObject({ problem: 'conflicting-property' });
+  });
+
+  it('refuses two sent values for one key, a masked one among them included', () => {
+    const twice = [...(n1.values ?? []), { key: 'weight', text: '(masked)', masked: true, dataClass: 'number' }];
+    expect(failure(withElements({ ...n1, values: twice }))).toMatchObject({ problem: 'duplicate-property', key: 'n1', path: 'elements.0.values.1' });
+  });
+});
+
 describe('every surfaced count is bound to its contract label and the phrase its line wrote', () => {
   const lowerBound: CountLabel = { quality: 'lowerBound', value: 40, scope: 'page' };
 
@@ -186,8 +210,16 @@ describe('every surfaced count is bound to its contract label and the phrase its
   });
 
   it('refuses a coverage label that needs a phrase and has none, or whose phrase its line does not hold', () => {
-    expect(failure(readWith(lowerBound, exactNone, 's1: a read, at least 40 retrieved'))).toMatchObject({ problem: 'missing-phrase', key: 's1', path: 'reads.0.phrases.retrieved.phrase' });
+    expect(failure(readWith(lowerBound, exactNone, 's1: a read, at least 40 retrieved'))).toMatchObject({ problem: 'missing-phrase', key: 's1', path: 'reads.0.phrases.retrieved' });
     expect(failure(readWith(lowerBound, exactNone, 's1: a read, retrieved some', { retrieved: 'at least 40' }))).toMatchObject({ problem: 'phrase-not-on-line', key: 's1' });
+  });
+
+  it('refuses a phrase that does not carry the value it labels, even when the line holds it', () => {
+    const line = 's1: 4 shown (exact) · ≥ 40 not yet retrieved';
+    expect(failure(readWith(lowerBound, exactNone, line, { retrieved: 'shown' }))).toMatchObject({ problem: 'phrase-without-value', key: 's1', path: 'reads.0.phrases.retrieved' });
+    expect(failure(readWith(lowerBound, exactNone, 's1: 140 shown, 4 held', { retrieved: '140 shown' }))).toMatchObject({ problem: 'phrase-without-value' });
+    expect(failure({ ...base, counts: [{ key: 'e1', label: { quality: 'estimated', value: 7, scope: 'members' }, phrase: '~40 (estimated)' }] })).toMatchObject({ problem: 'phrase-without-value', key: 'e1', path: 'counts.0.phrase' });
+    expect(built(readWith(lowerBound, exactNone, line, { retrieved: '≥ 40' })).inexactCounts).toEqual([{ phrase: '≥ 40', value: '40' }]);
   });
 
   it('refuses a phrase for a label that needs none, and a count for a line that is not held', () => {

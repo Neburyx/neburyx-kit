@@ -94,4 +94,36 @@ describe('the work limits, shown just under and just over each', () => {
     expect(outcome(said(585))).toBe('comparison');
     expect(outcome('Item A and Item B differ in channel.')).toBe('kept');
   });
+
+  it('looks at most 20 clauses back for the connected element a statement is about', () => {
+    const entities = [['p1', 'pier', 'Pier Ash'], ['p2', 'pier', 'Pier Birch'], ['w1', 'wharf', 'Wharf Quay']] as const;
+    const relationships = [['e1', 'DOCKS_AT', 'p1', 'w1'], ['e2', 'DOCKS_AT', 'p2', 'w1']] as const;
+    const joined = new Map<string, string>([
+      ...entities.map(([key, type, title]): [string, string] => [key, `${key}: ${type}: ${title}`]),
+      ...relationships.map(([key, type]): [string, string] => [key, `${key}: ${type}: ${type}: ${key}`]),
+    ]);
+    const endOf = (key: string): readonly [string, string] => {
+      const found = entities.find((entity) => entity[0] === key);
+      return [found?.[1] ?? '', found?.[2] ?? key];
+    };
+    type Ends = readonly (readonly [string, string])[];
+    const linked: CheckedText = {
+      text: [...joined.values()].join('\n'),
+      keys: new Map([...joined.keys()].map((key) => [key, true] as const)),
+      lines: joined,
+      inexactCounts: [],
+      unknownCountKeys: new Set(),
+      elementTypes: new Map<string, string>([...entities.map(([key, type]): [string, string] => [key, `entity ${type}`]), ...relationships.map(([key, type]): [string, string] => [key, `relationship ${type}`])]),
+      elementNames: new Map<string, readonly string[]>([...entities.map(([key, , title]): [string, readonly string[]] => [key, [title]]), ...relationships.map(([key, type]): [string, readonly string[]] => [key, [`${type}: ${key}`]])]),
+      elementEnds: new Map<string, Ends>([...entities.map(([key]): [string, Ends] => [key, [endOf(key)]]), ...relationships.map(([key, , from, to]): [string, Ends] => [key, [endOf(from), endOf(to)]])]),
+    };
+    const said = (fillers: number): string => {
+      const judged = judgeSentences([{ text: `Wharf Quay is listed${', and'.repeat(fillers)}, they share that site.`, cites: ['p1', 'p2', 'e1', 'e2', 'w1'] }], linked);
+      return judged.kept.length === 1 ? 'kept' : (judged.rejected[0]?.reason ?? 'none');
+    };
+    // the clause that names the wharf is the 20th before the statement with 19 fillers, the 21st with 20
+    expect(said(0)).toBe('kept');
+    expect(said(19)).toBe('kept');
+    expect(said(20)).toBe('comparison');
+  });
 });
