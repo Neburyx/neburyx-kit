@@ -26,6 +26,10 @@ the scenario's own parameters (how many legs, which state, how many members), ne
 | `intermediary-combined` | One page with one complete link and one intermediary for each reason |
 | `masked-values` | Identifier values that are masked, unavailable or present, on nodes and on one edge |
 | `fields` | A derived edge, an undirected edge, parallel stored edges, a validity period, an observation period and one unmapped node |
+| `centrality-ring`, `centrality-chain`, `centrality-mixed` | A ring and a chain of a drawn size, and six nodes with parallel, reciprocal, undirected and self-loop edges and one node with no edge; in `centralityCases`, with their degree, betweenness and PageRank answers |
+| `centrality-layers` | A source, 1100 layers of two nodes each linked to both nodes of the next, and a sink; in `centralityCases`, with its betweenness answer |
+| `centrality-dangling` | A chain of three nodes whose last node has no outgoing edge, and a drawn number of nodes with no edge; in `centralityCases`, with its PageRank answers |
+| `centrality-star` | A hub and a drawn number of leaves, some pointing at it and some pointed at by it; in `centralityCases`, with its degree, betweenness and PageRank answers |
 | `aggregates` | Five folded edges: members all read, partly read and not read, with exact, estimated and unknown member counts |
 | `partial-page` | A page of a larger read: exact within the page, a lower-bound remainder, some remainders uncounted |
 
@@ -47,12 +51,15 @@ empty or already in the list is refused with a `CaseListError`. Nothing is share
 | `generate` | `generate(seed, cases = defaultCases)`: builds one set of fixture cases from a seed |
 | `serializeFixtureSet` | The canonical text of a set: keys in a fixed order and no whitespace, so equal sets are equal bytes |
 | `defaultCases` | The default list of case builders, in sorted name order |
+| `centralityCases` | The cases with known centrality answers, a list of their own (the default set does not change); `generate(seed, centralityCases)` builds them |
 | `CaseListError` | The error for a case list with an empty or a repeated name; its `code` is `empty-name` or `duplicate-name` |
 | `createRng` | The seeded generator a case builder draws from: `upTo`, `between` and `hex` |
 | `MAX_SEED` | The largest seed, 4294967295 |
 | `SOURCE_ID` | The one source id every reference in a case carries |
 | `CaseBuilder` | A named builder of one case, given its own `Rng` |
 | `CaseListCode` | The codes of a `CaseListError` |
+| `CentralityAnswer` | What one centrality measure gives on a case under named settings: every node of the case, in rank order |
+| `CentralityRow` | One node of a centrality answer: its stable ID, score and, for degree, the in, out, undirected and total counts |
 | `Expected` | The answer a case was built to have |
 | `FixtureCase` | One case: name, summary, projection and expected answer |
 | `FixtureSet` | A seed and its cases |

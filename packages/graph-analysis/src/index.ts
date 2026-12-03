@@ -27,3 +27,7 @@ export type { FanDirection, FanSettings, FanStatus } from './algorithms/fan-core
 export { FAN_IN_OUT_WINDOWED_NAME, fanInOutWindowed, fanInOutWindowedSettingsSchema } from './algorithms/fan-in-out-windowed.ts';
 export { FIND_CYCLES_NAME, FIND_CYCLES_VERSION, findCycles } from './find-cycles.ts';
 export type { FindCyclesSettings } from './find-cycles.ts';
+export { degreeCentrality } from './degree.ts';
+export { betweennessCentrality } from './betweenness.ts';
+export { pagerank } from './pagerank.ts';
+export { CENTRALITY_ALGORITHMS } from './centrality.ts';

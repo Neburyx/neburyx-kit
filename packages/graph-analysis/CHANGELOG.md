@@ -5,6 +5,7 @@
 ### Added
 
 - The algorithm `paths_between` (`pathsBetween`): the simple paths between two chosen elements of a projection, shortest first, each citing its edges, within the path-length and step limits; a search cut by the path-length limit or stopped at the step limit is partial and says what was not done, and a deadline or a cancellation refuses it.
+- Centrality measures: `degreeCentrality`, `betweennessCentrality` and `pagerank`, and `CENTRALITY_ALGORITHMS` to register the three; each ranks the nodes in one cited finding, charges its work in bounded batches, and is refused without a partial score when it cannot finish within its limits.
 - The algorithm registry and the bounded analysis runner: an algorithm registered by name and version runs on a projection and returns one analysis result.
 - Cooperative algorithms (checkpoints between batches) and synchronous algorithms (a worker thread the runner terminates), with limits, a deadline and cancellation; a run past a limit is refused or partial, never truncated silently.
 - The shared result rules: skipped values and links counted, counts labelled exact, estimated, lower bound or unknown, cited evidence, deterministic results.

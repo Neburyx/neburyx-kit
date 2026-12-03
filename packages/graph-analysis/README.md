@@ -79,6 +79,43 @@ The same projection, settings and limits give the same result, in place or in a 
 - **The time rule (a separate search).** With `increasingTime: true` a cycle counts when some rotation of its edges has strictly increasing times: the last time of each edge is before the first time of the next (an aggregate's span is its first and last time; instants are compared as UTC instants, fractions of different lengths included). The search tries each timed edge as the earliest edge of a cycle, so a cycle is listed from its earliest edge, in the order of that starting edge's key and then of the edge keys in walk order; the node-key start and the first-edge/last-edge direction rule above do not apply. A cycle of two undirected edges is listed from the end with the smaller node key, and a self-edge is a cycle of length 1 listed once. A length of 1 searches self-edges only. An edge with no time is counted as skipped (`missing-time`, once per edge) and is in no cycle; with the rule off no time is read.
 - **Finding.** `payload` is `{ length, nodes, edges }`: the element reference of each node and the reference of each edge in walk order; `evidence` is the edge references in the same order; the count `length` is exact with scope `input`.
 - **Limits.** One step is counted for each edge looked at in the setup, in reading times (with the rule), as a starting edge and in the search; the run checkpoints in bounded batches throughout. One cycle is counted for each cycle listed (with the rule, each cycle that passes it). A run that lists exactly `maxCycles` cycles and meets no other stop is `complete`; the next cycle makes it `partial` with `limit-cycles` (count `lowerBound` 1). Past `maxSteps` it is `partial` with `limit-steps` (count `unknown`). When a length cut and another stop both apply, `notDone` lists both. A count of work left is never exact.
+## Centrality
+
+Three cooperative algorithms rank the nodes of a projection: `degree_centrality`, `betweenness_centrality` and `pagerank` (all version `1.0.0`). Register them together with `CENTRALITY_ALGORITHMS`:
+
+```ts
+import { CENTRALITY_ALGORITHMS, createAlgorithmRegistry, createAnalysisRunner } from '@neburyx-kit/graph-analysis';
+
+const runner = createAnalysisRunner({ registry: createAlgorithmRegistry(CENTRALITY_ALGORITHMS) });
+const result = await runner.run({ algorithm: 'pagerank', version: '1.0.0', projection, settings: { top: 10 } });
+```
+
+Settings are validated before the run; a setting outside its range is refused with `invalid-settings`. Every setting is optional.
+
+| Measure | Setting | Default | Range |
+|---|---|---|---|
+| `degree_centrality` | `rankBy` | `total` | `total`, `in` or `out` |
+| | `top` | all nodes | whole number, at least 1 |
+| `betweenness_centrality` | `directed` | `true` | boolean |
+| | `normalized` | `false` | boolean |
+| | `top` | all nodes | whole number, at least 1 |
+| `pagerank` | `damping` | 0.85 | 0.01 to 0.99 |
+| | `maxIterations` | 100 | 1 to 1000 |
+| | `tolerance` | 1e-9 | 1e-15 to 1e-3 |
+| | `directed` | `true` | boolean |
+| | `top` | all nodes | whole number, at least 1 |
+
+**How the input is read.** Only the shape of the projection is read: no value, time or amount, so no masked or unavailable value is skipped. A node is identified by its whole reference, so two nodes with the same stable ID and different entity types stay apart. Self-loops are dropped and counted nowhere. A directed edge goes from its `from` to its `to`; an undirected edge goes both ways. A folded (aggregate) edge is one edge, and a link built through an intermediary is one edge, each cited by its own reference. Parallel edges count separately for degree, and for PageRank by weight; betweenness collapses repeated arcs between the same ordered pair of nodes, and with `directed: false` collapses every edge between two nodes, in either direction, into one undirected pair. Isolated nodes take part: they are ranked with score 0 for degree and betweenness and hold their share of the mass in PageRank. With `directed: false`, every edge is read as undirected; PageRank then gives every edge an arc each way, so a pair of nodes is weighted by the number of edges between them in either direction. The host supplies one bounded projection from one authorized source; these algorithms read no source and merge nothing across sources.
+
+**What the finding holds.** One finding holds the whole ranking: `payload.ranking` lists `node`, `rank` and `score` (degree rows also list `in`, `out`, `undirected` and `total`, each an exact count within the input), ordered by the published score, highest first, with equal scores ordered by the node's canonical key. `top` keeps the first rows. The payload also names the `measure` and the settings that shape the scores: `rankBy` for degree, `directed` and `normalized` for betweenness, and `directed`, `damping`, `maxIterations` and `tolerance` for PageRank (effective values, defaults applied), with `converged` and `iterations` for PageRank. `top` is not echoed: `ranked` below `nodes` shows it. The evidence is every counted edge (every non-self-loop edge), once each, in canonical order, and the counts are `nodes`, `edges` and `ranked`, each exact within the input. A projection with no counted edge completes with no finding.
+
+**Betweenness.** Shortest paths are unweighted. The raw score of a node is the number of shortest paths between other pairs that pass through it, split over equal paths; the undirected raw score is halved. With `normalized: true` the score is divided by `(n - 1)(n - 2)` for a directed graph and by `(n - 1)(n - 2) / 2` for an undirected one, and a graph of fewer than three nodes scores 0. Path counts are kept as scaled numbers, so a graph with a very large number of equal shortest paths gives finite scores instead of overflowing.
+
+**PageRank.** The scores start uniform and are updated by `score(v) = (1 - damping) / n + damping * (dangling mass / n + the sum over the arcs into v of score(u) * weight(u, v) / out-weight(u))`. The run stops when the largest change in any score is below `tolerance`, which is also checked on the last permitted iteration. If `maxIterations` is reached first, the scores of that iteration are returned with `converged: false`.
+
+**Limits.** Every unit of work is charged to `maxSteps` before it is done, in batches of at most 256 units, with a checkpoint between batches and one after the output is built. A run that cannot be charged is refused with `limit-steps` and returns no finding and no partial scores; cancellation and the deadline are observed at the same checkpoints. The `maxPathLength` and `maxCycles` limits do not apply to these measures.
+
+**Numbers to read with care.** Scores are rounded to 12 decimal places and ordered by the rounded value. Betweenness orders the published scores; it does not guarantee the mathematically exact order for every graph. PageRank scores of a run that did not converge are the scores of the last iteration, not the stationary scores. For any run, the published scores of the full ranking (`top` unset) sum to 1 within the rounding.
 
 ## Testing entry and the contract suite
 
@@ -191,6 +228,10 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 | `FIND_CYCLES_NAME` | The name `findCycles` is registered under |
 | `FIND_CYCLES_VERSION` | The version of `findCycles` |
 | `FindCyclesSettings` | Its settings: `maxLength` and `increasingTime` |
+| `betweennessCentrality` | The betweenness of every node over shortest paths, directed or undirected, optionally normalized, ranked in one finding that cites every counted edge |
+| `pagerank` | The PageRank of every node by power iteration with damping, directed or undirected, ranked in one finding that cites every counted edge and says whether it converged |
+| `CENTRALITY_ALGORITHMS` | The three centrality measures, `degreeCentrality`, `betweennessCentrality` and `pagerank`, in that order, ready for `createAlgorithmRegistry` |
+| `degreeCentrality` | The degree of every node (in, out, undirected, total), ranked, in one finding that cites every counted edge |
 
 ## Testing entry reference
 

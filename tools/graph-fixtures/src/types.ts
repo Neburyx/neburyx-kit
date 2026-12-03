@@ -13,6 +13,23 @@ export interface SharedGroup {
   readonly actors: readonly string[];
 }
 
+/** One node of a centrality answer, by its stable ID in the one source; the degree buckets only for the degree measure. */
+export interface CentralityRow {
+  readonly node: string;
+  readonly score: number;
+  readonly in?: number;
+  readonly out?: number;
+  readonly undirected?: number;
+  readonly total?: number;
+}
+
+/** What one measure gives on a case under the settings named: every node of the case, in rank order. */
+export interface CentralityAnswer {
+  readonly measure: 'degree' | 'betweenness' | 'pagerank';
+  readonly settings: Readonly<Record<string, boolean | number | string>>;
+  readonly rows: readonly CentralityRow[];
+}
+
 /**
  * The answer a scenario was built to have. Every number is written from the scenario's parameters, never read back from the projection beside it.
  * A field a case has nothing to say about is absent.
@@ -27,6 +44,7 @@ export interface Expected {
   readonly skippedValues?: { readonly masked: number; readonly unavailable: number };
   readonly valueCounts?: { readonly masked: number; readonly unavailable: number };
   readonly unmappedNodes?: readonly string[];
+  readonly centrality?: readonly CentralityAnswer[];
   readonly aggregates?: readonly { readonly from: string; readonly memberData: string; readonly memberCount: CountLabel; readonly listed: number }[];
 }
 

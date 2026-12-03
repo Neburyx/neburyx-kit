@@ -57,6 +57,32 @@ describe('the package README', () => {
   });
 });
 
+describe('the centrality documentation', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const names = ['degreeCentrality', 'betweennessCentrality', 'pagerank', 'CENTRALITY_ALGORITHMS'] as const;
+
+  it.each(names)('exports %s from the entry and lists it in the API reference', (name) => {
+    expect(Object.keys(api)).toContain(name);
+    expect(listedNames(readme, '## API reference')).toContain(name);
+  });
+
+  it('registers the three measures in order', () => {
+    expect(api.CENTRALITY_ALGORITHMS).toEqual([api.degreeCentrality, api.betweennessCentrality, api.pagerank]);
+    expect(api.CENTRALITY_ALGORITHMS.map((algorithm) => algorithm.name)).toEqual(['degree_centrality', 'betweenness_centrality', 'pagerank']);
+  });
+
+  it('has a Centrality section that names each measure, its settings, the stopping rule and the numbers to read with care', () => {
+    const section = (readme.split('\n## Centrality')[1] ?? '').split('\n## ')[0] ?? '';
+    for (const word of ['degree_centrality', 'betweenness_centrality', 'pagerank', 'CENTRALITY_ALGORITHMS', 'rankBy', 'normalized', 'damping', 'maxIterations', 'tolerance', 'converged: false', '12 decimal places', 'limit-steps']) {
+      expect(section, word).toContain(word);
+    }
+  });
+
+  it('has a changelog entry', () => {
+    expect(read(join(packageFolder, 'CHANGELOG.md'))).toContain('Centrality measures');
+  });
+});
+
 describe('the package metadata and the repository documents', () => {
   const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
 
