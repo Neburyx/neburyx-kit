@@ -9,6 +9,7 @@ import { rangeHolds } from './range.ts';
 import { rankingHolds } from './ranking.ts';
 import { dependsOnRemoved } from './remainder.ts';
 import type { CheckedText, Judged, RejectedSentence, RemovalReason, Sentence } from './types.ts';
+import { assertStatementChecks, firstRefusal, type StatementCheck } from './statement-check.ts';
 import { holdsVerdict } from './verdict.ts';
 
 /** The longest sentence that is checked, in characters: several checks take time that grows faster than the length. */
@@ -19,6 +20,8 @@ export const citationsHold = (sentence: Sentence, checked: CheckedText): boolean
 export interface JudgeOptions {
   /** True when the sentences are the rows of a table: a number must be on a cited line, whatever the cited elements number, and words for numbers are not read. */
   readonly tableRows?: boolean;
+  /** Checks added to the built-in ones, run in this order for a sentence they kept; each can only remove. */
+  readonly statementChecks?: readonly StatementCheck[];
 }
 
 function removalReasonOf(sentence: Sentence, assembled: CheckedText, countElements: boolean): RemovalReason {
@@ -31,6 +34,8 @@ function removalReasonOf(sentence: Sentence, assembled: CheckedText, countElemen
 
 /** Keeps the sentences that cite real elements, hold only the numbers of the elements they cite and the ids, quoted texts and capitalised words the text holds, and state no verdict, with the keys of the elements taken out of their text; counts each removed sentence once. */
 export function judgeSentences(sentences: readonly Sentence[], input: CheckedText, options: JudgeOptions = {}): Judged {
+  const added = options.statementChecks ?? [];
+  assertStatementChecks(added);
   const assembled = options.tableRows === true ? { ...input, readWordNumbers: false } : input;
   const kept: Sentence[] = [];
   const rejected: RejectedSentence[] = [];
@@ -64,6 +69,13 @@ export function judgeSentences(sentences: readonly Sentence[], input: CheckedTex
     if (failing || dependent !== undefined) {
       remove(original, dependent ?? removalReasonOf(sentence, assembled, options.tableRows !== true));
     } else {
+      const refusal = firstRefusal(added, sentence, assembled);
+      if (refusal !== undefined) {
+        if (refusal === 'key') keysRemoved += 1;
+        if (refusal === 'verdict') verdictFound = true;
+        remove(original, refusal);
+        continue;
+      }
       kept.push(sentence);
       previous = undefined;
       if (clean.stripped) keysStripped += 1;
