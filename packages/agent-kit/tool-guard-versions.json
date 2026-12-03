@@ -1,0 +1,12 @@
+{
+  "note": "The versions of the packages the allowlist suite of the offered tools was last run against. Written only by the update mode of the guard (scripts/update-tool-guard.ts), after the guarded suites passed; never edit it by hand.",
+  "versions": {
+    "deepagents": "1.17.0",
+    "langchain": "1.6.7",
+    "@langchain/core": "1.5.0",
+    "@langchain/langgraph": "1.7.6",
+    "@langchain/langgraph-checkpoint": "1.2.3",
+    "@langchain/langgraph-sdk": "1.17.0",
+    "langsmith": "0.14.2"
+  }
+}

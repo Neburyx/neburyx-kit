@@ -27,6 +27,7 @@ never edited from here.
 
 - **The model runtime** (`packages/llm-runtime`) holds the `TextModel` and `ToolChatModel` ports, the audited call that writes one neutral event per model call, recording and replay, and the conformance cases an adapter must pass, shipped through its `./testing` entry. It takes the sink, the clock and the event IDs from the host.
 - **The provider adapters are `packages/llm-providers`.** The Anthropic, OpenAI-compatible and local-server adapters take their destination and a resolved credential from the host, read no environment variable and no file, send to that destination only and follow no redirect. Tests use its loopback stub and make no live call.
+- **The agent kit** (`packages/agent-kit`) runs one tool-calling turn on deepagents in which the host dispatches every tool, owns the budgets and gets an answer only through one checked final tool. It does not suppress the framework's tracing and touches no `LANGSMITH_` or `LANGCHAIN_` variable; a host runs it under a guard. Its `./testing` entry holds the allowlist helper and the version record helpers.
 - **The contracts are the shared language.** `packages/contracts` defines the shapes the other packages exchange: JSON Schema in `schemas/` is the source,
   the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
   binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.
