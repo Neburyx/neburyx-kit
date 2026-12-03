@@ -1,6 +1,6 @@
 import { MAX_COUNT_VALUE, operationDescriptorSchema, type CountLabel, type OperationDescriptor, parseReadResult, type ReadResult } from '@neburyx-kit/contracts';
 import { describe, expect, it } from 'vitest';
-import { READS, ReadDispatchError, createReadDispatch, createTurnBudget, type ReadDispatchOptions } from './index.ts';
+import { DEFAULT_MAX_PAGES, MAX_PAGES_CEILING, READS, ReadDispatchError, createReadDispatch, createTurnBudget, type ReadDispatchOptions } from './index.ts';
 import { OPERATION, OTHER_OPERATION, coverageOf, estimated, exact, lowerBound, pageOf, scriptedReader, unknown } from '../test-support/read-fixtures.ts';
 
 const ok = (ids: readonly string[], extra: Record<string, unknown> = {}, coverage = coverageOf()) => ({ status: 'ok', ...pageOf(ids, coverage), ...extra });
@@ -122,10 +122,22 @@ describe('pages are bounded and merged honestly', () => {
     expect(() => dispatchOf([], { maxPages })).toThrow('read dispatch refused: invalid-limit at maxPages');
   });
 
-  it('refuses a dispatch built without maxPages', () => {
-    const { maxPages: _omitted, ...rest } = { operations: [OPERATION], reader: scriptedReader([]), budget: createTurnBudget({}), signal: new AbortController().signal, bindings: {}, maxPages: 1 };
-    // @ts-expect-error maxPages is required; the test leaves it out on purpose
-    expect(() => createReadDispatch(rest)).toThrow(expect.objectContaining({ code: 'invalid-limit', path: 'maxPages' }));
+  it('refuses a maxPages past the ceiling and accepts the ceiling', () => {
+    expect(MAX_PAGES_CEILING).toBe(20);
+    expect(() => dispatchOf([], { maxPages: MAX_PAGES_CEILING + 1 })).toThrow(expect.objectContaining({ code: 'invalid-limit', path: 'maxPages' }));
+    expect(() => dispatchOf([], { maxPages: MAX_PAGES_CEILING })).not.toThrow();
+  });
+
+  it('follows at most the default number of pages when maxPages is not set, and labels the count lowerBound', async () => {
+    expect(DEFAULT_MAX_PAGES).toBe(5);
+    const pages = Array.from({ length: 8 }, (_unused, index) => page([`e${index}`], `c${index}`));
+    const { reader, dispatch } = dispatchOf(pages, { maxPages: undefined });
+    const read = await dispatch.readThrough('read_items', { limit: 5 });
+    expect(reader.requests).toHaveLength(DEFAULT_MAX_PAGES);
+    expect(read).toMatchObject({ status: 'ok', continuation: `c${DEFAULT_MAX_PAGES - 1}` });
+    if (read.status !== 'ok') throw new Error('expected an ok read');
+    expect(read.coverage.notRetrieved.quality).not.toBe('exact');
+    expect(['lowerBound', 'unknown']).toContain(read.coverage.notRetrieved.quality);
   });
 
   it('ends ok with the continuation when maxPages is reached and a continuation is left', async () => {
@@ -133,6 +145,15 @@ describe('pages are bounded and merged honestly', () => {
     const read = await dispatch.readThrough('read_items', { limit: 5 });
     expect(reader.requests).toHaveLength(2);
     expect(read).toMatchObject({ status: 'ok', continuation: 'c2' });
+  });
+
+  it('labels an exact notRetrieved lowerBound when maxPages ends a single-page read with a continuation left', async () => {
+    const exactRest = page(['a'], 'c1', coverageOf({ notRetrieved: exact(40, 'not-retrieved') }));
+    const read = await dispatchOf([exactRest], { maxPages: 1 }).dispatch.readThrough('read_items', { limit: 5 });
+    expect(parseReadResult(read).ok).toBe(true);
+    if (read.status !== 'ok') throw new Error(`expected an ok read: ${JSON.stringify(read)}`);
+    expect(read.continuation).toBe('c1');
+    expect(read.coverage.notRetrieved).toMatchObject({ quality: 'lowerBound', value: 40 });
   });
 
   it('passes a single page through as it came', async () => {

@@ -1,4 +1,4 @@
-import { createOperationRegistry, parseReadResult, parseToolDescriptor, type OperationDescriptor, type OperationRegistry, type ReadRequest, type ReadResult, type Reader, type ToolResult } from '@neburyx-kit/contracts';
+import { createOperationRegistry, type Coverage, parseReadResult, parseToolDescriptor, type OperationDescriptor, type OperationRegistry, type ReadRequest, type ReadResult, type Reader, type ToolResult } from '@neburyx-kit/contracts';
 import type { ZodObject, ZodRawShape } from 'zod';
 import type { Budget } from './budget.ts';
 import { mergeCoverage } from './coverage-merge.ts';
@@ -6,6 +6,10 @@ import { firstOpenNode } from './open-parameters.ts';
 import type { ToolImplementation } from './tool-set.ts';
 
 export const READS = 'reads';
+/** How many pages one read follows when the host sets no `maxPages`: a starting figure. */
+export const DEFAULT_MAX_PAGES = 5;
+/** The most pages one read may follow: a host may lower `maxPages`, never raise it past this. A starting figure. */
+export const MAX_PAGES_CEILING = 20;
 export const NO_BINDING_CODE = 'no-binding';
 export const NO_OPERATION_CODE = 'no-operation';
 export const BUDGET_CODE = 'budget';
@@ -42,8 +46,8 @@ export interface ReadDispatchOptions {
   readonly signal: AbortSignal;
   /** Read tool name to its operation, fixed by the host. */
   readonly bindings: Readonly<Record<string, ReadBinding>>;
-  /** How many pages one read may follow: a whole number of at least 1. */
-  readonly maxPages: number;
+  /** How many pages one read may follow: a whole number from 1 to `MAX_PAGES_CEILING`. Defaults to `DEFAULT_MAX_PAGES`. */
+  readonly maxPages?: number;
   readonly pageSize?: number;
   readonly deadlineMs?: number;
 }
@@ -92,22 +96,31 @@ function resolve(binding: ReadBinding, operations: readonly OperationDescriptor[
 }
 
 function checkLimits(options: ReadDispatchOptions): void {
-  const limits: readonly (readonly [string, number | undefined])[] = [['maxPages', options.maxPages], ['pageSize', options.pageSize], ['deadlineMs', options.deadlineMs]];
+  const limits: readonly (readonly [string, number | undefined])[] = [['pageSize', options.pageSize], ['deadlineMs', options.deadlineMs]];
   for (const [name, limit] of limits) {
-    if (limit !== undefined || name === 'maxPages') if (!isWhole(limit)) throw new ReadDispatchError('invalid-limit', '', name);
+    if (limit !== undefined && !isWhole(limit)) throw new ReadDispatchError('invalid-limit', '', name);
   }
+  const { maxPages } = options;
+  if (maxPages !== undefined && (!isWhole(maxPages) || maxPages > MAX_PAGES_CEILING)) throw new ReadDispatchError('invalid-limit', '', 'maxPages');
 }
 
-/** The merged result of the pages read so far: a single page as it came, several with their coverage merged and their elements in order. */
-function merged(pages: readonly Page[], end: { readonly notRead?: Extract<ReadResult, { status: 'partial' }>['notRead']; readonly continuation?: string }): ReadResult {
+/** A read the page limit stopped with more left cannot report an exact count of what is left: it becomes a lower bound of the same value. */
+function limitedCoverage(coverage: Coverage, limited: boolean): Coverage {
+  const { notRetrieved } = coverage;
+  if (!limited || notRetrieved.quality !== 'exact') return coverage;
+  return { ...coverage, notRetrieved: { ...notRetrieved, quality: 'lowerBound' } };
+}
+
+/** The merged result of the pages read so far: a single page as it came (unless the page limit stopped it with more left), several with their coverage merged and their elements in order. */
+function merged(pages: readonly Page[], end: { readonly notRead?: Extract<ReadResult, { status: 'partial' }>['notRead']; readonly continuation?: string; readonly limited?: boolean }): ReadResult {
   const [only] = pages;
   const last = pages[pages.length - 1];
   if (only === undefined || last === undefined) throw new Error('no page to return');
-  const shared = pages.length === 1 && end.notRead === undefined && end.continuation === last.continuation ? only : undefined;
+  const shared = pages.length === 1 && end.notRead === undefined && end.limited !== true && end.continuation === last.continuation ? only : undefined;
   if (shared !== undefined) return shared;
   const body = {
     elements: pages.flatMap((page) => page.elements),
-    coverage: mergeCoverage(pages.map((page) => page.coverage)),
+    coverage: limitedCoverage(mergeCoverage(pages.map((page) => page.coverage)), end.limited === true),
     ...(end.continuation === undefined ? {} : { continuation: end.continuation }),
     ...(pages.length === 1 && only.data !== undefined ? { data: only.data } : {}),
   };
@@ -156,7 +169,7 @@ export function createReadDispatch(options: ReadDispatchOptions): ReadDispatch {
       if (firstPage !== undefined && page.coverage.scope !== firstPage.coverage.scope) return stopped(pages, SCOPE_CHANGED_CODE, resumeFrom);
       pages.push(page);
       if (page.status === 'partial') return merged(pages, { notRead: page.notRead, ...(page.continuation === undefined ? {} : { continuation: page.continuation }) });
-      if (page.continuation === undefined || pages.length >= options.maxPages || page.coverage.uncounted > 0) return merged(pages, { ...(page.continuation === undefined ? {} : { continuation: page.continuation }) });
+      if (page.continuation === undefined || pages.length >= (options.maxPages ?? DEFAULT_MAX_PAGES) || page.coverage.uncounted > 0) return merged(pages, { ...(page.continuation === undefined ? {} : { continuation: page.continuation, ...(page.coverage.uncounted === 0 && pages.length >= (options.maxPages ?? DEFAULT_MAX_PAGES) ? { limited: true } : {}) }) });
       resumeFrom = page.continuation;
       const following = registry.check(request(resumeFrom));
       if (!following.ok) return stopped(pages, following.code, resumeFrom);

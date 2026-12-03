@@ -58,7 +58,7 @@ strict or does not name the same properties: a tool takes typed values only.
 ## The read dispatch
 
 `createReadDispatch(options)` is the host's typed dispatch for read tools, built for one turn. The host gives it the operations it registered (`OperationDescriptor`s of `@neburyx-kit/contracts`), its `Reader` (the host's gate),
-the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operations, `maxPages` and optional `pageSize` and `deadlineMs`. It opens no connection and reads no file.
+the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operations, optional `maxPages`, `pageSize` and `deadlineMs`. It opens no connection and reads no file.
 
 - **The host fixes the operation.** A binding is `{ operation, version? }` and is resolved when the dispatch is built: a name or version that is not registered leaves the tool without an operation (`readThrough` answers
   `refused` with `no-operation`, and `tool()` builds nothing); no version over several registered versions throws `ReadDispatchError` (`ambiguous-version`). A request is made of the binding, the parameters a tool produced and the
@@ -68,7 +68,7 @@ the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operat
   makes the dispatch throw `ReadDispatchError` (`open-parameters`, the operation and the path), so a field the schema does not name is refused before the reader is called, whatever it is called.
 - **Every read is charged.** One unit of the dimension `READS` is spent from the budget before each request to the reader. A refused spend ends the read: `refused` with `budget` when no page was read, otherwise `partial` with
   the pages read, their coverage, `notRead: [{ code: 'budget' }]` and the `continuation` that requested the page not read.
-- **Pages are bounded and merged honestly.** `maxPages` (a whole number of at least 1, required) is how many pages one read follows. A read that ends with a continuation left is `ok` with it. The pages of one continuation chain
+- **Pages are bounded and merged honestly.** `maxPages` (a whole number from 1 to 20, default 5; both are starting figures, and a host may lower it but never raise it past 20) is how many pages one read follows, and a read stopped by it labels what is left `lowerBound` or `unknown`, never exact. A read that ends with a continuation left is `ok` with it. The pages of one continuation chain
   must be disjoint: a `Reader` must not return an element or relationship twice across them, or the sums below overstate. A continuation can come from a model's arguments (`toContinuation`), so a `Reader` must refuse one it did not issue for that operation and those parameters. Merged coverage keeps the pages' scope: `retrieved` is summed and takes the weakest quality that stays
   true (all `exact` is `exact`; `exact` with `lowerBound`, `lowerBound`; `exact` with `estimated`, `estimated`; `lowerBound` with `estimated` or any `unknown`, `unknown`; past the contract's ceiling `lowerBound` at the ceiling, or
   `unknown` when an estimate is in the sum); `notRetrieved` is the last page's value as a `lowerBound` (`unknown` when that page only estimated it); `uncounted` is the last page's, because the read stops following pages at one
@@ -148,6 +148,8 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `ReadDispatchError` | Thrown when the dispatch is built with a schema left open, an ambiguous version or an invalid limit |
 | `ReadDispatchErrorCode` | `open-parameters`, `ambiguous-version` or `invalid-limit` |
 | `READS` | The budget dimension spent before each request to the reader |
+| `DEFAULT_MAX_PAGES` | How many pages one read follows when the host sets no `maxPages` (5, a starting figure) |
+| `MAX_PAGES_CEILING` | The most pages one read may follow (20, a starting figure); a host may lower `maxPages`, never raise it past this |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
