@@ -7,8 +7,8 @@ const FORBIDDEN = /from\s+['"](?:node:(?:fs|fs\/promises|net|http|https|http2|tl
 const folder = fileURLToPath(new URL('./testing/', import.meta.url));
 
 describe('the testing entry', () => {
-  it('exports the allowlist helper, the known removed tools, the stub-model helpers, the no-egress turn with its reset and flush, and the pure functions of the version record', () => {
-    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'awaitAllCallbacks', 'fakeModel', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'resetTracingGuardForTest', 'runNoTracingEgressTurn', 'toolListFailures', 'updateRecord']);
+  it('exports the allowlist helper, the known removed tools, the stub-model helpers, the no-egress turn with its reset and flush, the pure functions of the version record and the tool contract harness', () => {
+    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'awaitAllCallbacks', 'fakeModel', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'resetTracingGuardForTest', 'runNoTracingEgressTurn', 'toolContractFailures', 'toolListFailures', 'updateRecord']);
   });
 
   it('is shipped code: no file under src/testing imports a network, file or process module or a test runner', () => {

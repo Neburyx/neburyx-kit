@@ -33,6 +33,28 @@ The framework (LangChain and LangSmith) sends a trace of a run (the question, th
 `createDescriptorRegistry()` is an in-memory registry of tool descriptors. `register(input)` parses the value with the contract of `@neburyx-kit/contracts` (kinds `read`, `analysis` and `screening`), refuses what the
 contract refuses and a second descriptor under a name already held, and holds the rest by name. It holds no implementation.
 
+## The tool set
+
+`createToolSet(options)` is the host's object for the tools a turn offers. A tool is a `ToolImplementation`: a contract descriptor (parsed on registration, any kind), the description the model reads, the strict Zod schema of its
+arguments and `run`, which returns a contract `ToolResult`. A tool is refused when its descriptor fails the contract, when the input schema is not a closed object (`additionalProperties: false`) or when the Zod schema is not
+strict or does not name the same properties: a tool takes typed values only.
+
+- **Dispatch ID and name.** Every tool gets a dispatch ID of its own (`tool-1`, `tool-2`, or one the host supplies that does not look like a tool name and is not in use). The model sees and asks for the offered name, never the ID.
+  `offers()` gives the `ToolOffer`s and `dispatch` is the `ToolDispatch` that runs them. A request for a name the set does not offer goes to the host's `fallback`, or the model reads `UNKNOWN_TOOL_TEXT`.
+- **Results are checked.** Arguments are checked against the Zod schema, and a result must parse as a contract result and meet the descriptor's output schema; otherwise the model reads a `failed` result with the code
+  `invalid-arguments`, `invalid-result` or `output-mismatch`. An error a tool throws is thrown from `runAgent` as it was.
+- **Starter and host tools.** `addStarter` registers a tool as shipped and `addHost` adds the host's own beside them. Names never shadow the host's: when a host tool or a name in `reserved` (the host's configured intents) has the
+  name of a starter tool, the starter tool is omitted (default) or, with `onCollision: 'alias'`, offered as `<name>_starter`, `<name>_starter_2` up to `_9`, the first that collides with nothing; with none it is omitted. A request
+  for the shared name never reaches the starter tool.
+- **Replace, wrap, drop.** `replace(name, tool)` swaps the implementation of a starter tool when the replacement keeps the name, kind and both schemas and does not lower the version (`schema-changed` and the codes of
+  `checkVersionChange` otherwise). `wrap(name, wrapper)` puts a wrapper in front of the tool: it gets the arguments, the control and the inner run, and may refuse, limit or log; a later wrapper runs outside an earlier one, and
+  wrappers stay when the tool is replaced. `drop(name)` removes the tool. These three refuse a name the set does not hold (`not-held`) and change nothing then.
+- **Versions.** A descriptor version is a Semantic Versioning version. `checkVersionChange(previous, next)` returns `name-changed`, `kind-changed`, `major-required` (a changed input or output schema needs a higher major
+  version) or `version-lowered`.
+- **The contract harness.** `toolContractFailures(tool, { descriptor, valid, invalid })` from `@neburyx-kit/agent-kit/testing` runs a tool, starter or replacement, through the cases of the tool it stands for and lists each failure.
+- **The catalogue check.** `catalogueFailures(descriptors, { expected, lookupNames })` lists an `answer` tool, a lookup (by `lookupNames`, or by default a name with `lookup` as an underscore-separated part), a duplicate name
+  and, with `expected`, each missing or extra name.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -81,6 +103,23 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `RunBudget` | A budget that also begins a turn budget |
 | `BudgetLimits` | Integer limits by dimension name |
 | `SpendResult` | A spend accepted, or refused by the turn's limit, the run's limit or an invalid spend |
+| `createToolSet` | An empty set of tools: register, replace, wrap, drop, offer and dispatch |
+| `ToolSet` | The set: `addStarter`, `addHost`, `replace`, `wrap`, `drop`, `offers`, `entries` and `dispatch` |
+| `ToolSetOptions` | The set's `render`, `fallback` and `reserved` names |
+| `ToolImplementation` | A tool: descriptor, description, strict Zod schema and `run` |
+| `ToolRun` | The function that runs a tool with arguments and the control and returns a contract result |
+| `ToolWrapper` | A function that runs in front of a tool with the inner run |
+| `AddOptions` | A host-supplied dispatch ID |
+| `StarterOptions` | A host-supplied dispatch ID and the collision choice |
+| `CollisionChoice` | `omit` or `alias` |
+| `ToolEntry` | A held tool: dispatch ID, origin, descriptor name and offered name |
+| `SetResult` | A change made, or the issues that refused it |
+| `UNKNOWN_TOOL_TEXT` | What the model reads for a name the set does not offer and no fallback answers |
+| `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
+| `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
+| `CatalogueFailure` | One failure of the catalogue check |
+| `CatalogueFailureCode` | `answer-tool`, `lookup-tool`, `duplicate-name`, `missing` or `unexpected` |
+| `CatalogueOptions` | The expected names and the lookup names |
 | `createCheckedAnswer` | Makes the checked answer tool from the host's `check` |
 | `CheckedAnswer` | The tool: `handle` for the final tool's requests and `value` for the accepted answer |
 | `AnswerCheck` | The host's verdict: an accepted value or the sentence the model reads |
@@ -109,6 +148,10 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `pinProblems` | The direct guarded dependencies of a package file that are missing or not an exact version |
 | `lockVersions` | The resolved versions of each package in the packages block of a lockfile |
 | `updateRecord` | Writes the record from the lockfile only when each guarded package resolves to one version and the guarded suites passed |
+| `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
+| `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
+| `ContractFailure` | One failure: a code and the case or issue it concerns |
+| `ContractFailureCode` | The codes the harness uses |
 
 The record is `tool-guard-versions.json` in the package folder. `pnpm --filter @neburyx-kit/agent-kit update:tool-guard` runs the guarded suites and, only if they pass, writes it; set
 `AGENT_KIT_UPDATE_TOOL_GUARD=1` to skip the checks that compare the record with the tree while it is being updated.

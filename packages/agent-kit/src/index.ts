@@ -12,3 +12,8 @@ export { AUDITED_PROFILE_KEY, DEFAULT_TOOL_NAMES, PROFILE_KEYS, registerProfiles
 export { applyTracingSetting, clearTracingVariables, isTracingVariable, readTracingOptIn, tracingNotice } from './framework-guard.ts';
 export type { TracingOutcome } from './framework-guard.ts';
 export { SUPERSEDED_TEXT } from './request-fit.ts';
+export { catalogueFailures } from './catalogue.ts';
+export type { CatalogueFailure, CatalogueFailureCode, CatalogueOptions } from './catalogue.ts';
+export { createToolSet, UNKNOWN_TOOL_TEXT } from './tool-set.ts';
+export type { AddOptions, CollisionChoice, SetResult, StarterOptions, ToolEntry, ToolImplementation, ToolRun, ToolSet, ToolSetOptions, ToolWrapper } from './tool-set.ts';
+export { checkVersionChange } from './version-change.ts';

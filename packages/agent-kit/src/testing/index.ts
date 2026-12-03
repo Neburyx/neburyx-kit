@@ -8,3 +8,5 @@ export { runNoTracingEgressTurn } from './egress.ts';
 export type { EgressOptions, EgressRecord } from './egress.ts';
 export { resetTracingGuardForTest } from '../framework-guard.ts';
 export { awaitAllCallbacks } from '@langchain/core/callbacks/promises';
+export { toolContractFailures } from './contract-harness.ts';
+export type { ContractCases, ContractFailure, ContractFailureCode } from './contract-harness.ts';
