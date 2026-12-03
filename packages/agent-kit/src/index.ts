@@ -17,3 +17,5 @@ export type { CatalogueFailure, CatalogueFailureCode, CatalogueOptions } from '.
 export { createToolSet, UNKNOWN_TOOL_TEXT } from './tool-set.ts';
 export type { AddOptions, CollisionChoice, SetResult, StarterOptions, ToolEntry, ToolImplementation, ToolRun, ToolSet, ToolSetOptions, ToolWrapper } from './tool-set.ts';
 export { checkVersionChange } from './version-change.ts';
+export { READS, ReadDispatchError, createReadDispatch } from './read-dispatch.ts';
+export type { ReadBinding, ReadDispatch, ReadDispatchErrorCode, ReadDispatchOptions, ReadOptions, ReadToolSpec } from './read-dispatch.ts';

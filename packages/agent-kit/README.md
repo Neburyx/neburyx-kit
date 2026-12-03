@@ -55,6 +55,30 @@ strict or does not name the same properties: a tool takes typed values only.
 - **The catalogue check.** `catalogueFailures(descriptors, { expected, lookupNames })` lists an `answer` tool, a lookup (by `lookupNames`, or by default a name with `lookup` as an underscore-separated part), a duplicate name
   and, with `expected`, each missing or extra name.
 
+## The read dispatch
+
+`createReadDispatch(options)` is the host's typed dispatch for read tools, built for one turn. The host gives it the operations it registered (`OperationDescriptor`s of `@neburyx-kit/contracts`), its `Reader` (the host's gate),
+the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operations, `maxPages` and optional `pageSize` and `deadlineMs`. It opens no connection and reads no file.
+
+- **The host fixes the operation.** A binding is `{ operation, version? }` and is resolved when the dispatch is built: a name or version that is not registered leaves the tool without an operation (`readThrough` answers
+  `refused` with `no-operation`, and `tool()` builds nothing); no version over several registered versions throws `ReadDispatchError` (`ambiguous-version`). A request is made of the binding, the parameters a tool produced and the
+  host's limits; the model's text never names an operation, and a parameters object that names one is refused like any field the schema does not hold.
+- **Typed parameters, closed.** Parameters are checked with the operation registry of the contracts before any read, without conversion (a string where a number is asked is refused): `invalid-parameters`, or `invalid-request`
+  for a request that is malformed (`parameters` not an object, an empty `continuation`). A bound operation whose parameter schema has a node that can hold an object and is not closed (`additionalProperties: false`), at any depth,
+  makes the dispatch throw `ReadDispatchError` (`open-parameters`, the operation and the path), so a field the schema does not name is refused before the reader is called, whatever it is called.
+- **Every read is charged.** One unit of the dimension `READS` is spent from the budget before each request to the reader. A refused spend ends the read: `refused` with `budget` when no page was read, otherwise `partial` with
+  the pages read, their coverage, `notRead: [{ code: 'budget' }]` and the `continuation` that requested the page not read.
+- **Pages are bounded and merged honestly.** `maxPages` (a whole number of at least 1, required) is how many pages one read follows. A read that ends with a continuation left is `ok` with it. The pages of one continuation chain
+  must be disjoint: a `Reader` must not return an element or relationship twice across them, or the sums below overstate. A continuation can come from a model's arguments (`toContinuation`), so a `Reader` must refuse one it did not issue for that operation and those parameters. Merged coverage keeps the pages' scope: `retrieved` is summed and takes the weakest quality that stays
+  true (all `exact` is `exact`; `exact` with `lowerBound`, `lowerBound`; `exact` with `estimated`, `estimated`; `lowerBound` with `estimated` or any `unknown`, `unknown`; past the contract's ceiling `lowerBound` at the ceiling, or
+  `unknown` when an estimate is in the sum); `notRetrieved` is the last page's value as a `lowerBound` (`unknown` when that page only estimated it); `uncounted` is the last page's, because the read stops following pages at one
+  that has any. Pages whose coverage scope changes stop the read `partial` with `coverage-scope-changed`. A single page is returned as it came. `data` is kept only for a single page.
+- **What the reader returns is checked.** Every page is parsed with `parseReadResult`. A first page that is `refused` or `failed` is the result; a first page that breaks the contract is `failed` (`invalid-read-result`). A later page
+  that is `refused`, `failed` or broken stops the read `partial` with the earlier pages and the continuation that requested it; a later `partial` page is merged with its own `notRead` and `continuation`. A reader that rejects,
+  an abort included, rejects out of `readThrough`.
+- **A read tool from a spec.** `dispatch.tool(spec)` gives a `ToolImplementation` (see the tool set) for a `ReadToolSpec` (descriptor, description, argument schema, `toParameters`, optional `toContinuation`, `toResult`), or
+  `undefined` when its tool has no matching operation, so the host adds it with `addStarter` only when it can serve it. A `refused` or `failed` read is the same tool result and `toResult` is not called.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -115,6 +139,15 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `ToolEntry` | A held tool: dispatch ID, origin, descriptor name and offered name |
 | `SetResult` | A change made, or the issues that refused it |
 | `UNKNOWN_TOOL_TEXT` | What the model reads for a name the set does not offer and no fallback answers |
+| `createReadDispatch` | Builds the typed read dispatch of one turn: bindings, parameter checks, charged reads, bounded pages and honest merges |
+| `ReadDispatch` | The dispatch: `readThrough` and `tool` |
+| `ReadDispatchOptions` | The operations, reader, budget, signal, bindings, `maxPages` and the host's limits |
+| `ReadBinding` | The operation, and optionally its version, a read tool is bound to |
+| `ReadOptions` | The continuation to resume a read from |
+| `ReadToolSpec` | What builds a read tool: descriptor, description, argument schema, `toParameters`, `toContinuation` and `toResult` |
+| `ReadDispatchError` | Thrown when the dispatch is built with a schema left open, an ambiguous version or an invalid limit |
+| `ReadDispatchErrorCode` | `open-parameters`, `ambiguous-version` or `invalid-limit` |
+| `READS` | The budget dimension spent before each request to the reader |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
@@ -148,6 +181,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `pinProblems` | The direct guarded dependencies of a package file that are missing or not an exact version |
 | `lockVersions` | The resolved versions of each package in the packages block of a lockfile |
 | `updateRecord` | Writes the record from the lockfile only when each guarded package resolves to one version and the guarded suites passed |
+| `createMemoryReader` | A `Reader` that serves named operations from pages a test gives it, with continuations and a log of the requests |
+| `MemoryReader` | The in-memory reader: a `Reader` with the `log` of requests served |
+| `MemoryOperation` | A function from parameters to an outcome |
+| `MemoryOutcome` | The pages an operation gives, or a refusal or failure to return as it is |
+| `MemoryPage` | One page: elements, coverage and optional data |
 | `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |

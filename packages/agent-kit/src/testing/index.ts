@@ -10,3 +10,5 @@ export { resetTracingGuardForTest } from '../framework-guard.ts';
 export { awaitAllCallbacks } from '@langchain/core/callbacks/promises';
 export { toolContractFailures } from './contract-harness.ts';
 export type { ContractCases, ContractFailure, ContractFailureCode } from './contract-harness.ts';
+export { createMemoryReader } from './memory-reader.ts';
+export type { MemoryOperation, MemoryOutcome, MemoryPage, MemoryReader } from './memory-reader.ts';
