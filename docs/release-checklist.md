@@ -21,15 +21,15 @@ It exits `3` once, at the review pause: that is expected. The install check and 
 | 1 | Tree checks | `pnpm install --frozen-lockfile` then `pnpm check:licences` (the runner runs both) | exit 0 |
 | 2 | Pack | the runner calls `pnpm pack:package` and records the SHA-256 of the tarball | exit 0, one tarball |
 | 3 | History scan | the runner makes a mirror that holds only the candidate branch and runs the private history scan with its library profile on the commit to be tagged | exit 0 |
-| 4 | Archive check | the runner runs the private archive check on the tarball with its SHA-256 | exit 0, same SHA-256 printed |
-| 5 | Licence archive check | the runner runs `pnpm check:licences --archive <tarball>` | exit 0, same SHA-256 printed |
+| 4 | Archive check | the runner runs the private archive check on the tarball with its SHA-256 | exit 0; the SHA-256 it printed is recorded and must equal the one in step 2 |
+| 5 | Licence archive check | the runner runs `pnpm check:licences --archive <tarball>` | exit 0; the SHA-256 it inspected is recorded in `record.json` and must equal the one in step 2 |
 | 6 | Review pause | the runner exits `3` and saves the verified tarball and commit | exit 3 |
-| 7 | Read the tarball | list the members (`tar -tzf <tarball>`) and read the packing inputs (`dist`, `schemas`, the documents) for a renamed copy of plain JavaScript or CSS from an excepted package, which no check can detect; write the review file | the review file says `clean` |
+| 7 | Read the tarball | list the members (`tar -tzf <tarball>`) and read the packing inputs (`dist`, `schemas`, the documents) for a renamed copy of plain JavaScript or CSS from an excepted package (the packages in `config/licence-exceptions.txt`), which no check can detect; write the review file | the review file says `clean` |
 | 8 | Local tag, tag scan, delete | `resume` creates a disposable annotated tag on the commit, runs the private tag scan on it and deletes it | exit 0, no tag left |
 | 9 | Empty-workspace install | `pnpm check:install --artifact <sha256>=<tarball> --kit-lockfile pnpm-lock.yaml --suite <package name>` with the same tarball and SHA-256 | exit 0; no `@neburyx/*` package; the suite passes from the installed tarball |
 | 10 | Evidence | by hand (below) | the three results are recorded |
 
-Run the runner:
+Before the first run, create the branch the runner scans at the commit to be released (for example `git branch -f <branch> HEAD`) and keep the tree clean. The packed `package.json` drops `private`; that is expected. Run the runner:
 
 ```bash
 pnpm release:rehearse run --hooks <private hooks folder> --package packages/contracts --schemas schemas \
@@ -51,7 +51,7 @@ pnpm release:rehearse resume --state <the same folder> --review <review file>
 A tarball that changes after it was hashed, a review for another digest, a tag name that already exists, a dirty tree or a branch that is not at the
 commit stops the run before the tag exists. The run never pushes, never updates a remote and never publishes.
 
-The tarball path and its SHA-256 are in `state.json` in the state folder, and each step's exit code is in `record.json`; step 9 uses exactly those two values.
+The tarball path and its SHA-256 are in `state.json` in the state folder, and each step's exit code is in `record.json`; step 9 uses exactly those two values: `--artifact <sha256>=<tarball path>`. The runner prints the SHA-256 at the history scan and archive check; the pack and licence archive digests are read from `record.json`.
 
 ### Evidence (step 10)
 
