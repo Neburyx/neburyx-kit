@@ -43,6 +43,12 @@ describe('the answers the projection is known to give, held against the library'
     expect(moved.findings.map((finding) => ids([finding.payload['node']])[0]).sort()).toEqual(['a2', 'a3']);
   });
 
+  it('ranks the best connected nodes by degree, three links each for the ring actors and the hub', async () => {
+    const result = await runner.run({ algorithm: 'degree_centrality', version: '1.0.0', settings: { top: 4 }, projection: buildProjection() });
+    const ranking = result.findings[0]?.payload['ranking'];
+    expect(Array.isArray(ranking) ? ranking.map((row: { node: unknown }) => ids([row.node])[0]).sort() : []).toEqual(['a1', 'a2', 'a3', 'h1']);
+  });
+
   it('has two communities of five that keep the ring with its identifiers apart from the hub with its senders', async () => {
     const result = await runner.run({ algorithm: 'louvain_communities', version: '1.0.0', settings: { seed: 0 }, projection: buildProjection() });
     const summary = result.findings.find((finding) => finding.payload['measure'] === 'louvain');

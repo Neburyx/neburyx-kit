@@ -43,7 +43,7 @@ const SESSION = [
   line(request(4, 'tools/call', { name: 'shared_identifiers', arguments: {} })),
 ];
 
-const parse = (lines: readonly string[]) => lines.map((text) => JSON.parse(text) as { id: unknown; result?: Record<string, unknown>; error?: { code: number } }); // the lines are replies of the server
+const parse = (lines: readonly string[]) => lines.map((text) => JSON.parse(text) as { id: unknown; result?: Record<string, unknown>; error?: { code: number } }); // the lines are replies of the server // the shape of what the server wrote, checked by the assertions that follow
 
 /** What a fresh function-level server answers to the same session, for comparison. */
 async function expectedReplies() {
@@ -64,7 +64,7 @@ describe('the entry as a process', () => {
     expect(replies.map((reply) => reply.id)).toEqual([1, 2, 3, 4]);
     const expected = await expectedReplies();
     expect(replies[1]).toEqual(expected.list);
-    expect((replies[1]?.result?.['tools'] as { name: string }[]).map((tool) => tool.name)).toEqual(['search_entities', 'shared_identifiers', 'find_cycles', 'flow_summary', 'rank_and_group']);
+    expect((replies[1]?.result?.['tools'] as { name: string }[]).map((tool) => tool.name)).toEqual(['search_entities', 'shared_identifiers', 'find_cycles', 'flow_summary', 'rank_and_group']); // the shape of what the server wrote, checked by the assertions that follow
     expect(replies[2]).toEqual(expected.read);
     expect(replies[3]).toEqual(expected.shared);
     for (const reply of replies.slice(2)) expect(reply.result).toMatchObject({ isError: false });
@@ -92,8 +92,25 @@ describe('the entry as a process', () => {
   });
 
   it('exits 0 with no output when started through the package script with its input closed', async () => {
-    const outcome = await run([], MINIMAL, ['pnpm', '--silent', '--filter', '@neburyx-kit/example-mcp-server', 'start'], PACKAGE);
+    const outcome = await run([], { ...MINIMAL, HOME: process.env['HOME'] ?? '' }, ['pnpm', '--silent', '--filter', '@neburyx-kit/example-mcp-server', 'start'], PACKAGE);
     expect(outcome).toEqual({ lines: [], stderr: '', code: 0 });
+  });
+});
+
+describe('a client that closes its end early', () => {
+  it('ends quietly with exit code 0 and nothing on standard error', async () => {
+    const outcome = await new Promise<{ stderr: string; code: number | null }>((resolve, reject) => {
+      const child = spawn(process.execPath, [ENTRY], { env: MINIMAL, stdio: ['pipe', 'pipe', 'pipe'] });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', (text: string) => (stderr += text));
+      child.on('error', reject);
+      child.on('close', (code) => resolve({ stderr, code }));
+      child.stdout.destroy();
+      child.stdin.on('error', () => undefined);
+      for (const text of SESSION) child.stdin.write(text);
+      setTimeout(() => child.stdin.end(), 200);
+    });
+    expect(outcome).toEqual({ stderr: '', code: 0 });
   });
 });
 

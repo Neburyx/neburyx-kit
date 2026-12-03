@@ -54,8 +54,8 @@ describe('a valid search', () => {
     const host = await started({ reader });
     const reply = await callRead(host, { property: 'alpha', value: 'blue' });
     const fresh = createHost();
-    const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name: 'search_entities', args: { property: 'alpha', value: 'blue' } }, control())) as unknown;
-    const result = reply?.result as { content: { type: string; text: string }[]; structuredContent: { status: string; output: { nodes: unknown[] }; citations: unknown[]; coverage: unknown }; isError: boolean };
+    const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name: 'search_entities', args: { property: 'alpha', value: 'blue' } }, control())) as unknown; // the shape of what the server wrote, checked by the assertions that follow
+    const result = reply?.result as { content: { type: string; text: string }[]; structuredContent: { status: string; output: { nodes: unknown[] }; citations: unknown[]; coverage: unknown }; isError: boolean }; // the shape of what the server wrote, checked by the assertions that follow
     expect(result.isError).toBe(false);
     expect(result.structuredContent).toEqual(direct);
     expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(result.structuredContent) }]);
@@ -72,7 +72,7 @@ describe('a valid search', () => {
 
   it('keeps a result with nothing found honest: ok, no node, and a coverage citation', async () => {
     const host = await started();
-    const result = (await callRead(host, { property: 'alpha', value: 'green' }))?.result as { structuredContent: { status: string; output: { nodes: unknown[] }; citations: { kind: string }[] }; isError: boolean };
+    const result = (await callRead(host, { property: 'alpha', value: 'green' }))?.result as { structuredContent: { status: string; output: { nodes: unknown[] }; citations: { kind: string }[] }; isError: boolean }; // the shape of what the server wrote, checked by the assertions that follow
     expect(result.isError).toBe(false);
     expect(result.structuredContent.output.nodes).toEqual([]);
     expect(result.structuredContent.citations.map((citation) => citation.kind)).toContain('coverage');
@@ -90,8 +90,8 @@ describe('a read that does not finish or does not happen', () => {
     const reader = createMemoryReader({ [SEARCH_ENTITIES]: () => ({ pages }) });
     const host = await started({ reader });
     const direct = createHost({ reader: createMemoryReader({ [SEARCH_ENTITIES]: () => ({ pages }) }) });
-    const expected = JSON.parse(await direct.toolSet.dispatch({ callId: 'x', name: 'search_entities', args: { property: 'alpha', value: 'red' } }, control())) as { status: string; omitted: unknown[]; coverage: { retrieved: { quality: string } } };
-    const result = (await callRead(host, { property: 'alpha', value: 'red' }))?.result as { structuredContent: typeof expected; isError: boolean };
+    const expected = JSON.parse(await direct.toolSet.dispatch({ callId: 'x', name: 'search_entities', args: { property: 'alpha', value: 'red' } }, control())) as { status: string; omitted: unknown[]; coverage: { retrieved: { quality: string } } }; // the shape of what the server wrote, checked by the assertions that follow
+    const result = (await callRead(host, { property: 'alpha', value: 'red' }))?.result as { structuredContent: typeof expected; isError: boolean }; // the shape of what the server wrote, checked by the assertions that follow
     expect(result.isError).toBe(false);
     expect(result.structuredContent).toEqual(expected);
     expect(result.structuredContent.status).toBe('partial');

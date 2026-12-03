@@ -36,13 +36,13 @@ A `tools/call` answers `{ content: [{ type: "text", text }], structuredContent, 
 
 ## The protocol it speaks, and why it has no SDK
 
-It speaks the lifecycle (`initialize`, the `initialized` notification, `ping`) and two methods (`tools/list`, `tools/call`) of protocol versions `2025-11-25` and `2025-06-18`, as newline-delimited JSON-RPC 2.0 on standard input and output. The list is not paged (a `cursor` is refused), no `outputSchema` is listed (`structuredContent` is the whole result envelope, not the tool's `output`), batches are refused, and there are no resources, prompts, sampling or notifications. A line over 1 MiB is dropped and answered with an invalid-request error. Every error reply is `{ code, message }` with a fixed message for its code and never holds a thrown error's text; a tool or reader that throws gives the internal error `-32603`.
+It speaks the lifecycle (`initialize`, the `initialized` notification, `ping`) and two methods (`tools/list`, `tools/call`) of protocol versions `2025-11-25` and `2025-06-18`, as newline-delimited JSON-RPC 2.0 on standard input and output. The list is not paged (a `cursor` is refused), no `outputSchema` is listed (`structuredContent` is the whole result envelope, not the tool's `output`), batches are refused, and there are no resources, prompts, sampling or notifications. A line over 1,048,576 characters (UTF-16 code units) is dropped and answered with an invalid-request error. Every error reply is `{ code, message }` with a fixed message for its code and never holds a thrown error's text; a tool or reader that throws gives the internal error `-32603`.
 
 It does not use the official SDK on purpose. A trial install added 87 packages to the dependency tree (a web framework, an HTTP server and more that a standard-input server never uses) and, because `langsmith` declares the SDK as an optional peer, re-resolved the pinned `langchain` packages that the agent kit ships on. A host that needs more of the protocol than this subset should use the SDK in its own tree.
 
 ## Boundaries
 
 - Synthetic data only; the source and the projection are built in memory (`src/fixture.ts`, with the known answers stated beside them). No file or environment variable is read, no model is called, no key is used and the server never writes standard error.
-- It depends only on workspace packages (`agent-kit`, `contracts`, `graph-analysis`) and `zod`.
+- It depends only on workspace packages (`agent-kit`, `contracts`, `graph-analysis`).
 - The example is private: it is not packed or published, and `pnpm check:structure` (which walks `packages/`) does not cover it. `src/boundary.test.ts` is its own check: no product import, network, file system or child-process module, environment read, provider package or protocol SDK in its sources, manifest or lockfile importer, and standard output written in `src/main.ts` only.
 - It has no changelog.

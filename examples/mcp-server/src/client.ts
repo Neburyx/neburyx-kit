@@ -1,4 +1,4 @@
-/** What a test client of the example does: sends one message to the server function and reads the reply. */
+/** A helper for the tests only: what a test client of the example does: sends one message to the server function and reads the reply. */
 import type { Host } from './host.ts';
 
 export type Reply = { readonly jsonrpc: string; readonly id: unknown; readonly result?: Record<string, unknown>; readonly error?: { readonly code: number; readonly message: string } };

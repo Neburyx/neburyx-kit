@@ -43,7 +43,7 @@ describe('each analysis tool on the normal runner', () => {
     for (const name of Object.keys(ARGUMENTS)) {
       const { result } = await call({}, name, ARGUMENTS[name]);
       const fresh = createHost();
-      const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name, args: ARGUMENTS[name] as Record<string, unknown> }, control())) as unknown;
+      const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name, args: ARGUMENTS[name] as Record<string, unknown> }, control())) as unknown; // the shape of what the server wrote, checked by the assertions that follow
       expect(result.isError).toBe(false);
       expect(result.structuredContent).toEqual(direct);
       expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(result.structuredContent) }]);
@@ -54,7 +54,7 @@ describe('each analysis tool on the normal runner', () => {
 
   it('finds the actors that share an identifier node and the pair that share a value, citing the edges', async () => {
     const { result } = await call({}, 'shared_identifiers', {});
-    const groups = (result.structuredContent.output['groups'] as { basis: string; identifiers: unknown; actors: unknown; counts: { count: { quality: string } }[] }[]).map((group) => ({ basis: group.basis, identifiers: ids(group.identifiers), actors: ids(group.actors).sort(), exact: group.counts.every((entry) => entry.count.quality === 'exact') }));
+    const groups = (result.structuredContent.output['groups'] as { basis: string; identifiers: unknown; actors: unknown; counts: { count: { quality: string } }[] }[]).map((group) => ({ basis: group.basis, identifiers: ids(group.identifiers), actors: ids(group.actors).sort(), exact: group.counts.every((entry) => entry.count.quality === 'exact') })); // the shape of what the server wrote, checked by the assertions that follow
     expect(groups).toEqual([
       { basis: 'node', identifiers: ['i1'], actors: ['a1', 'a2'], exact: true },
       { basis: 'value', identifiers: ['i2', 'i3'], actors: ['a3', 'a4'], exact: true },
@@ -64,14 +64,14 @@ describe('each analysis tool on the normal runner', () => {
 
   it('finds the one ring of three, with its edges, and an exact count within the input', async () => {
     const { result } = await call({}, 'find_cycles', CYCLES);
-    const output = result.structuredContent.output as { cycles: { length: number; nodes: unknown; edges: unknown }[]; cycleCount: unknown };
+    const output = result.structuredContent.output as { cycles: { length: number; nodes: unknown; edges: unknown }[]; cycleCount: unknown }; // the shape of what the server wrote, checked by the assertions that follow
     expect(output.cycles.map((cycle) => ({ length: cycle.length, nodes: ids(cycle.nodes), edges: ids(cycle.edges) }))).toEqual([{ length: 3, nodes: ['a1', 'a2', 'a3'], edges: ['t-1', 't-2', 't-3'] }]);
     expect(output.cycleCount).toEqual({ quality: 'exact', value: 1, scope: 'input' });
   });
 
   it('finds the fan-in at h1 and the value a2 and a3 passed on soon after it came in', async () => {
     const { result } = await call({}, 'flow_summary', FLOW);
-    const output = result.structuredContent.output as { fanIn: { node: unknown; counts: { name: string; count: unknown }[] }[]; fanOut: unknown[]; rapidMovement: { node: unknown; unit: string; moved: unknown }[] };
+    const output = result.structuredContent.output as { fanIn: { node: unknown; counts: { name: string; count: unknown }[] }[]; fanOut: unknown[]; rapidMovement: { node: unknown; unit: string; moved: unknown }[] }; // the shape of what the server wrote, checked by the assertions that follow
     expect(output.fanIn.map((entry) => ids([entry.node])[0])).toEqual(['h1']);
     expect(output.fanIn[0]?.counts.find((entry) => entry.name === 'links')?.count).toEqual({ quality: 'exact', value: 3, scope: 'members' });
     expect(output.fanOut).toEqual([]);
@@ -83,7 +83,7 @@ describe('each analysis tool on the normal runner', () => {
 
   it('ranks the five best connected nodes with the two communities of five', async () => {
     const { result } = await call({}, 'rank_and_group', RANK);
-    const output = result.structuredContent.output as { ranking: { node: unknown; rank: number; group: string | null }[]; groups: { size: number; members: unknown }[]; groupCount: unknown; rankedCount: unknown; nodeCount: unknown };
+    const output = result.structuredContent.output as { ranking: { node: unknown; rank: number; group: string | null }[]; groups: { size: number; members: unknown }[]; groupCount: unknown; rankedCount: unknown; nodeCount: unknown }; // the shape of what the server wrote, checked by the assertions that follow
     expect(output.ranking.map((row) => row.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(output.groups.map((group) => ids(group.members).sort())).toEqual([['a1', 'a2', 'a3', 'i1', 'i2'], ['a4', 'a5', 'a6', 'h1', 'i3']]);
     expect(output.groupCount).toEqual({ quality: 'exact', value: 2, scope: 'input' });
@@ -116,7 +116,7 @@ describe('a run stopped by a limit', () => {
     const { result } = await call(ONE_STEP, 'find_cycles', CYCLES);
     expect(result.structuredContent.status).toBe('partial');
     expect(result.structuredContent.omitted).toMatchObject([{ code: 'limit-steps', count: { quality: 'unknown' } }]);
-    expect((result.structuredContent.output['cycleCount'] as { quality: string }).quality).not.toBe('exact');
+    expect((result.structuredContent.output['cycleCount'] as { quality: string }).quality).not.toBe('exact'); // the shape of what the server wrote, checked by the assertions that follow
   });
 });
 
@@ -130,7 +130,7 @@ describe('arguments an analysis tool does not accept', () => {
   ])('refuses %s with an extra field before the projection or the runner is reached', async (name, args) => {
     const { host, result } = await call({}, name, args);
     expect(result).toMatchObject({ isError: true, structuredContent: { status: 'failed', code: 'invalid-arguments' } });
-    expect(host.counts.projection).toBe(0);
+    expect(host.counts).toEqual({ projection: 0, runner: 0 });
   });
 });
 

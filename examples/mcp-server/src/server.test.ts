@@ -59,10 +59,27 @@ describe('the lifecycle', () => {
     expect((await send(host, request(3, 'ping', { _meta: {} })))?.result).toEqual({});
   });
 
-  it('handles lines one at a time, in the order they were given', async () => {
-    const host = createHost();
-    const replies = await Promise.all(['ping', 'ping', 'ping'].map((method, index) => host.server.handle(JSON.stringify(request(index + 1, method)))));
-    expect(replies.map((text) => JSON.parse(text ?? '{}').id)).toEqual([1, 2, 3]);
+  it('handles lines one at a time: a ping sent while a slow read is waiting is answered only after that read is', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reader = {
+      read: async () => {
+        await gate;
+        return { status: 'refused' as const, code: 'held' };
+      },
+    };
+    const host = createHost({ reader });
+    await initialize(host);
+    const order: string[] = [];
+    const slow = host.server.handle(JSON.stringify(request(1, 'tools/call', { name: 'search_entities', arguments: { property: 'alpha', value: 'red' } }))).then(() => order.push('read'));
+    const quick = host.server.handle(JSON.stringify(request(2, 'ping'))).then(() => order.push('ping'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(order).toEqual([]);
+    release();
+    await Promise.all([slow, quick]);
+    expect(order).toEqual(['read', 'ping']);
   });
 });
 
@@ -71,7 +88,7 @@ describe('the tool list', () => {
     const host = createHost();
     await initialize(host);
     const result = (await send(host, request(1, 'tools/list')))?.result;
-    const tools = result?.['tools'] as { name: string; description: string; inputSchema: unknown; _meta: { version: string }; outputSchema?: unknown }[];
+    const tools = result?.['tools'] as { name: string; description: string; inputSchema: unknown; _meta: { version: string }; outputSchema?: unknown }[]; // the shape of what the server wrote, checked by the assertions that follow
     const offers = host.toolSet.offers();
     expect(tools.map((tool) => tool.name)).toEqual(offers.map((offer) => offer.name));
     for (const tool of tools) {

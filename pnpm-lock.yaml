@@ -208,9 +208,6 @@ importers:
       '@neburyx-kit/graph-analysis':
         specifier: workspace:*
         version: link:../../packages/graph-analysis
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
 
   examples/standalone-agent:
     dependencies:

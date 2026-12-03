@@ -37,8 +37,15 @@ export const createRunner = (limits?: LimitSettings): AnalysisRunner =>
 export function createHost(options: HostOptions = {}) {
   const reader = options.reader ?? fixtureReader();
   const projection = options.projection ?? buildProjection();
-  const runner = createRunner(options.runnerLimits);
-  const counts = { projection: 0 };
+  const inner = createRunner(options.runnerLimits);
+  const counts = { projection: 0, runner: 0 };
+  const runner: AnalysisRunner = {
+    ...inner,
+    run: (request) => {
+      counts.runner += 1;
+      return inner.run(request);
+    },
+  };
   const signal = new AbortController().signal;
   let coverageKeys = 0;
 
