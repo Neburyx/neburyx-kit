@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isExactVersion } from '../tools/licence-check/src/index.ts';
@@ -34,10 +35,87 @@ describe('the root package', () => {
   });
 });
 
-describe('the contracts package changelog', () => {
-  it('has an Unreleased section and no released entry', () => {
-    const lines = read('packages/contracts/CHANGELOG.md').split('\n').filter((line) => line.startsWith('#'));
-    expect(lines).toEqual(['# Changelog', '## Unreleased']);
+const sections = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed'];
+
+/** The rules a package changelog breaks, each naming the package. */
+const changelogProblems = (name: string, text: string | undefined): string[] => {
+  if (text === undefined) return [`${name}: a package needs a CHANGELOG.md beside its package.json`];
+  const headings = text.split('\n').filter((line) => line.startsWith('#'));
+  const problems: string[] = [];
+  if (headings[0] !== '# Changelog') problems.push(`${name}: the first heading must be "# Changelog"`);
+  if (headings[1] !== '## Unreleased') problems.push(`${name}: the second heading must be "## Unreleased"`);
+  for (const heading of headings.slice(2)) {
+    const release = /^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) - (\d{4}-\d{2}-\d{2})$/.exec(heading);
+    const section = /^### (.+)$/.exec(heading);
+    if (heading.startsWith('## ') && release === null) problems.push(`${name}: a release heading must be "## <version> - <date>", not "${heading}"`);
+    else if (heading.startsWith('### ') && !sections.includes(section?.[1] ?? '')) problems.push(`${name}: a section must be one of ${sections.join(', ')}, not "${heading}"`);
+    else if (!heading.startsWith('## ') && !heading.startsWith('### ')) problems.push(`${name}: unexpected heading "${heading}"`);
+  }
+  return problems;
+};
+
+/** The reason a README does not link to the kit's versioning document, if it does not. */
+const versioningLinkProblem = (readmePath: string, text: string): string | undefined => {
+  const target = resolve(root, 'docs/versioning.md');
+  const links = [...text.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)].map((match) => match[1] ?? '');
+  if (links.some((link) => !/^[a-z]+:/.test(link) && resolve(dirname(`${root}${readmePath}`), link) === target)) return undefined;
+  return `${readmePath}: must link to docs/versioning.md with a relative link that resolves to it`;
+};
+
+const packageFolders = readdirSync(`${root}packages`, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+
+describe('the changelog rule', () => {
+  it('names the package when the changelog is missing', () => {
+    expect(changelogProblems('demo', undefined)).toEqual(['demo: a package needs a CHANGELOG.md beside its package.json']);
+  });
+
+  it('names the package and the rule for each malformed heading', () => {
+    const text = '# Changes\n## Upcoming\n## 1.0 - soon\n### Tweaked\n';
+    const problems = changelogProblems('demo', text);
+    expect(problems).toHaveLength(4);
+    expect(problems.every((problem) => problem.startsWith('demo: '))).toBe(true);
+    expect(problems[0]).toContain('"# Changelog"');
+    expect(problems[1]).toContain('"## Unreleased"');
+    expect(problems[2]).toContain('"## <version> - <date>"');
+    expect(problems[3]).toContain('a section must be one of');
+  });
+
+  it('accepts a released entry with listed sections', () => {
+    expect(changelogProblems('demo', '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-01-31\n\n### Added\n- x\n')).toEqual([]);
+  });
+});
+
+describe('the package changelogs', () => {
+  it('lists at least one package', () => {
+    expect(packageFolders).toContain('contracts');
+  });
+
+  it.each(packageFolders)('%s follows the changelog rule', (folder) => {
+    const path = `packages/${folder}/CHANGELOG.md`;
+    expect(changelogProblems(folder, existsSync(`${root}${path}`) ? read(path) : undefined)).toEqual([]);
+  });
+});
+
+describe('the versioning links', () => {
+  it('refuses a link that does not resolve, or resolves to another file', () => {
+    expect(versioningLinkProblem('README.md', 'no link here')).toContain('docs/versioning.md');
+    expect(versioningLinkProblem('README.md', '[v](docs/missing.md)')).toContain('docs/versioning.md');
+    expect(versioningLinkProblem('README.md', '[v](docs/release-checklist.md)')).toContain('docs/versioning.md');
+    expect(versioningLinkProblem('packages/contracts/README.md', '[v](docs/versioning.md)')).toContain('docs/versioning.md');
+  });
+
+  it('accepts a relative link that resolves to the document', () => {
+    expect(versioningLinkProblem('README.md', '[v](docs/versioning.md)')).toBeUndefined();
+    expect(versioningLinkProblem('packages/contracts/README.md', '[v](../../docs/versioning.md#the-changelog)')).toBeUndefined();
+  });
+
+  it.each(['README.md', ...packageFolders.map((folder) => `packages/${folder}/README.md`)])('%s links to the versioning document', (path) => {
+    expect(existsSync(`${root}${path}`)).toBe(true);
+    expect(versioningLinkProblem(path, read(path))).toBeUndefined();
+  });
+
+  it('has the versioning document and the release checklist', () => {
+    for (const path of ['docs/versioning.md', 'docs/release-checklist.md']) expect(existsSync(`${root}${path}`)).toBe(true);
   });
 });
 

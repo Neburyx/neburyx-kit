@@ -5,6 +5,8 @@ projections, citations, tool descriptors and results, analysis results, a `Reade
 lookup port. The source of every shape is a JSON Schema file in [`schemas/`](../../schemas/README.md); this package holds the TypeScript bindings,
 the checks a schema cannot state, and the ports. It opens no connection and reads no file in production code, and it has one runtime dependency, `zod`.
 
+Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
+
 ## How a check is layered
 
 1. **Structural.** The JSON Schema and its Zod binding accept and refuse the same documents. A test holds them equal with a stock validator

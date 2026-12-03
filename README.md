@@ -33,6 +33,8 @@ sh scripts/install-hooks.sh <path-to-private-hooks>
 pnpm check:hooks
 ```
 
+**Versions.** Each package has its own version and changelog; see [versioning and changelogs](docs/versioning.md) and the [release checklist](docs/release-checklist.md).
+
 ## Layout
 
 | Folder | Holds |
