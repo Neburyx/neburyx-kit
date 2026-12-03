@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PackError } from './errors.ts';
-import { packPackage } from './pack.ts';
+import { packPackage, stageManifest } from './pack.ts';
 import { listTarballMembers, sha256Of } from './tarball.ts';
 import { createRepo, git, makeFolder, removeFolders, readFolders, syntheticFiles, writeFiles } from './test-support.ts';
 
@@ -103,6 +103,19 @@ describe('refusing to pack', () => {
     const out = makeFolder('kit-release-out-');
     pack(root, out);
     expect(() => pack(root, out)).toThrow(/already holds a tarball/);
+  });
+});
+
+describe('the staged manifest', () => {
+  const base = { name: '@neburyx-kit/sample', version: '1.0.0' };
+
+  it('turns the development pin of Ajv into an optional peer only for a package that exports ./testing', () => {
+    const withTesting = stageManifest({ ...base, exports: { '.': './src/index.ts', './testing': './src/testing/index.ts' }, devDependencies: { ajv: '8.20.0' } }, true);
+    expect(withTesting.peerDependencies).toEqual({ ajv: '8.20.0' });
+    expect(withTesting.peerDependenciesMeta).toEqual({ ajv: { optional: true } });
+    const without = stageManifest({ ...base, devDependencies: { ajv: '8.20.0' } }, false);
+    expect(without.peerDependencies).toBeUndefined();
+    expect(without.devDependencies).toBeUndefined();
   });
 });
 

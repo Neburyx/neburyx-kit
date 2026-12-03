@@ -90,13 +90,13 @@ describe('the package metadata and the repository documents', () => {
   const metadata: Record<string, unknown> = typeof parsedMetadata === 'object' && parsedMetadata !== null && !Array.isArray(parsedMetadata) ? { ...parsedMetadata } : {};
   const developmentPins: Record<string, unknown> = typeof metadata.devDependencies === 'object' && metadata.devDependencies !== null ? { ...metadata.devDependencies } : {};
 
-  it('is Apache-2.0, a module, exports its entry point and ./testing only, depends on zod only and takes Ajv as an optional peer', () => {
+  it('is Apache-2.0, a module, exports its entry point and ./testing only, depends on zod only and takes Ajv as a development pin, which the packed manifest turns into an optional peer', () => {
     expect(metadata.license).toBe('Apache-2.0');
     expect(metadata.type).toBe('module');
     expect(metadata.exports).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
     expect(Object.keys(typeof metadata.dependencies === 'object' && metadata.dependencies !== null ? metadata.dependencies : {})).toEqual(['zod']);
-    expect(metadata.peerDependencies).toEqual({ ajv: developmentPins.ajv });
-    expect(metadata.peerDependenciesMeta).toEqual({ ajv: { optional: true } });
+    expect(metadata.peerDependencies).toBeUndefined();
+    expect(typeof developmentPins.ajv).toBe('string');
   });
 
   it('is named in the repository README and CLAUDE.md', () => {

@@ -88,6 +88,11 @@ export function stageManifest(manifest: Manifest, hasSchemas: boolean): Manifest
   staged.main = entry.import;
   staged.types = entry.types;
   staged.exports = exportsMap;
+  const testingPin = isRecord(manifest.devDependencies) ? manifest.devDependencies.ajv : undefined;
+  if (exportsMap['./testing'] !== undefined && typeof testingPin === 'string') {
+    staged.peerDependencies = { ajv: testingPin };
+    staged.peerDependenciesMeta = { ajv: { optional: true } };
+  }
   staged.files = ['dist', ...(hasSchemas ? ['schemas'] : []), ...PACKAGE_FILES, ...REPO_FILES];
   return staged;
 }

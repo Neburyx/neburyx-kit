@@ -16,13 +16,5 @@
   "devDependencies": {
     "@neburyx-kit/package-boundary": "workspace:*",
     "ajv": "8.20.0"
-  },
-  "peerDependencies": {
-    "ajv": "8.20.0"
-  },
-  "peerDependenciesMeta": {
-    "ajv": {
-      "optional": true
-    }
   }
 }

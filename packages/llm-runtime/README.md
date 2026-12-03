@@ -3,7 +3,7 @@
 The model ports and the audited call, for any host. It defines `TextModel` (prompt in, text out, with token counts) and `ToolChatModel` (a chat model that can call
 tools, for an agent loop), an audited wrapper that writes one neutral audit event for every model call, recording and replay of a model run, and the conformance
 cases a model adapter must pass. Its own code opens no connection, reads no file and holds no key (the chat-model framework it builds on can send tracing data when the host's environment turns tracing on; see the audited tool-chat model below): a host (or the optional provider package) supplies the model, the sink, the
-clock and the event IDs. Runtime dependencies: `@neburyx-kit/contracts` and `@langchain/core`.
+clock and the event IDs. Runtime dependencies: `@neburyx-kit/contracts` and `@langchain/core`. Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
 
 ## The text model
 
