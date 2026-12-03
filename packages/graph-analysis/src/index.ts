@@ -20,3 +20,4 @@ export type { AlgorithmModule } from './worker-runner.ts';
 export { defineSynchronous } from './synchronous.ts';
 export type { SynchronousContext, SynchronousOutput, SynchronousRequest } from './synchronous.ts';
 export type { SynchronousAlgorithm } from './algorithm.ts';
+export { pathsBetween } from './paths-between.ts';

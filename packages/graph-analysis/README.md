@@ -83,6 +83,16 @@ it('keeps the contract', () => runAlgorithmContract({ algorithm: myAlgorithm, se
 
 The projections it runs on (`contractProjections`: a link through two legs, a link with one leg missing, masked or unauthorized, a partial page, folded edges with none, some or all members, folded edges only, an input with no times, a ring) are built by hand in this package. The fixture generator of the repository is **not needed**: nothing here imports it, and the package's own tests only check that the two agree.
 
+## Paths between two elements
+
+`pathsBetween` is a cooperative algorithm registered as `paths_between` (version `1.0.0`). Its settings are `{ from, to }`, each an element reference `{ sourceId, entityType, stableId }` with all three non-empty and no other key; an element matches only by its full reference. Settings that do not fit make `run` throw `AnalysisRequestError` `invalid-settings` before the algorithm starts.
+
+**What a path is.** A simple path from `from` to `to`: no element twice, at least one edge. A directed edge is crossed from its `from` end to its `to` end, an undirected edge both ways. Parallel edges give separate paths. A folded edge and a link through an intermediary each count as one edge of the path's length; a folded edge cites the aggregate's reference (payload `foldedEdges` counts them), a link cites its own reference. A finding's payload is `{ nodes, length, foldedEdges }`, its evidence the path's edge references in order, its count `length` exact within the input. Findings come shortest first, then by the canonical keys of their edges.
+
+**Limits.** `maxPathLength` bounds the edges of a path (shipped default 4, ceiling 8). Work is counted in steps: one per edge indexed, one per edge examined and, for a path found, its length. The result is `partial` when the search was cut or stopped, and says so: a branch that reaches the path-length limit and could still reach `to` without revisiting an element gives `limit-path-length` with an `unknown` count; passing `maxSteps` gives `limit-steps`, holding the whole paths found so far (possibly none). A deadline or a cancellation is `refused`, with no finding. A run that lost nothing to a limit is `complete`.
+
+**What no finding means.** `from` equal to `to`, or a chosen element the input does not hold, gives no finding and, when the run is not refused by the runner (for example `limit-elements`), a `complete` result: no path **within the input**. The result carries the input coverage, so no finding is never read as no path in the source; and an empty `partial` or `refused` result says nothing about whether a path exists.
+
 ## API reference
 
 | Export | What it is for |
@@ -132,6 +142,7 @@ The projections it runs on (`contractProjections`: a link through two legs, a li
 | `exactCount` | An exact count within a scope |
 | `sumCounts` | Adds counts of one scope without improving a quality |
 | `valuesEqual` | Whether two present values are equal; a masked or unavailable one never is |
+| `pathsBetween` | The cooperative algorithm `paths_between`: the simple paths between two chosen elements, within the path-length and step limits |
 
 ## Testing entry reference
 
