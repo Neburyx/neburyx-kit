@@ -4,13 +4,15 @@ import type { HostElement, HostEvidence, HostRead } from '@neburyx-kit/grounded-
 const textOf = (node: ProjectionNode): string => node.values.flatMap((value) => (value.state === 'present' ? [`${value.key}=${value.text}`] : [`${value.key}=(${value.state})`])).join(' ');
 const typeOf = (ref: EvidenceRef): string => ('type' in ref ? ref.type : 'derived');
 
-/**
- * What the host sent the model, kept so an answer can be checked against exactly that: the lines it rendered (each with its own key), the element behind each line and the read and coverage records
- * the host stored. The text is what the model read, nothing more.
- */
 const countText = (count: CountLabel): string => (count.quality === 'unknown' ? 'unknown' : `${count.quality} ${count.value}`);
 const coverageText = (coverage: Coverage): string => `Coverage: retrieved ${countText(coverage.retrieved)}, not retrieved ${countText(coverage.notRetrieved)}, uncounted ${coverage.uncounted}.`;
-const refKey = (ref: ElementRef | EvidenceRef): string => JSON.stringify(ref, Object.keys(ref).sort());
+const sorted = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0)).map(([key, item]) => [key, sorted(item)]));
+};
+/** A reference as one text at every depth, whatever the order its fields were written in. */
+const refKey = (ref: ElementRef | EvidenceRef): string => JSON.stringify(sorted(ref));
 
 /**
  * What the host sent the model, kept so an answer can be checked against exactly that. A line enters the kept text the first time it is rendered, under its own key; an element met again keeps its first
