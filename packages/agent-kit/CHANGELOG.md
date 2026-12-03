@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-03
+
+### Changed
+
+- **Breaking for hosts: this release depends on `@neburyx-kit/llm-runtime` 0.2.0, where the audit fails closed.** A turn on an audited chat model now throws `AuditUnavailableError` and returns no answer when the host's sink rejects the event of a model call, where it used to go on. An earlier tool-dispatch failure of the same turn is still the error thrown; the host's sink has already received the lost event. No code of this package changed for it. A host that has a copy of `@neburyx-kit/llm-runtime` 0.1 beside this one should move both together, so that `instanceof AuditUnavailableError` sees one class.
+
 ## 0.1.0 - 2026-12-03
 
 ### Added
