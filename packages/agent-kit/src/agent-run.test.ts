@@ -1,8 +1,27 @@
 import { AIMessage } from '@langchain/core/messages';
 import { fakeModel } from '@langchain/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TOOL_NAMES, runAgent, type ToolRequest } from './index.ts';
+import { isTracingVariable, resetTracingGuardForTest } from './framework-guard.ts';
 import { answerOffer, baseOptions, controlOf, loggingDispatch, readOffer } from '../test-support/loop-fixtures.ts';
+
+afterEach(resetTracingGuardForTest);
+
+describe('the tracing variables at the start of a turn', () => {
+  it('are gone before the first model request when they were set after the package loaded', async () => {
+    process.env['LANGSMITH_TRACING'] = 'true';
+    process.env['LANGCHAIN_VERBOSE'] = 'true';
+    const model = fakeModel().respondWithTools([{ name: 'answer', args: { text: 'one item' } }]).respond(new AIMessage('Done.'));
+    const atRequest: string[][] = [];
+    const beforeCall = (): boolean => {
+      atRequest.push(Object.keys(process.env).filter(isTracingVariable));
+      return true;
+    };
+    await runAgent({ ...baseOptions(controlOf()), model, tools: [answerOffer], dispatch: loggingDispatch([]), beforeCall });
+    expect(atRequest.length).toBeGreaterThan(0);
+    expect(atRequest.every((names) => names.length === 0)).toBe(true);
+  });
+});
 
 describe('the thinnest agent turn', () => {
   it('asks the host for each tool the model calls, in order, with its name and arguments, and offers exactly the tools given', async () => {

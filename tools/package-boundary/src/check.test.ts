@@ -359,3 +359,26 @@ describe('the one worker script that may load a module by a computed specifier',
     expect(found({ 'src/check-worker.ts': worker })).toBe('');
   });
 });
+
+describe('the one file that may read and delete the process environment by a computed name', () => {
+  const guard = "export function clear(env: Record<string, string | undefined> = process.env): void {\n  for (const name of Object.keys(env)) delete env[name];\n  Object.assign(process.env, {});\n}";
+  const found = (files: Record<string, string>, folder = 'agent-kit'): string => messages({ files }, 'core', folder).join('\n');
+
+  it('refuses the same reads in another file of the package, in a file of that name in another package and in a nested file of that name', () => {
+    expect(found({ 'src/index.ts': guard })).toMatch(/computed key/);
+    expect(found({ 'src/framework-guard.ts': guard }, 'other-package')).toMatch(/computed key/);
+    expect(found({ 'src/nested/framework-guard.ts': guard })).toMatch(/computed key/);
+  });
+
+  it('accepts them in the guard file of the package', () => {
+    expect(found({ 'src/framework-guard.ts': guard })).toBe('');
+  });
+
+  it('still reports a credential name read, a network or file import and a product import in the guard file', () => {
+    const bad = found({ 'src/framework-guard.ts': `import { readFileSync } from 'node:fs';\nimport { x } from '@neburyx/contracts';\n${guard}\nexport const k = process.env['API_KEY'];\nexport const f = fetch;\nexport const r = readFileSync;\nexport const y = x;` });
+    expect(bad).toMatch(/a core package imports node:fs/);
+    expect(bad).toMatch(/imports the product package @neburyx\/contracts/);
+    expect(bad).toMatch(/credential name/);
+    expect(bad).toMatch(/uses the global fetch/);
+  });
+});

@@ -1,3 +1,4 @@
+import './framework-guard-load.ts';
 import { ToolMessage } from '@langchain/core/messages';
 import type { BaseMessage } from '@langchain/core/messages';
 

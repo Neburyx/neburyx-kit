@@ -1,3 +1,4 @@
+import './framework-guard-load.ts';
 export { InvalidBudgetError, MODEL_CALLS, TOOL_CALLS, createRunBudget, createTurnBudget } from './budget.ts';
 export type { Budget, BudgetLimits, RunBudget, SpendResult } from './budget.ts';
 export { runAgent } from './agent-run.ts';
@@ -8,4 +9,6 @@ export { DUPLICATE_NAME_CODE, createDescriptorRegistry } from './descriptor-regi
 export type { DescriptorRegistry, RegisterResult } from './descriptor-registry.ts';
 export type { AgentControl, ToolDispatch, ToolOffer, ToolRequest } from './offer.ts';
 export { AUDITED_PROFILE_KEY, DEFAULT_TOOL_NAMES, PROFILE_KEYS, registerProfiles } from './profiles.ts';
+export { applyTracingSetting, clearTracingVariables, isTracingVariable, readTracingOptIn, tracingNotice } from './framework-guard.ts';
+export type { TracingOutcome } from './framework-guard.ts';
 export { SUPERSEDED_TEXT } from './request-fit.ts';

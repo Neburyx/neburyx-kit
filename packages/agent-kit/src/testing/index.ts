@@ -1,5 +1,10 @@
+import '../framework-guard-load.ts';
 export { AIMessage } from '@langchain/core/messages';
 export { fakeModel } from '@langchain/core/testing';
 export { GUARDED_PACKAGES, lockVersions, pinProblems, recordMismatches, recordProblems, updateRecord } from './guard-record.ts';
 export { KNOWN_REMOVED_FRAMEWORK_TOOLS, toolListFailures } from './tool-guard.ts';
 export type { ToolListCheck } from './tool-guard.ts';
+export { runNoTracingEgressTurn } from './egress.ts';
+export type { EgressOptions, EgressRecord } from './egress.ts';
+export { resetTracingGuardForTest } from '../framework-guard.ts';
+export { awaitAllCallbacks } from '@langchain/core/callbacks/promises';

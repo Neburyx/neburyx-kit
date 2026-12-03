@@ -1,8 +1,7 @@
 # @neburyx-kit/agent-kit
 
 The agent loop, for any host. It runs one tool-calling turn on deepagents in which the host owns tool dispatch, the budgets and the answer: the loop asks for a tool by name and arguments, the host answers, and a turn
-produces an answer only through one final tool that the host checks. Its own code opens no connection, reads no file and holds no key. The agent framework it builds on can send tracing data when the host's environment
-turns tracing on, and this package does not suppress that: a host runs the loop under a guard that switches it off, and this package reads, sets and deletes no tracing variable. Runtime dependencies:
+produces an answer only through one final tool that the host checks. Its own code opens no connection, reads no file and holds no key. The agent framework it builds on can send tracing data when the environment turns tracing on; this package's guard deletes every such variable from the process environment at load and at the start of each turn, unless the host opts in (see "The framework guard"). Runtime dependencies:
 `@neburyx-kit/contracts`, `@neburyx-kit/llm-runtime`, `deepagents`, `langchain`, `@langchain/core` and `zod`. Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
 
 ## The loop
@@ -19,6 +18,15 @@ a `ToolDispatch`, a host-owned `AgentControl`, the call ceiling `maxCalls` and t
   line for line by `SUPERSEDED_TEXT`, then offers the final tool only, then leaves out the newest reads one at a time (telling the host through `onTrim` how many reads stay) and refuses the request when nothing more can be
   left out. An answer is never left out.
 - **How a turn ended.** `AgentRun.end` is `answered`, `refused`, `budget`, `stopped`, `call-limit` or `no-tool-call`, by the first that holds. The text the model writes is never returned as an answer.
+
+## The framework guard
+
+The framework (LangChain and LangSmith) sends a trace of a run (the question, the data read, the model's replies) to a tracing service when `LANGSMITH_*` or `LANGCHAIN_*` variables ask for it, and logs payloads when `LANGCHAIN_VERBOSE` is set. The guard makes that impossible from the environment:
+
+- **At load and at each turn.** Importing the package, or `./testing`, first runs `clearTracingVariables()`, which deletes every variable whose name matches `^(LANGSMITH|LANGCHAIN)_` (any case) from the real `process.env`, before the framework is evaluated. `runAgent` runs it again before it creates the agent, which catches a variable set after the load. Only those names are touched; every other variable reads, writes, enumerates and is inherited as before.
+- **Opt-in.** A host that wants traces reads its own switch with `readTracingOptIn(env, switchName)` (the name is the host's; `on` opts in, `off`, empty, blank and absent do not, anything else is a problem that names the switch) and calls `applyTracingSetting(optIn)`. Traces are passed on only when the switch is on and `LANGSMITH_TRACING` is `true` and `LANGSMITH_API_KEY` and `LANGSMITH_ENDPOINT` are set; the endpoint is required so the framework never falls back to a service URL or key in a file of the user's home folder. Then only `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT` and `LANGSMITH_PROJECT` stay in the environment; every other matching variable (including `LANGCHAIN_*`) stays out. `tracingNotice(outcome, switchName)` is the line to log at start: it names variables and never a value.
+- **The test.** `runNoTracingEgressTurn` from `@neburyx-kit/agent-kit/testing` runs a host's complete tool turn on a stub model with the variables set, records every request (`fetch`, `http`, `https`) and every logged line (the console and the standard output and error streams), waits for the framework's pending callbacks and restores the stubs, the tracing variables and the guard's own state; a host asserts both lists are empty. This package's own suite runs it, and runs the same turn with the guard's clear removed to show the test sees a trace.
+- **What keeps it in force.** One source file, `src/framework-guard.ts`, names the variables; a test fails any other source file that does, or that writes to the environment. Another test fails the package if a file that loads the framework does not begin with the import of the load module, if the load module does not call the guard at its top, or if `runAgent`'s file does not call it.
 
 ## Descriptors
 
@@ -53,6 +61,12 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `AUDITED_PROFILE_KEY` | The profile key of the audited model: the prefix of `AUDITED_MODEL_NAME`, so the pair cannot drift |
 | `PROFILE_KEYS` | The keys `registerProfiles` registers |
 | `DEFAULT_TOOL_NAMES` | The names deepagents adds on its own, none of which is ever offered or run |
+| `clearTracingVariables` | Deletes every `LANGSMITH_*` and `LANGCHAIN_*` variable from the environment it is given (the process environment by default), keeping the variables an opt-in passed on; runs at load and at each turn |
+| `isTracingVariable` | Whether a name is one the guard deletes, in any case |
+| `applyTracingSetting` | Applies the host's opt-in: nothing passes with it off, only the supported variables with it on and the required ones set |
+| `readTracingOptIn` | Reads the host's switch, whose name the host gives: `on` or `off`, anything else is a problem naming the switch |
+| `tracingNotice` | The line a host logs at start, naming variables and never a value |
+| `TracingOutcome` | The state of the setting (`off`, `incomplete` or `on`), the names found, the names ignored and the names missing |
 | `SUPERSEDED_TEXT` | What stands in a request for an earlier read result that the newest one repeats |
 | `createDescriptorRegistry` | An empty in-memory registry of tool descriptors |
 | `DescriptorRegistry` | The registry: `register`, `get` and `list` in name order |
@@ -79,6 +93,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 
 | Export | What it is |
 |---|---|
+| `runNoTracingEgressTurn` | Runs a host's tool turn with the tracing variables set and returns every request made and every line logged, with the stubs put back |
+| `EgressOptions` | The variables, the optional setting to apply, the turn and when the variables are set |
+| `EgressRecord` | What the turn returned, the requests and the logged lines |
+| `resetTracingGuardForTest` | Forgets what the guard found, so a test can run more than once in a process |
+| `awaitAllCallbacks` | The framework's wait for pending callbacks, such as a trace waiting to be sent |
 | `toolListFailures` | The failures of the tool lists of a turn: a tool sent that is not allowed, a framework tool assembled that is neither allowed nor a known removed one, an allowed tool missing from the first request, and a tool sent besides the final one on the last call |
 | `ToolListCheck` | What the check compares: the allowlist, the known removed tools, the assembled and sent names of each request and the last-call rule |
 | `KNOWN_REMOVED_FRAMEWORK_TOOLS` | The tools deepagents always assembles and its exclusion removes before the model sees them |

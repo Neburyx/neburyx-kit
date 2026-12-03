@@ -7,8 +7,8 @@ const FORBIDDEN = /from\s+['"](?:node:(?:fs|fs\/promises|net|http|https|http2|tl
 const folder = fileURLToPath(new URL('./testing/', import.meta.url));
 
 describe('the testing entry', () => {
-  it('exports the allowlist helper, the known removed tools, the stub-model helpers and the pure functions of the version record', () => {
-    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'fakeModel', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'toolListFailures', 'updateRecord']);
+  it('exports the allowlist helper, the known removed tools, the stub-model helpers, the no-egress turn with its reset and flush, and the pure functions of the version record', () => {
+    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'awaitAllCallbacks', 'fakeModel', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'resetTracingGuardForTest', 'runNoTracingEgressTurn', 'toolListFailures', 'updateRecord']);
   });
 
   it('is shipped code: no file under src/testing imports a network, file or process module or a test runner', () => {
@@ -16,6 +16,10 @@ describe('the testing entry', () => {
       .filter((name) => name.endsWith('.ts'))
       .filter((name) => FORBIDDEN.test(readFileSync(`${folder}${name}`, 'utf8')));
     expect(offenders).toEqual([]);
+  });
+
+  it('begins with the import of the guard\'s load module, so a host that imports it first has the variables cleared before the framework loads', () => {
+    expect(readFileSync(`${folder}index.ts`, 'utf8').split('\n')[0]).toBe("import '../framework-guard-load.ts';");
   });
 
   it('finds a planted import of a file module and of the test runner', () => {

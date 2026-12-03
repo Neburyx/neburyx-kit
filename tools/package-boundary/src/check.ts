@@ -193,6 +193,9 @@ function buildInspection(packageDir: string, repoRoot: string): BuildInspection 
 /** Files that may hold one dynamic `import()` of a specifier that is not a string literal: a worker script that loads the one module its host names. Everything else about the file is still checked. */
 const COMPUTED_IMPORT_EXEMPT_FILES: readonly string[] = ['packages/grounded-answers/src/check-worker.ts'];
 
+/** Files that may read and delete the process environment by a computed name: the framework guard, which removes the tracing variables. A read of a credential name in them is still reported. */
+const COMPUTED_ENVIRONMENT_EXEMPT_FILES: readonly string[] = ['packages/agent-kit/src/framework-guard.ts'];
+
 function fileViolations(file: string, kind: PackageKind, repoRoot: string): Violation[] {
   const violations: Violation[] = [];
   if (lstatSync(file).isSymbolicLink() && isOutside(relative(realTarget(repoRoot), realTarget(file)))) {
@@ -230,9 +233,10 @@ function fileViolations(file: string, kind: PackageKind, repoRoot: string): Viol
   }
 
   if (kind === 'core') for (const found of facts.globals) report(found.line, `a core package uses the global ${found.name}`);
+  const environmentExempt = COMPUTED_ENVIRONMENT_EXEMPT_FILES.includes(relative(realTarget(repoRoot), realTarget(file)).split(sep).join('/'));
   for (const read of facts.environmentReads) {
     if (kind === 'provider') report(read.line, 'a provider package reads process.env');
-    else if (read.name === undefined || CREDENTIAL_NAME.test(read.name)) report(read.line, 'a core package reads process.env with a computed key or a credential name');
+    else if ((read.name === undefined && !environmentExempt) || (read.name !== undefined && CREDENTIAL_NAME.test(read.name))) report(read.line, 'a core package reads process.env with a computed key or a credential name');
   }
   return violations;
 }

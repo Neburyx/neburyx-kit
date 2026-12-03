@@ -1,3 +1,4 @@
+import './framework-guard-load.ts';
 import { createDeepAgent } from 'deepagents';
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import { createMiddleware, tool } from 'langchain';
@@ -5,6 +6,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { withoutEarlierThinking, withoutThinking, type ToolChatModel } from '@neburyx-kit/llm-runtime';
 import { MODEL_CALLS, TOOL_CALLS, type Budget } from './budget.ts';
+import { clearTracingVariables } from './framework-guard.ts';
 import type { AgentControl, ToolDispatch, ToolOffer } from './offer.ts';
 import { registerProfiles } from './profiles.ts';
 import { fitRequest, nameOf, textOf, toolText } from './request-fit.ts';
@@ -70,6 +72,7 @@ const RECURSION_SPARE = 10;
  * dispatch throws is thrown from here, never handed to the model; the text the model writes is not returned.
  */
 export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
+  clearTracingVariables();
   registerProfiles();
   const allowed = new Set(options.tools.map((entry) => entry.name));
   const called: { name: string; args: unknown }[] = [];

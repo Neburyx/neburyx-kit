@@ -1,3 +1,4 @@
+import './framework-guard-load.ts';
 import { registerHarnessProfile } from 'deepagents';
 import { AUDITED_MODEL_NAME } from '@neburyx-kit/llm-runtime';
 
