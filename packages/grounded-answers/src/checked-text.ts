@@ -260,21 +260,37 @@ function rankedPropertiesOf(element: HostElement, path: string): RankedProperty[
 }
 
 /** The counts the lines surfaced, each bound to its contract label: an inexact one with the phrase its line wrote, an unknown one by the key of its line. */
-/** Whether the phrase is written on the line as it is, not cut out of a longer number: no digit, and no separator that goes on into a digit, touches either end of it. */
+/** Whether the phrase is written at that place of the line as it is, not cut out of a longer number: no digit, and no separator that goes on into a digit, touches either end of it. */
+function standsWholeAt(line: string, phrase: string, at: number): boolean {
+  const before = line.slice(0, at);
+  const after = line.slice(at + phrase.length);
+  const cutBefore = /^\d/u.test(phrase) && /\d[,.]?$/u.test(before);
+  const cutAfter = /\d$/u.test(phrase) && /^[,.]?\d/u.test(after);
+  return !cutBefore && !cutAfter;
+}
+
 function standsWhole(line: string, phrase: string): boolean {
-  for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) {
-    const before = line.slice(0, at);
-    const after = line.slice(at + phrase.length);
-    const cutBefore = /^\d/u.test(phrase) && /\d[,.]?$/u.test(before);
-    const cutAfter = /\d$/u.test(phrase) && /^[,.]?\d/u.test(after);
-    const touchesBefore = /\d$/u.test(before) && /^\d/u.test(phrase);
-    if (!cutBefore && !cutAfter && !touchesBefore) return true;
-  }
+  for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) if (standsWholeAt(line, phrase, at)) return true;
   return false;
 }
 
-/** What makes a phrase the label of an inexact count: a sign before the number, a plus after it, or a word of the language for an estimate or a bound. A number with a unit, a separator or a bracket is no label. */
-const LABEL = /[≥≤><~≈]|\d\+|(?<![\p{L}\p{N}_])(?:at least|at most|about|approximately|approx|around|over|under|more than|fewer than|less than|up to|estimated|estimate|lower bound|roughly|nearly|almost)(?![\p{L}\p{N}_])/iu;
+const LABEL_SIGN = '[≥≤><~≈≳⩾⩽]';
+const LABEL_WORD = '(?:at least|at-least|at most|at-most|about|approximately|approx\\.?|around|over|under|more than|fewer than|less than|up to|upwards of|in excess of|minimum|maximum|circa|c\\.|est\\.|an estimated|estimated|estimate:?|roughly|nearly|almost|some|lower bound|lower-bound|upper bound|upper-bound)';
+const LABEL_AFTER = '(?:\\+|\\s\\((?:estimated|lower bound)\\)|\\s(?:or more|or fewer|or less|at minimum))';
+/** The one form of the phrase of an inexact count: a sign or a word of the lists directly before the number, or a plus, `(estimated)`, `(lower bound)`, `or more`, `or fewer`, `or less` or `at minimum` directly after it, or both, and nothing else. */
+const LABELLED_COUNT = new RegExp(`^(${LABEL_SIGN}\\s?|${LABEL_WORD}\\s+)?(\\d[\\d,]*(?:\\.\\d+)?)(${LABEL_AFTER})?$`, 'iu');
+const NEGATION_BEFORE = /(?:^|[\s(,;:])(?:not|no|never|without|non|isn't|aren't)\s*[:-]?\s*$/iu;
+
+/** Whether the phrase, written whole on the line, is the label of the count: in the form of the list, carrying the value, and not negated where the line writes it. */
+function isCountLabel(line: string, phrase: string, value: number): 'ok' | 'without-value' | 'without-label' {
+  if (!numbersIn(phrase).includes(String(value))) return 'without-value';
+  const form = LABELLED_COUNT.exec(phrase);
+  if (form === null || (form[1] === undefined && form[3] === undefined) || !numbersIn(form[2] ?? '').includes(String(value))) return 'without-label';
+  for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) {
+    if (standsWholeAt(line, phrase, at) && !NEGATION_BEFORE.test(line.slice(0, at))) return 'ok';
+  }
+  return 'without-label';
+}
 
 class CountBindings {
   readonly inexactCounts: { phrase: string; value: string }[] = [];
@@ -290,8 +306,10 @@ class CountBindings {
     if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, field);
     const written = (phrase ?? '').replace(/\p{Zs}/gu, ' ');
     if (!standsWhole(line.replace(/\p{Zs}/gu, ' '), written)) refuse('phrase-not-on-line', key, field);
-    if (!numbersIn(written).includes(String(label.value))) refuse('phrase-without-value', key, field);
-    if (!LABEL.test(written)) refuse('phrase-without-label', key, field);
+    const normalLine = line.replace(/\p{Zs}/gu, ' ');
+    const judged = isCountLabel(normalLine, written, label.value);
+    if (judged === 'without-value') refuse('phrase-without-value', key, field);
+    if (judged === 'without-label') refuse('phrase-without-label', key, field);
     this.inexactCounts.push({ phrase: written, value: String(label.value) });
   }
 }

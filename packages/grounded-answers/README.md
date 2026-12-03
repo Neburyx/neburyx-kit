@@ -2,7 +2,7 @@
 
 The answer check engine. It judges the sentences of an answer against the text the answer was written from and removes every sentence that does not hold: a sentence that cites no line, cites a
 line that was not sent, writes a number or a name the cited lines do not hold, states a verdict, or makes a statement (a ranking, a comparison, an absence, a total) the cited lines do not back.
-Every kept sentence is cited, and no number it states in ASCII digits is invented (the forms the engine does not read are listed under "What the engine does not do"). The package opens no connection and reads no file or environment variable in production code; it is pure data in, data out, and its
+Every kept sentence is cited, and the numbers it states are held to the cited lines within the limits listed under "What the engine does not do". The package opens no connection and reads no file or environment variable in production code; it is pure data in, data out, and its
 input and result survive a structured clone, so a host may run it in a worker thread.
 
 ## Judging
@@ -104,7 +104,7 @@ The built-in checks produce `verdict`, `key`, `citation`, `number`, `count`, `co
 | `cell` | a number in a cell of the row is not on the lines the row cites; in a table the count of the cited elements does not stand for it |
 | `row` | the row cites a line that is no element a read returned (a line of a read, a meaning or a note), which a row may not rest on |
 
-The reasons `number` and `count` judge the numbers the engine reads, which are numbers in ASCII digits and number words from `eleven` to `ninety-nine`. A number written as a digit of another script, as a number word with a scale word (`four hundred`, `five thousand`, `12 thousand`), as `dozen` or as `zero` is not read, so it is not judged for either reason (see the end of this file).
+The reasons `number` and `count` judge the numbers the engine reads: numbers in ASCII digits (digits followed by a scale word are judged as the digits alone, so `7 thousand` passes where 7 is on a cited line), number words from `eleven` to `ninety-nine`, and the words `zero` to `ten` when a type name the text sent follows them. Other numbers are not read (see the end of this file).
 
 A sentence that rests on what is left of a set an earlier sentence spoke of (`the rest`, `the other`, `the remaining`) is removed with that sentence and takes its reason; where that reason is `key` or
 `verdict` it takes `citation`. A sentence whose own checks fail takes its own reason.
@@ -144,4 +144,14 @@ the first check that refuses decides. A check with an empty or repeated name or 
 
 It runs no worker thread and no timeout, calls no model, writes no sentence of failure and has no table check; those belong to the host.
 
-It does not read every way of writing a number. A sentence is checked for numbers written with ASCII digits and for number words from `eleven` to `ninety-nine` and their compounds; it does not read digits of other scripts (Arabic-Indic, full-width), number words with a scale word (`four hundred`, `five thousand`, `12 thousand`), `dozen` or `zero`. A sentence that states a number in one of those forms is not checked for that number, even when the count it cites is unknown or inexact, so a host that needs those forms refused must refuse them itself.
+It does not read every way of writing a number. These are not judged for `number` or `count`, even when the count they speak of is unknown or inexact: digits of other scripts (Arabic-Indic, full-width), number words with a scale word (`four hundred`, `five thousand`), `dozen`, and the words `zero` to `ten` when no type name the text sent follows them (`four widgets` is read, `four rows` is not). A host that needs those forms refused must refuse them itself.
+
+## How a count is labelled
+
+A count that is estimated or a lower bound is given to `checkedTextOf` with the phrase the text wrote for it, and a sentence that states its number must copy the phrase. The phrase must be written on the line as it is, with the value of the count whole (not cut out of a longer number), and must be in one form: a sign or a word of the list directly before the number, or a mark directly after it, or both, and nothing else.
+
+- Signs before the number: `≥ ≤ > < ~ ≈ ≳ ⩾ ⩽`.
+- Words before the number: `at least`, `at-least`, `at most`, `at-most`, `about`, `approximately`, `approx.`, `around`, `over`, `under`, `more than`, `fewer than`, `less than`, `up to`, `upwards of`, `in excess of`, `minimum`, `maximum`, `circa`, `c.`, `est.`, `an estimated`, `estimated`, `estimate:`, `roughly`, `nearly`, `almost`, `some`, `lower bound`, `lower-bound`, `upper bound`, `upper-bound`.
+- Marks after the number: `+`, `(estimated)`, `(lower bound)`, `or more`, `or fewer`, `or less`, `at minimum`.
+
+A phrase that is only the number, has a unit, a bracket or other words around it, is written in a range, or stands after a negation on the line (`not at least 400`, `no lower bound: 400`) is refused. Spaces of any Unicode kind are read as ordinary spaces. A count whose quality is unknown or exact takes no phrase.
