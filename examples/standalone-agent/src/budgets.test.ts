@@ -44,6 +44,7 @@ describe('the run limits', () => {
     const second = await play([[search('alpha', 'red')], [search('alpha', 'blue')]], { host: createHost({ reader, budget: run.beginTurn({ [READS]: 5 }) }) });
     expect(reader.log).toHaveLength(2);
     expect(second.heard.join('\n')).toContain('\\"code\\":\\"budget\\"');
+    expect(second.host.budget.spend(READS, 1).ok).toBe(false);
   });
 });
 
@@ -58,5 +59,27 @@ describe('the reads the dispatch charges', () => {
     const { host } = await play([[search('alpha', 'red')]], { host: createHost({ reader: recording, budget }) });
     expect(events).toEqual(['spend', 'read', 'spend', 'read']);
     expect(host.evidence.evidence().elements).toHaveLength(THINGS.length);
+  });
+});
+
+describe('a read that stops at the page limit', () => {
+  it('shows the model the continuation and what was left out, and the second call reaches the reader with that continuation', async () => {
+    const pages = Array.from({ length: 7 }, (_unused, index) => ({ elements: [nodeOfThing({ id: `item-${index + 10}`, alpha: 'red', beta: 'north' })], coverage: pageCoverage() }));
+    const reader = createMemoryReader({ [SEARCH_ENTITIES]: () => ({ pages }) });
+    const host = createHost({ reader });
+    const rendered: string[] = [];
+    const render = host.evidence.render;
+    host.evidence.render = (result) => {
+      const text = render(result);
+      rendered.push(text);
+      return text;
+    };
+    const next = { name: SEARCH_ENTITIES, args: { property: 'alpha', value: 'red', continuation: 'memory-5' } };
+    await play([[search('alpha', 'red')], [next]], { host });
+    expect(rendered[0]).toContain('continuation memory-5');
+    expect(rendered[0]).toContain('omitted more-available');
+    expect(reader.log).toHaveLength(7);
+    expect(reader.log[5]?.continuation).toBe('memory-5');
+    expect(rendered[1]).not.toContain('continuation');
   });
 });

@@ -1,38 +1,26 @@
-import { runAgent, type AgentRun, type ToolDispatch } from '@neburyx-kit/agent-kit';
 import { removalNoteOf } from '@neburyx-kit/grounded-answers';
 import { describe, expect, it } from 'vitest';
 import { ANSWER_TOOL, NOTHING_KEPT_REPLY, REFUSED_EVIDENCE_REPLY, createAnswer } from './answer.ts';
 import { createEvidence } from './evidence.ts';
 import { createHost } from './host.ts';
-import { answer, elementCitation, scriptedModel, search, type Script } from './script.ts';
-
-async function play(script: Script) {
-  const host = createHost();
-  const replies: string[] = [];
-  const dispatch: ToolDispatch = async (request, control) => {
-    const reply = await host.run(request, control);
-    if (request.name === ANSWER_TOOL) replies.push(reply);
-    return reply;
-  };
-  const control = { stop: false, calls: 0, extra: 0, answerOnly: false, answered: false };
-  const run: AgentRun = await runAgent({ model: scriptedModel(script), system: 'Answer only from what you read.', user: 'Which things are red?', tools: host.offers(), dispatch, control, maxCalls: 6, finalTool: ANSWER_TOOL, signal: new AbortController().signal });
-  return { run, host, replies };
-}
+import { play } from './play.ts';
+import { answer, elementCitation, search } from './script.ts';
 
 const found = [search('alpha', 'red')];
 const good = { text: 'The thing item-1 has alpha red.', citations: [elementCitation('item-1')] };
 
 describe('an answer the check refuses', () => {
   it.each([
-    ['cites no key', { text: 'The thing item-1 has alpha red.', citations: [] }],
-    ['cites an element the host never sent', { text: 'The thing item-3 has alpha blue.', citations: [elementCitation('item-3')] }],
-    ['names a thing the host never sent', { text: 'The thing item-9 has alpha red.', citations: [elementCitation('item-1')] }],
-  ])('removes a sentence that %s, tells the model why and holds nothing', async (_name, sentence) => {
+    ['cites no key', { text: 'The thing item-1 has alpha red.', citations: [] }, 'it cites nothing'],
+    ['cites an element the host never sent', { text: 'The thing item-3 has alpha blue.', citations: [elementCitation('item-3')] }, 'cites a key that was not sent'],
+    ['names a thing the host never sent', { text: 'The thing item-9 has alpha red.', citations: [elementCitation('item-1')] }, 'holds a name, an identifier or a quoted text that the text sent does not hold'],
+  ])('removes a sentence that %s, tells the model why and holds nothing', async (_name, sentence, reason) => {
     const { run, host, replies } = await play([found, [answer([sentence])]]);
     expect(host.answer.value()).toBeUndefined();
     expect(replies).toHaveLength(1);
     expect(replies[0]).toContain(sentence.text);
     expect(replies[0]).not.toBe(NOTHING_KEPT_REPLY);
+    expect(replies[0]).toContain(reason);
     expect(run.end).toBe('no-tool-call');
   });
 

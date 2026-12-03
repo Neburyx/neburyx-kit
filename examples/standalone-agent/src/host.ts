@@ -90,8 +90,8 @@ export function createHost(options: HostOptions = {}) {
     if (tool === undefined) return;
     const parsed = parseToolDescriptor(tool.descriptor);
     if (parsed.ok) versions.set(parsed.value.name, parsed.value.version);
-    if (origin === 'starter') tools.addStarter(tool);
-    else tools.addHost(tool);
+    const added = origin === 'starter' ? tools.addStarter(tool) : tools.addHost(tool);
+    if (!added.ok) throw new Error(`The ${origin} tool was refused: ${added.issues.map((issue) => issue.code).join(', ')}`);
   };
   add(dispatch.tool(createSearchEntitiesSpec({ searchable: SEARCHABLE, recordCoverage: evidence.recordCoverage, pageSize: PAGE_SIZE, maxPages: MAX_PAGES })), 'starter');
   add(dispatch.tool(createGetElementsSpec({ record: evidence.recordRead })), 'starter');

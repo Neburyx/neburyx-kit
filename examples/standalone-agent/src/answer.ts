@@ -15,7 +15,7 @@ const answerSchema = z.object({
 /** The final tool the model is offered: sentences, each with the citations of the lines it rests on. */
 export const answerOffer: ToolOffer = {
   name: ANSWER_TOOL,
-  description: 'Gives the answer as sentences. Each sentence cites the lines it rests on: an element citation holds the reference of the entity on a line, a coverage citation holds the key of a coverage line.',
+  description: 'Gives the answer as sentences. Each sentence cites the lines it rests on: an element citation holds the reference of the entity on a line, a coverage citation holds the key of a coverage line, and a read citation holds the key of a read line.',
   schema: answerSchema,
 };
 
