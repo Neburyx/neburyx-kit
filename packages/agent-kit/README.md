@@ -79,6 +79,33 @@ the turn's `Budget`, an `AbortSignal`, the bindings of read tool names to operat
 - **A read tool from a spec.** `dispatch.tool(spec)` gives a `ToolImplementation` (see the tool set) for a `ReadToolSpec` (descriptor, description, argument schema, `toParameters`, optional `toContinuation`, `toResult`), or
   `undefined` when its tool has no matching operation, so the host adds it with `addStarter` only when it can serve it. A `refused` or `failed` read is the same tool result and `toResult` is not called.
 
+## The expand tool
+
+`expand` is a read tool that lists the entities one step from an entity and the relationships to them, in a bounded batch of pages. It sends no query text: the model gives an entity (`sourceId`, `entityType`, `stableId`), optional `neighbourTypes`, `relationshipTypes`,
+`direction` (`out`, `in` or `any`), a time window (`from` and `to`, UTC instants, either alone) and the `continuation` of an earlier result. Duplicate types, impossible dates and a window that ends before it starts are refused with `invalid-arguments`
+before any read. The host's operation and `Reader` own authorization, the one-hop expansion, the filters and the page bound; a call follows at most `maxPages` pages of the host's page size, and the tool never raises either.
+
+The result lists `neighbours` and `edges` as the reader returned them (each edge keeps its `ref`, ends, `direction` and the optional role and times), carries the dispatch's merged coverage as its `coverage`, the `continuation` when more can be read, and `facets`
+only when the reader gave valid ones for a read that kept one page. A result with no neighbour and no edge cites one coverage record: `recordCoverage` is the host's function that records the result's coverage line and returns its key (`c` and digits), so two empty results
+get two keys (a key of another form makes the tool answer `failed` with `invalid-coverage-key`, so the host's evidence store must key coverage records that way); the key is also in `output.coverageKey`, and the host keeps the record in the evidence set of the answer.
+
+```ts
+import { EXPAND_OPERATION, EXPAND_TOOL_NAME, createExpandToolSpec, createReadDispatch, createToolSet } from '@neburyx-kit/agent-kit';
+import { EXPAND_CONTRACT_CASES, expandBehaviourFailures, toolContractFailures } from '@neburyx-kit/agent-kit/testing';
+
+// register the operation, bind the tool name to it, and add the tool only when it can be served
+const dispatch = createReadDispatch({ operations: [EXPAND_OPERATION], reader, budget, signal, bindings: { [EXPAND_TOOL_NAME]: { operation: EXPAND_OPERATION.name } }, maxPages: 2, pageSize: 25 });
+const tool = dispatch.tool(createExpandToolSpec({ recordCoverage: (coverage) => evidence.recordCoverage(coverage) }));
+const tools = createToolSet();
+if (tool !== undefined) tools.addStarter(tool);
+
+// a fork that replaces the tool runs both suites on its own build
+const contract = await toolContractFailures(myTool, EXPAND_CONTRACT_CASES);
+const behaviour = await expandBehaviourFailures({ toolFor: (testReader, limits) => buildMyTool(testReader, limits) });
+```
+
+`EXPAND_CONTRACT_CASES` holds the arguments the schemas agree on; `expandBehaviourFailures` runs the known answer (the requests the reader gets, coverage and the reader's facets), filters, paging with a continuation, the rules a schema cannot state, an empty result and another source over a synthetic graph it builds, and lists each case that failed. The wrong-source check expects the reader to refuse, as the synthetic reader does.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -160,6 +187,10 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `AnswerCheck` | The host's verdict: an accepted value or the sentence the model reads |
 | `ACCEPTED_TEXT` | What the model is told when an answer was accepted |
 | `ALREADY_ANSWERED_TEXT` | What the model is told when the final tool is asked for again after an answer |
+| `EXPAND_TOOL_NAME` | The name of the `expand` tool |
+| `EXPAND_OPERATION` | The operation descriptor a host registers: the entity and the optional filters, closed at every depth |
+| `createExpandToolSpec` | Builds the `ReadToolSpec` of `expand` from the host's `recordCoverage` |
+| `ExpandToolOptions` | The host's `recordCoverage` function |
 
 ## Testing entry reference
 
@@ -192,6 +223,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |
 | `ContractFailureCode` | The codes the harness uses |
+| `EXPAND_CONTRACT_CASES` | The contract cases a replacement of `expand` must pass with `toolContractFailures` |
+| `expandBehaviourFailures` | Runs the known answer (requests sent, coverage, facets), filters, paging, semantic refusals, empty result and source cases against an `expand` tool and lists the failures |
+| `ExpandBehaviourFixture` | What a fork supplies: its tool built over the suite's reader and limits |
+| `ExpandBehaviourFailure` | One failed case: a code and its name |
+| `ExpandBehaviourCode` | The codes the behaviour suite uses |
 
 The record is `tool-guard-versions.json` in the package folder. `pnpm --filter @neburyx-kit/agent-kit update:tool-guard` runs the guarded suites and, only if they pass, writes it; set
 `AGENT_KIT_UPDATE_TOOL_GUARD=1` to skip the checks that compare the record with the tree while it is being updated.

@@ -19,3 +19,5 @@ export type { AddOptions, CollisionChoice, SetResult, StarterOptions, ToolEntry,
 export { checkVersionChange } from './version-change.ts';
 export { DEFAULT_MAX_PAGES, MAX_PAGES_CEILING, READS, ReadDispatchError, createReadDispatch } from './read-dispatch.ts';
 export type { ReadBinding, ReadDispatch, ReadDispatchErrorCode, ReadDispatchOptions, ReadOptions, ReadToolSpec } from './read-dispatch.ts';
+export { EXPAND_OPERATION, EXPAND_TOOL_NAME, createExpandToolSpec } from './expand-tool.ts';
+export type { ExpandToolOptions } from './expand-tool.ts';

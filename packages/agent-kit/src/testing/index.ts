@@ -12,3 +12,6 @@ export { toolContractFailures } from './contract-harness.ts';
 export type { ContractCases, ContractFailure, ContractFailureCode } from './contract-harness.ts';
 export { createMemoryReader } from './memory-reader.ts';
 export type { MemoryOperation, MemoryOutcome, MemoryPage, MemoryReader } from './memory-reader.ts';
+export { expandBehaviourFailures } from './expand-behaviour.ts';
+export type { ExpandBehaviourCode, ExpandBehaviourFailure, ExpandBehaviourFixture } from './expand-behaviour.ts';
+export { EXPAND_CONTRACT_CASES } from '../expand-tool.ts';
