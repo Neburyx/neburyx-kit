@@ -222,6 +222,16 @@ describe('every surfaced count is bound to its contract label and the phrase its
     expect(built(readWith(lowerBound, exactNone, line, { retrieved: '≥ 40' })).inexactCounts).toEqual([{ phrase: '≥ 40', value: '40' }]);
   });
 
+  it('refuses a phrase that is only the number, and one cut out of a longer number on its line', () => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    expect(failure(readWith(lower400, exactNone, 's1: at least 400 retrieved', { retrieved: '400' }))).toMatchObject({ problem: 'phrase-without-label', key: 's1' });
+    const cut = (value: number, line: string, phrase: string): unknown => failure(readWith({ quality: 'estimated', value, scope: 'page' }, exactNone, line, { retrieved: phrase }));
+    expect(cut(40, 's1: ~400 (estimated) retrieved', '~40')).toMatchObject({ problem: 'phrase-not-on-line' });
+    expect(cut(120, 's1: ~1,200 (estimated) retrieved', '1,20')).toMatchObject({ problem: 'phrase-not-on-line' });
+    expect(cut(1, 's1: ~1,200 (estimated) retrieved', '~1')).toMatchObject({ problem: 'phrase-not-on-line' });
+    expect(built(readWith({ quality: 'estimated', value: 40, scope: 'page' }, exactNone, 's1: ~40 (estimated).', { retrieved: '~40 (estimated)' })).inexactCounts).toEqual([{ phrase: '~40 (estimated)', value: '40' }]);
+  });
+
   it('reads the number of a phrase as the engine reads numbers: a thousands comma is the same number, a decimal is another', () => {
     const grouped: CountLabel = { quality: 'estimated', value: 1200, scope: 'page' };
     expect(built(readWith(grouped, exactNone, 's1: ~1,200 (estimated) retrieved', { retrieved: '~1,200 (estimated)' })).inexactCounts).toEqual([{ phrase: '~1,200 (estimated)', value: '1200' }]);

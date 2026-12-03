@@ -107,6 +107,7 @@ export type AdapterProblem =
   | 'unexpected-phrase'
   | 'phrase-not-on-line'
   | 'phrase-without-value'
+  | 'phrase-without-label'
   | 'ranked-ref-mismatch'
   | 'duplicate-property'
   | 'conflicting-property'
@@ -259,6 +260,19 @@ function rankedPropertiesOf(element: HostElement, path: string): RankedProperty[
 }
 
 /** The counts the lines surfaced, each bound to its contract label: an inexact one with the phrase its line wrote, an unknown one by the key of its line. */
+/** Whether the phrase is written on the line as it is, not cut out of a longer number: no digit, and no separator that goes on into a digit, touches either end of it. */
+function standsWhole(line: string, phrase: string): boolean {
+  for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) {
+    const before = line.slice(0, at);
+    const after = line.slice(at + phrase.length);
+    const cutBefore = /^\d/u.test(phrase) && /\d[,.]?$/u.test(before);
+    const cutAfter = /\d$/u.test(phrase) && /^[,.]?\d/u.test(after);
+    const touchesBefore = /\d$/u.test(before) && /^\d/u.test(phrase);
+    if (!cutBefore && !cutAfter && !touchesBefore) return true;
+  }
+  return false;
+}
+
 class CountBindings {
   readonly inexactCounts: { phrase: string; value: string }[] = [];
   readonly unknownCountKeys = new Set<string>();
@@ -272,8 +286,9 @@ class CountBindings {
     }
     if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, field);
     const written = phrase ?? '';
-    if (!line.includes(written)) refuse('phrase-not-on-line', key, field);
+    if (!standsWhole(line, written)) refuse('phrase-not-on-line', key, field);
     if (!numbersIn(written).includes(String(label.value))) refuse('phrase-without-value', key, field);
+    if (written.replace(/[\d\s,.]/gu, '') === '') refuse('phrase-without-label', key, field);
     this.inexactCounts.push({ phrase: written, value: String(label.value) });
   }
 }
