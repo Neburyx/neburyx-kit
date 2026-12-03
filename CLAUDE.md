@@ -50,6 +50,7 @@ never edited from here.
 | `pnpm check:licences` | Every package in the resolved tree is allowed and in `NOTICE`; the licence file, exceptions and pins agree (runs in `pnpm check`) |
 | `pnpm licences:update [--record name@version=LICENCE ...]` | Rewrites the third-party section of `NOTICE` from the tree; `--record` gives the licence of a package pnpm skipped on this platform |
 | `pnpm check:licences --archive <tarball>` | Before a release artifact is packed and tagged: run `pnpm install --frozen-lockfile` and `pnpm check:licences` (exit 0), then this on the exact tarball, after packing and before tagging or vendoring (exit 0; it prints the SHA-256 it inspected, which must equal the one the private archive scan and the release notes record). Also read the tarball's member list and the packing inputs: a renamed copy of plain JavaScript or CSS from an excepted package is not detectable by the check |
+| `pnpm pack:package <package folder> --out <folder> [--schemas <folder>]` | Builds a package to JavaScript and declarations in a scratch folder, copies in the tracked schemas and fixtures and the documents, packs it and prints the tarball path and its SHA-256. The checkout is not changed |
 | `pnpm check:hooks` | Local only: the hooks refuse private wording in a disposable repo |
 | `sh scripts/install-hooks.sh <path>` | Installs the hooks, with the private hooks folder given by local path |
 

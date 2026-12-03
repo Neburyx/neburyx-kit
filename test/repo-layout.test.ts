@@ -34,6 +34,13 @@ describe('the root package', () => {
   });
 });
 
+describe('the contracts package changelog', () => {
+  it('has an Unreleased section and no released entry', () => {
+    const lines = read('packages/contracts/CHANGELOG.md').split('\n').filter((line) => line.startsWith('#'));
+    expect(lines).toEqual(['# Changelog', '## Unreleased']);
+  });
+});
+
 describe('the workspace layout', () => {
   it('lists packages and tools', () => {
     const workspace = read('pnpm-workspace.yaml');
