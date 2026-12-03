@@ -1,0 +1,16 @@
+{
+  "name": "@neburyx-kit/example-standalone-agent",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@neburyx-kit/agent-kit": "workspace:*",
+    "@neburyx-kit/contracts": "workspace:*",
+    "@neburyx-kit/grounded-answers": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

@@ -16,7 +16,7 @@ describe('the root package', () => {
   });
 
   it('lets every manifest pin a third-party dependency only as an exact version, which the licence check ties to the lockfile', () => {
-    for (const folder of ['tools', 'packages']) {
+    for (const folder of ['tools', 'packages', 'examples']) {
       for (const entry of readdirSync(`${root}${folder}`, { withFileTypes: true })) {
         const manifest = `${root}${folder}/${entry.name}/package.json`;
         if (!entry.isDirectory() || !existsSync(manifest)) continue;
@@ -139,10 +139,11 @@ describe('the versioning links', () => {
 });
 
 describe('the workspace layout', () => {
-  it('lists packages and tools', () => {
+  it('lists packages, tools and examples', () => {
     const workspace = read('pnpm-workspace.yaml');
     expect(workspace).toContain('- packages/*');
     expect(workspace).toContain('- tools/*');
+    expect(workspace).toContain('- examples/*');
   });
 
   it('has schemas and examples folders with a readme, and no python folder', () => {
