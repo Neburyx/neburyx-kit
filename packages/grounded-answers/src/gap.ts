@@ -5,7 +5,7 @@ import { namesOfElements } from './counts.ts';
 import { withoutQuoted } from './absence.ts';
 
 /**
- * The words that say how large a gap is, which no cited value shows: one list of generic English. `far more` and the like statement a gap only before `than`, since `much more is not yet retrieved` compares nothing.
+ * The words that say how large a gap is, which no cited value shows: one list of generic English. `far more` and the like state a gap only before `than`, since `much more is not yet retrieved` compares nothing.
  */
 const GAP_DEGREE = '(?:far|much|way|vastly|significantly|substantially|considerably)';
 

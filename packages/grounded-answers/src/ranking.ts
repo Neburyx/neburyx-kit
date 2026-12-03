@@ -151,8 +151,8 @@ const TEMPORAL_LITERAL: Readonly<Record<string, RegExp>> = {
   date: /\d{4}-\d{2}-\d{2}(?![\dT])/u,
 };
 
-/** The figure a sentence statements for the ranked property: the first literal of the class that follows the words of the property in the same clause, read whole. `invalid` for a literal that is no valid value of the class, or a time written in another shape than the class's. */
-function statementedValueOf(text: string, from: number, dataClass: string): { readonly value?: string; readonly invalid?: true } {
+/** The figure a sentence writes for the ranked property: the first literal of the class that follows the words of the property in the same clause, read whole. `invalid` for a literal that is no valid value of the class, or a time written in another shape than the class's. */
+function writtenValueOf(text: string, from: number, dataClass: string): { readonly value?: string; readonly invalid?: true } {
   const clause = text.slice(from).split(/[.;!?](?:\s|$)/u)[0] ?? '';
   const pattern = dataClass === 'number' ? NUMBER_LITERAL : TEMPORAL_LITERAL[dataClass];
   const found = pattern === undefined ? null : pattern.exec(clause);
@@ -206,13 +206,13 @@ function refusesToRank(sentence: Sentence, assembled: CheckedText, text: string,
 
 /**
  * A sentence that ranks (says the largest, smallest, latest, earliest, fewest, most or least) is verified against the values it rests on, or removed. It must name one property of the cited elements whose words follow the ranking word, in a data class
- * that can be ordered (a number, a date or an instant, compared exactly), and every element of the ranked type that was sent must be cited with a shown value of it: the element it names, or the figure it statements, must be the one extreme value, held by
+ * that can be ordered (a number, a date or an instant, compared exactly), and every element of the ranked type that was sent must be cited with a shown value of it: the element it names, or the figure it writes, must be the one extreme value, held by
  * exactly one element. A negated or conflicting ranking, a ranking of something that is no property (a count of related elements, a sum), a ranking over more than was read, a masked or missing value, an uncited element and a tie are not verified.
  * An honest statement that the elements do not show an answer is judged as before. The names of the elements and the keys of the properties are the mapping's: nothing here is a word of a domain.
  */
 export function rankingHolds(sentence: Sentence, assembled: CheckedText): boolean {
   const names = namesOfElements(assembled);
-  // what names an element is no ranking word and no property: the names are taken out, and what is quoted otherwise stays, since a asserted value may be quoted
+  // what names an element is no ranking word and no property: the names are taken out, and what is quoted otherwise stays, since an asserted value may be quoted
   const text = blankNames(sentence.text.normalize('NFC'), names, true);
   const all = rankingWordsIn(text);
   if (all.length === 0) return true;
@@ -278,7 +278,7 @@ export function rankingHolds(sentence: Sentence, assembled: CheckedText): boolea
   const ordered = [...values].sort(([, first], [, second]) => sign * compareValues(dataClass, second.value, first.value));
   const [top, next] = ordered;
   if (top === undefined || (next !== undefined && compareValues(dataClass, top[1].value, next[1].value) === 0)) return false;
-  const asserted = statementedValueOf(text, property.end, dataClass);
+  const asserted = writtenValueOf(text, property.end, dataClass);
   if (asserted.invalid === true) return false;
   const [only] = candidates;
   if (only === undefined && asserted.value === undefined) return false;

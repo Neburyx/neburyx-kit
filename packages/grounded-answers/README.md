@@ -29,6 +29,9 @@ rests on what is left of a sentence that was removed (it then takes that sentenc
 | `parseJudged` | Reads the result a worker sent back; undefined for anything that is not the result of a judgement |
 | `JudgeInput` | The single argument of `judgeInput` |
 | `VERDICT` | The pattern of the words that state a conclusion about guilt, intent or an offence |
+| `descriptionHoldsVerdict` | Whether an operator's description of a type holds a word of the verdict list or an undenied conclusion, the type's own names excepted |
+| `decimalKey` | Reads a finite number or decimal text as an exact canonical decimal key, or undefined |
+| `temporalKey` | Reads a `date`, `dateTime` or `localDateTime` text as an ordered key, or undefined for a value that is not valid in its class |
 | `REMOVAL_REASONS` | The ten reasons a sentence is removed for |
 | `CheckedText` | What the checks read of the text that was sent |
 | `EntityEnd` | An entity an element is or joins: its type and its stable id |

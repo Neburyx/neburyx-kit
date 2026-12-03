@@ -3,7 +3,7 @@ export const ORDERED_CLASSES: ReadonlySet<string> = new Set(['number', 'date', '
 
 export const TIME_CLASSES: ReadonlySet<string> = new Set(['date', 'dateTime', 'localDateTime']);
 
-/** A finite decimal as canonical text (no plus sign, no leading or trailing zeros, no exponent, no negative zero), or undefined for anything else. The one reader of numbers of the ranking check, for the values it holds and the figure a sentence statements. */
+/** A finite decimal as canonical text (no plus sign, no leading or trailing zeros, no exponent, no negative zero), or undefined for anything else. The one reader of numbers of the ranking check, for the values it holds and the figure a sentence writes. */
 export function decimalKey(input: unknown): string | undefined {
   const text = typeof input === 'number' ? (Number.isFinite(input) ? String(input) : '') : typeof input === 'string' ? input.trim() : '';
   const match = /^([-+]?)(\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/u.exec(text);
@@ -43,7 +43,7 @@ const validClock = (hours: number, minutes: number, seconds: number): boolean =>
 
 /**
  * A moment of one data class as an ordered key, with the class and the calendar checked first: a calendar day (`date`: the day, no time; the key of the contract, at midnight), a `localDateTime` (a time is required; the fixed-width text of the moment key) and a zoned `dateTime`
- * (an instant in nanoseconds, as decimal text, so that two spellings of one instant are one value). Nothing for text that is not a whole, valid value of the class. It never reads the time zone or locale of the host; a test holds it equal to the contract's moment key.
+ * (an instant in nanoseconds, as decimal text, so that two spellings of one instant are one value). Nothing for text that is not a whole, valid value of the class. It never reads the time zone or locale of the host. The keys of a `date` and a `localDateTime` are text that orders as the contracts' comparators order canonical values; the key of a `dateTime` is a count of nanoseconds, compared as a `BigInt`.
  */
 export function temporalKey(dataClass: string, text: string): string | undefined {
   if (dataClass === 'date') {

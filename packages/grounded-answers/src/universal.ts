@@ -51,7 +51,7 @@ export function universalHolds(sentence: Sentence, assembled: CheckedText): bool
       const subject = SUBJECT_BEFORE.test(before);
       const onScreen = DEFINITE_BEFORE.test(before) && PLACE_AFTER.test(after);
       const inRead = !onScreen && READ_DESCRIPTION.test(clauseAt(text, found.index));
-      // a denial that something holds for all is a limit it states, and statements nothing of the whole set
+      // a denial that something holds for all is a limit it states, and asserts nothing of the whole set
       if (DENIED_ALL.test(before)) continue;
       // `the only shared widget` is a statement of what is in common, which the check of comparison statements judges
       if (/(?<![\p{L}\p{N}_-])only\s+(?:shared|common)\s+$/iu.test(before)) continue;

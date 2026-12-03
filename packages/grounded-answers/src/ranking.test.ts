@@ -25,14 +25,14 @@ describe('the exact reader of numbers', () => {
 
 describe('the temporal reader holds to the contract and to the class', () => {
   it.each([
-    ['dateTime', '2022-09-10T23:58:00Z'],
-    ['dateTime', '2022-09-10T23:58:00.123456789+05:30'],
-    ['dateTime', '2022-09-10T18:28:00-00:00'],
-    ['localDateTime', '2022-09-10T23:58:00'],
-    ['localDateTime', '2022-09-10T23:58:00.5'],
-    ['date', '2022-09-10'],
-  ] as const)('reads the instant %s %s', (dataClass, text) => {
-    expect(temporalKey(dataClass, text)).toBeDefined();
+    ['dateTime', '2022-09-10T23:58:00Z', '1662854280000000000'],
+    ['dateTime', '2022-09-10T23:58:00.123456789+05:30', '1662834480123456789'],
+    ['dateTime', '2022-09-10T18:28:00-00:00', '1662834480000000000'],
+    ['localDateTime', '2022-09-10T23:58:00', '2022-09-10T23:58:00.000000000'],
+    ['localDateTime', '2022-09-10T23:58:00.5', '2022-09-10T23:58:00.500000000'],
+    ['date', '2022-09-10', '2022-09-10T00:00:00.000000000'],
+  ] as const)('reads the instant %s %s as the key %s', (dataClass, text, key) => {
+    expect(temporalKey(dataClass, text)).toBe(key);
   });
 
   it.each([

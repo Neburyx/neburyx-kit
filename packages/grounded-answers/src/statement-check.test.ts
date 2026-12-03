@@ -119,7 +119,15 @@ describe('the contract cases the package ships', () => {
   });
 
   it('fail, naming the case, for a check that throws', () => {
-    expect(() => runStatementCheckContract({ name: 'broken', reason: 'name', refuses: () => { throw new Error('boom'); } })).toThrow(StatementCheckError);
+    let caught: unknown;
+    try {
+      runStatementCheckContract({ name: 'broken', reason: 'name', refuses: () => { throw new Error('boom'); } });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StatementCheckCaseError);
+    expect(caught instanceof StatementCheckCaseError && caught.caseName).toBe('a sentence the built-in checks keep');
+    expect(caught instanceof Error && caught.cause).toBeInstanceOf(StatementCheckError);
   });
 });
 

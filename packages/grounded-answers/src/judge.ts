@@ -32,7 +32,7 @@ function removalReasonOf(sentence: Sentence, assembled: CheckedText, countElemen
   return 'name';
 }
 
-/** Keeps the sentences that cite real elements, hold only the numbers of the elements they cite and the ids, quoted texts and capitalised words the text holds, and state no verdict, with the keys of the elements taken out of their text; counts each removed sentence once. */
+/** Keeps the sentences that cite only keys the text holds, state no verdict, hold only numbers the cited lines back and only the names, ids and quoted texts the text holds, and make no statement (a ranking, a comparison, an absence) the cited lines do not back. A key written in parentheses or brackets is taken out of a kept sentence; each removed sentence is counted once and given the reason of the first check it fails. */
 export function judgeSentences(sentences: readonly Sentence[], input: CheckedText, options: JudgeOptions = {}): Judged {
   const added = options.statementChecks ?? [];
   assertStatementChecks(added);

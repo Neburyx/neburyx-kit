@@ -8,3 +8,5 @@ export { StatementCheckError, type StatementCheck, type StatementCheckFault } fr
 export { StatementCheckCaseError, lengthLimitCheck, runStatementCheckCases, runStatementCheckContract, type StatementCheckCase } from './statement-check-cases.ts';
 export { checkedTextOf, sentenceOf } from './checked-text.ts';
 export type { AdapterFailure, AdapterProblem, CheckedTextFailure, CheckedTextResult, ContractFailure, HostCount, HostDescription, HostElement, HostEvidence, HostRankedProperty, HostRead, HostSentValue, HostTypology, SentenceResult } from './checked-text.ts';
+export { descriptionHoldsVerdict } from './verdict.ts';
+export { decimalKey, temporalKey } from './ordered.ts';

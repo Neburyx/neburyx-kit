@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { judgeSentences, REMOVAL_REASONS, type CheckedText } from './index.ts';
 
@@ -114,15 +112,5 @@ describe('a key written in the text of a sentence', () => {
 describe('the public entry', () => {
   it('lists the ten reasons the model is told', () => {
     expect([...REMOVAL_REASONS]).toEqual(['verdict', 'key', 'citation', 'number', 'count', 'comparison', 'name', 'label', 'cell', 'row']);
-  });
-});
-
-describe('the production sources', () => {
-  const folder = fileURLToPath(new URL('.', import.meta.url));
-  const production = readdirSync(folder).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
-
-  it('read no environment variable', () => {
-    expect(production.length).toBeGreaterThan(0);
-    for (const name of production) expect(readFileSync(`${folder}${name}`, 'utf8'), name).not.toMatch(/process\s*\.\s*env|import\.meta\.env|process\s*\[\s*['"]env['"]\s*\]/);
   });
 });

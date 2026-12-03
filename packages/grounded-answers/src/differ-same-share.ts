@@ -8,14 +8,16 @@ import { NUMBER_TENS, NUMBER_UNITS, numberWordValue, partsOfInstant } from './nu
 import { ORDERED_CLASSES, TIME_CLASSES, decimalKey, temporalKey } from './ordered.ts';
 import { SENTENCE_OPENERS, STRUCTURAL_VOCABULARY } from './names.ts';
 
-/** How many statement words of one sentence are read, and how many clauses back a statement looks for what it is about: a sentence beyond either is not written to be read, and the check would take time that grows far faster than its length. */
+/** The most statement words of one sentence that are read: a sentence with more is removed as a comparison, since the check would take time that grows far faster than its length. */
 const MOST_STATEMENTS = 20;
 
+/** How many clauses back a statement looks for what it is about; what is not found within them is treated as not named. */
 const MOST_CLAUSES_BACK = 20;
 
-/** The longest list after `differ in` that is read, in characters. */
+/** The longest text after `differ in` that is read, in characters: a list of more than one item followed by more text than this is removed as a comparison. */
 const LONGEST_LIST = 600;
 
+/** The most items of a list after `differ in` that are read: a longer list is removed as a comparison. */
 const MOST_LISTED = 20;
 
 /** The words that say elements differ, are the same or share something: words of the language, never of a domain. A word joined to another before it (`co-shared`) is no statement. */
@@ -60,7 +62,7 @@ const SUBJECT_LEAD: ReadonlySet<string> = new Set(['so', 'and', 'but', 'thus', '
 
 /**
  * Whether the statement word of a clause stands where the clause only says that it cannot be told, or is not shown: after `whether` or `if`, on either side of a negated verb of showing or knowing with no other assertion between,
- * or inside a `no … is shown`. Such words statement nothing of the elements and are judged as before.
+ * or inside a `no … is shown`. Such words assert nothing of the elements and are judged as before.
  */
 function saysItCannotBeTold(clause: string, statementAt: number, written: string): boolean {
   if (/(?<![\p{L}\p{N}_-])(?:whether|if)(?![\p{L}\p{N}_-])/iu.test(clause.slice(0, statementAt))) return true;
