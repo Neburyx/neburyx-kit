@@ -8,9 +8,10 @@ const UNRECOGNIZED = 'unrecognized';
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
-/** What a failed call reports: the failure code, the status of the reply when one arrived, and, for a non-2xx status, the API's error type or `unrecognized`. Nothing else. */
+/** What a failed call reports: the failure code, the status of the reply when one arrived, for a non-2xx status the API's error type or `unrecognized`, and `reason: 'redirect-refused'` when the service answered with a redirect (the code is `unreachable`). Nothing else: never the target of a redirect. */
 export interface ProviderFailure {
   readonly code: FailureCode;
+  readonly reason?: 'redirect-refused';
   readonly status?: number;
   readonly errorType?: string;
 }

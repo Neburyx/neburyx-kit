@@ -4,7 +4,7 @@ import { readCredential, type CredentialSource } from './credential.ts';
 import { EXPIRED, startDeadline } from './deadline.ts';
 import { parseServiceUrl, serviceBase } from './errors.ts';
 import { UNKNOWN_USAGE, errorTypeOf, isRecord, reportFailure, usageFromCounts, type ProviderFailure } from './reply.ts';
-import { fetchWithoutRedirect } from './transport.ts';
+import { fetchWithoutRedirect, isRedirectRefusal } from './transport.ts';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -90,6 +90,7 @@ function promptParts(request: ModelRequest, cache: AnthropicModelOptions['cache'
 }
 
 function failureOf(error: unknown, code: FailureCode): ProviderFailure {
+  if (isRedirectRefusal(error)) return { code, reason: 'redirect-refused' };
   if (!(error instanceof APIError) || error.status === undefined) return { code };
   if (error.status >= 200 && error.status < 300) return { code, status: error.status };
   return { code, status: error.status, errorType: errorTypeOf(error.error) };

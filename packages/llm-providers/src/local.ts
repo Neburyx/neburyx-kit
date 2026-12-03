@@ -2,6 +2,7 @@ import { promptRecordOf, type FailureCode, type ModelAnswer, type ModelRequest, 
 import { startDeadline } from './deadline.ts';
 import { ProviderSettingError, parseServiceUrl, serviceBase } from './errors.ts';
 import { UNKNOWN_USAGE, codeOfStatus, errorTypeOf, isRecord, reportFailure, usageFromCounts, type ProviderFailure } from './reply.ts';
+import { fetchWithoutRedirect, isRedirectRefusal } from './transport.ts';
 
 export interface LocalModelOptions {
   /** The URL of the local server: `http`, a loopback host, no user information. */
@@ -90,7 +91,7 @@ export function createLocalModel(options: LocalModelOptions): TextModel {
 
     const deadline = startDeadline(timeoutMs, signal);
     try {
-      const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, redirect: 'error', signal: deadline.signal });
+      const response = await fetchWithoutRedirect(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: deadline.signal });
       if (!response.ok) {
         const code = codeOfStatus(response.status);
         const error = await jsonOf(response);
@@ -103,9 +104,9 @@ export function createLocalModel(options: LocalModelOptions): TextModel {
       const answer = answerOf(parsed, record, options.model);
       if (answer.status === 'failed') note({ code: answer.code, status: response.status });
       return answer;
-    } catch {
+    } catch (error) {
       if (deadline.signal.aborted) return failed('timeout');
-      note({ code: 'unreachable' });
+      note(isRedirectRefusal(error) ? { code: 'unreachable', reason: 'redirect-refused' } : { code: 'unreachable' });
       return failed('unreachable');
     } finally {
       deadline.stop();

@@ -28,7 +28,7 @@ a refusal is `refused`, a reply cut at the token limit is `truncated`, and anyth
 `thinking: 'off'` asks the chat template not to think, and `schemas` asks the server to constrain the reply to a JSON schema for the prompt ids that have one.
 
 Both adapters answer with the failure codes of the port (`timeout`, `unreachable`, `rejected`, `rate-limited`, `provider-error`, `bad-reply`, `truncated`) and a usage that is known or unknown, never zeros.
-`onFailure` receives `{ code, status?, errorType? }` once for each failed call, never any text; whatever it throws, the answer is unchanged.
+`onFailure` receives `{ code, status?, errorType?, reason? }` once for each failed call, never any text. `reason` is `'redirect-refused'` when the service answered with a redirect (the code is still `unreachable`, so a refused redirect can be told from a dropped connection); it never holds the target of the redirect. The chat models, whose host hook has no `reason`, hand `errorCode: 'redirect-refused'` to the hook's `onFailure`; whatever it throws, the answer is unchanged.
 
 ## The tool-chat models
 
@@ -60,7 +60,7 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `Effort` | Type of the effort names the Anthropic adapters send. |
 | `LocalModelOptions` | Type of the options of the local-server adapter. |
 | `OpenAiCompatibleChatModelOptions` | Type of the options of the OpenAI-compatible chat model. |
-| `ProviderFailure` | Type of what `onFailure` receives: the code, the status and a short error type. |
+| `ProviderFailure` | Type of what `onFailure` receives: the code, the status, a short error type and the redirect-refused reason. |
 | `ProviderSettingError` | Error thrown when an adapter is built with a URL it refuses. |
 
 ## Testing entry reference

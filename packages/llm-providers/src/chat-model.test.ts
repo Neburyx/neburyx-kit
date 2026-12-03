@@ -157,6 +157,21 @@ describe('the destination of both chat models', () => {
     expect(elsewhere.bodies).toHaveLength(0);
   });
 
+  it('hands the host the error code redirect-refused for a refused redirect, and no target', async () => {
+    for (const build of [(hook: AuditedModelHook) => createAnthropicChatModel({ ...anthropicOptions(false), hook }), (hook: AuditedModelHook) => createOpenAiCompatibleChatModel({ ...openAiOptions(), hook })]) {
+      stub.reply = (response) => {
+        response.writeHead(307, { location: `${elsewhere.baseUrl}/v1/messages?secret=REDIRECT-QUERY` });
+        response.end();
+      };
+      const reported: unknown[] = [];
+      const model = await build({ ...hookOf([]), onFailure: (failure) => reported.push(failure) });
+      await model?.invoke([new HumanMessage('q')]).catch(() => undefined);
+      expect(reported).toHaveLength(1);
+      expect(reported[0]).toMatchObject({ errorCode: 'redirect-refused' });
+      expect(JSON.stringify(reported)).not.toMatch(/REDIRECT-QUERY|127\.0\.0\.1/);
+    }
+  });
+
   it('sends only to the host URL with the SDK settings for another destination, a credential and an organization in the environment', async () => {
     for (const [name, value] of [['ANTHROPIC_API_KEY', 'ambient-key'], ['ANTHROPIC_AUTH_TOKEN', 'ambient-token'], ['ANTHROPIC_BASE_URL', elsewhere.baseUrl], ['ANTHROPIC_API_URL', elsewhere.baseUrl], ['OPENAI_API_KEY', 'ambient-key'], ['OPENAI_BASE_URL', elsewhere.baseUrl], ['OPENAI_ORG_ID', 'ambient-org'], ['OPENAI_PROJECT_ID', 'ambient-project']] as const) vi.stubEnv(name, value);
     stub.reply = json(200, message());

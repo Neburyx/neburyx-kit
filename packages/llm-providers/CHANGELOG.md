@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `ProviderFailure.reason`: `'redirect-refused'` when a service answered with a redirect that the adapter refused (the code stays `unreachable`); never the target. The chat models report `errorCode: 'redirect-refused'` to the hook's `onFailure`.
+
 ### Changed
 
 - A base URL may hold a path prefix (for a gateway or proxy under a path) in every adapter; a query, a fragment and user information are still refused, and a redirect is still not followed.

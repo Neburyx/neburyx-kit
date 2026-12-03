@@ -171,6 +171,21 @@ describe('time and redirects', () => {
     expect(answer).toMatchObject({ status: 'failed', code: 'unreachable' });
   });
 
+  it('reports a refused redirect as the reason redirect-refused, with no target, and a dropped connection with no reason', async () => {
+    const target = await startPlainStub(json(200, completion()));
+    const reported: unknown[] = [];
+    stub.reply = (response) => {
+      response.writeHead(307, { location: `${target.baseUrl}/v1/chat/completions?secret=REDIRECT-QUERY` });
+      response.end();
+    };
+    await createLocalModel(options({ onFailure: (failure) => reported.push(failure) })).complete(REQUEST, signal());
+    await target.close();
+    stub.reply = (response) => response.destroy();
+    await createLocalModel(options({ onFailure: (failure) => reported.push(failure) })).complete(REQUEST, signal());
+    expect(reported).toEqual([{ code: 'unreachable', reason: 'redirect-refused' }, { code: 'unreachable' }]);
+    expect(JSON.stringify(reported)).not.toMatch(/REDIRECT-QUERY|127\.0\.0\.1/);
+  });
+
   it('ends a call as a timeout when the time limit passes while the body is being read, with the headers already received', async () => {
     stub.reply = (response) => {
       response.writeHead(200, { 'content-type': 'application/json' });

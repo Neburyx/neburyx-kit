@@ -119,6 +119,18 @@ describe('failures of the service', () => {
     await target.close();
     expect(redirected).toMatchObject({ status: 'failed', code: 'unreachable' });
   });
+
+  it('reports a refused redirect as the reason redirect-refused, with no target, and a dropped connection with no reason', async () => {
+    const target = await startPlainStub(json(200, message()));
+    const redirected = await failureOf((response) => {
+      response.writeHead(307, { location: `${target.baseUrl}/v1/messages?secret=REDIRECT-QUERY` });
+      response.end();
+    });
+    await target.close();
+    expect(redirected.records).toEqual([{ code: 'unreachable', reason: 'redirect-refused' }]);
+    expect(JSON.stringify(redirected)).not.toMatch(/REDIRECT-QUERY|127\.0\.0\.1/);
+    expect((await failureOf((response) => response.destroy())).records).toEqual([{ code: 'unreachable' }]);
+  });
 });
 
 describe('retries and time', () => {
