@@ -5,6 +5,8 @@ line that was not sent, writes a number or a name the cited lines do not hold, s
 Every kept sentence is cited, and the numbers it states are held to the cited lines within the limits listed under "What the engine does not do". The package opens no connection and reads no file or environment variable in production code; it is pure data in, data out, and its
 input and result survive a structured clone, so a host may run it in a worker thread.
 
+Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
+
 ## Judging
 
 ```ts
