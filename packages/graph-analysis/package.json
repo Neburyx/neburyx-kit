@@ -1,0 +1,20 @@
+{
+  "name": "@neburyx-kit/graph-analysis",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@neburyx-kit/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@neburyx-kit/graph-fixtures": "workspace:*",
+    "@neburyx-kit/package-boundary": "workspace:*"
+  }
+}

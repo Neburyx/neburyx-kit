@@ -1,0 +1,160 @@
+# @neburyx-kit/graph-analysis
+
+The bounded analysis runner for graph algorithms. An algorithm is registered by name and version, takes a subgraph projection built by the host and returns the one analysis result of `@neburyx-kit/contracts`. The package opens no connection and reads no file or environment variable; its input is a projection the host built and its output is data. Runtime dependency: `@neburyx-kit/contracts`. Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
+
+## Running an algorithm
+
+```ts
+const registry = createAlgorithmRegistry([myAlgorithm, mySynchronousAlgorithm]);
+const runner = createAnalysisRunner({ registry });
+const result = await runner.run({ algorithm: 'my_algorithm', version: '1.0.0', settings: { minDegree: 2 }, projection, signal });
+```
+
+`run` resolves with an `AnalysisResult` for every valid request, whatever a limit did. It throws only for a request or an algorithm that is wrong:
+
+| Error | Raised when | Codes |
+|---|---|---|
+| `AnalysisRegistrationError` | a registry or runner is built with something it cannot serve | `duplicate-algorithm`, `invalid-algorithm`, `invalid-schema`, `unsupported-schema`, `invalid-limits` |
+| `AnalysisRequestError` | the algorithm is unknown, the settings fail its schema, a limit is above its ceiling or malformed, or the projection fails the contract | `unknown-algorithm`, `invalid-settings`, `invalid-projection`, `invalid-limits`, `limit-above-ceiling` |
+| `AnalysisFaultError` | a registered algorithm returned something the rules refuse, counts of different scopes were added, or a worker failed | `invalid-result`, `finding-count-scope`, `finding-evidence`, `stop-count-exact`, `mixed-count-scope`, `worker-failed` |
+
+A message carries a code and a path, never a value. A name must match the contract's name pattern and a version must be a semantic version; the settings schema must stay inside the schema subset of the contracts.
+
+## Registering an algorithm
+
+An algorithm is **cooperative** or **synchronous**. Both are registered with a `name`, a `version`, a `settingsSchema` (a JSON Schema of `type: 'object'`) and an optional `needsMemberData`.
+
+**Cooperative.** `{ kind: 'cooperative', run }`. `run(input, settings, context)` is an async function. It calls `context.checkpoint()` between bounded batches of work, which yields to the event loop and throws to stop the run when it is cancelled or past its deadline (never catch that throw), and `context.step()` for each unit of work, stopping and reporting `limit-steps` when `step` returns false. The runner stops it only at a checkpoint.
+
+**Synchronous.** `{ kind: 'synchronous', module: { url, exportName } }`. The module exports a function made with `defineSynchronous(body)`; `body` is a plain function with the same context minus `checkpoint`. The runner starts a worker thread for every run of a synchronous algorithm and terminates it as soon as the deadline passes, the signal aborts, or the result is known. The module is loaded by URL, so a fork's own module works unchanged. At most `maxWorkers` run at once (default `DEFAULT_MAX_WORKERS`, one fewer than the processors and at least one); a run waiting for a worker counts the wait against its deadline.
+
+The runner validates the projection once and hands the algorithm an `AnalysisInput`: nodes and edges in a fixed order (by canonical key), so the order the host listed them in cannot change a result. An edge carries its `multiplicity` (a folded edge's member count label, exactly one for any other). An algorithm reads a value or a time only through `context.read`, which is how a skip is counted once. An algorithm that declares `needsMemberData` gets each folded edge with complete member data replaced by its members, each an edge citing its stored reference; a folded edge with none or partial member data is left out and counted. A masked or unavailable value gives none; an edge with no time gives none.
+
+## What an algorithm returns
+
+`{ findings, notDone?, usable? }`; the runner builds the rest of the result (the input coverage, the settings echo, the skipped ledger and the completion). A finding's `evidence` is a non-empty list of references that the input holds (an edge's reference, a listed member's, a link's reference or one of its legs as held on that edge). A finding that cites a reference the input lacks, or none, is the fault `finding-evidence`; the runner does not repair it. A finding's count that is `exact` with scope `source-total` is the fault `finding-count-scope`: an input can never give an exact total of the source.
+
+## Limits
+
+| Limit | Default | Ceiling | Checked |
+|---|---|---|---|
+| `maxElements` (nodes) | 2000 | 10000 | before the algorithm starts: `limit-elements` |
+| `maxEdges` | 10000 | 50000 | before the algorithm starts, after members are listed: `limit-edges` |
+| `maxPathLength` | 4 | 8 | by the algorithm: `limit-path-length` |
+| `maxCycles` | 1000 | 100000 | by the algorithm: `limit-cycles` |
+| `maxSteps` | 1000000 | 50000000 | by the algorithm: `limit-steps` |
+| `deadlineMs` | 5000 | 30000 | by the runner: `deadline` |
+
+These are starting figures, not measured ones. A host changes the defaults and the ceilings with `createAnalysisRunner({ limits: { defaults, ceilings } })` (a default above its ceiling is `invalid-limits`); a request sets limits for one run with `limits`. A value above its ceiling is `AnalysisRequestError` `limit-above-ceiling` and is never clamped.
+
+## The result
+
+The result is the contract's `AnalysisResult`: the algorithm, the settings echoed as `{ algorithm, limits }` (the deadline is `limits.deadlineMs`), the input coverage, the findings, the skipped ledger and the completion.
+
+| Completion | Meaning | Findings |
+|---|---|---|
+| `complete` | the algorithm finished within its limits | all of them |
+| `partial` | the algorithm reached `limit-path-length`, `limit-cycles` or `limit-steps` and said its findings so far are worth returning, or an algorithm that needs member data left out folded edges that hold none (`member-data-unavailable`); `notDone` lists the codes, with a count of what was not done when it can say | those so far; the full skipped ledger |
+| `refused` | nothing usable: `cancelled`, `limit-elements`, `limit-edges`, `member-data-unavailable`, the limit codes above when the algorithm says its findings are not worth returning, or `deadline` | none |
+
+Refusals decided before the algorithm runs follow one order: `cancelled`, `limit-elements`, `limit-edges`, then `member-data-unavailable` (an algorithm that needs member data on an input whose folded edges hold none). A refused result's `skipped` holds only what the runner counted before the algorithm started; the algorithm's own ledger is dropped, so a stop by deadline or cancellation never makes it depend on timing. Deadline and cancellation always refuse: half of a run is not a result.
+
+## Counts and skips
+
+Every count the runner writes is `exact` with scope `input` (or `members` for a count of folded members); coverage labels the projection brought stay as they were, a lower bound a lower bound. A count of work a limit stopped is `lowerBound` or `unknown`, never exact (an exact one is the fault `stop-count-exact`). `sumCounts(scope, parts)` never improves a quality: exact with exact is exact; a lower bound with exact or another lower bound is a lower bound; an estimate with exact or another estimate is an estimate keeping the latest `observedAt`; a lower bound with an estimate, or any unknown part, is unknown; parts of different scopes throw `mixed-count-scope`. Never invent a number.
+
+The skipped ledger holds, by code: `masked-value`, `unavailable-value`, `incomplete-link` (a link whose legs were not all read), `missing-time` and `member-data-unavailable`. Each is a count with scope `input`. A masked or unavailable value is skipped and never compared as equal to another; `valuesEqual` compares present values only.
+
+## Determinism
+
+The same projection, settings and limits give the same result, in place or in a worker. `serializeAnalysisResult(result)` writes it as canonical JSON (keys sorted, no whitespace), so equal results are equal bytes. Findings keep the order the algorithm gave them.
+
+## Testing entry and the contract suite
+
+Import `@neburyx-kit/graph-analysis/testing`. `runAlgorithmContract(subject)` runs the assertions that hold for every algorithm against a `ContractSubject` (`{ algorithm, settings, valueKey?, readsTime?, needsMemberData?, usesPathLength?, usesCycles? }`) and throws a `ContractFailure` naming the case and what was found. A built-in algorithm or a fork runs it from its own test:
+
+```ts
+import { runAlgorithmContract } from '@neburyx-kit/graph-analysis/testing';
+
+it('keeps the contract', () => runAlgorithmContract({ algorithm: myAlgorithm, settings: { minDegree: 1 }, valueKey: 'k' }));
+```
+
+`algorithmContractCases(subject)` returns the cases one by one (`ContractCase`: a name and a `run`), so a fork can append its own. The suite checks a valid result, links with missing legs skipped, the same result twice, masked and unavailable values never grouped, a missing time, folded edges with and without members, the element, edge, step, path and cycle limits, refusals holding no findings, and cancellation and a deadline reached after the algorithm started. A subject whose settings do not fit its schema is reported as wrongly declared, and a limit it declares but never enforces fails.
+
+The projections it runs on (`contractProjections`: a link through two legs, a link with one leg missing, masked or unauthorized, a partial page, folded edges with none, some or all members, folded edges only, an input with no times, a ring) are built by hand in this package. The fixture generator of the repository is **not needed**: nothing here imports it, and the package's own tests only check that the two agree.
+
+## API reference
+
+| Export | What it is for |
+|---|---|
+| `DEFAULT_LIMITS` | The default limits of a run |
+| `LIMIT_CEILINGS` | The ceilings no request can pass |
+| `LIMIT_NAMES` | The six limit names |
+| `createLimitBounds` | Fixes the defaults and ceilings; `resolve` gives the effective limits of a request |
+| `Limits` | The six limits, each a whole number |
+| `LimitName` | The name of one limit |
+| `LimitBounds` | The defaults, the ceilings and `resolve` |
+| `LimitSettings` | The defaults and ceilings a host may change |
+| `AnalysisRegistrationError` | A registry or runner built with something it cannot serve |
+| `AnalysisRequestError` | A request the runner refuses to start |
+| `AnalysisFaultError` | A result the rules refuse, or a worker that failed |
+| `RegistrationErrorCode` | The codes of `AnalysisRegistrationError` |
+| `RequestErrorCode` | The codes of `AnalysisRequestError` |
+| `FaultErrorCode` | The codes of `AnalysisFaultError` |
+| `createAlgorithmRegistry` | Registers algorithms by name and version and checks them |
+| `AlgorithmRegistry` | `find(name, version)` |
+| `RegisteredAlgorithm` | An algorithm with its compiled settings schema |
+| `createAnalysisRunner` | Makes the runner for a registry |
+| `AnalysisRunnerOptions` | The registry, limits, clock, `maxWorkers` and worker script of a runner |
+| `AnalysisRunner` | `run(request)` |
+| `AnalysisRequest` | The algorithm, version, settings, projection, limits, signal and progress callback of one run |
+| `serializeAnalysisResult` | A result as canonical JSON |
+| `Algorithm` | A cooperative or a synchronous algorithm |
+| `CooperativeAlgorithm` | An async algorithm that calls the context between batches |
+| `SynchronousAlgorithm` | An algorithm in a module the runner loads in a worker thread |
+| `AlgorithmModule` | The URL and export name of a synchronous algorithm |
+| `AlgorithmOutput` | What an algorithm returns: findings, `notDone`, `usable` |
+| `AlgorithmContext` | What a cooperative algorithm reads and calls |
+| `SynchronousContext` | The context of a synchronous algorithm, without the checkpoint |
+| `SynchronousRequest` | What a worker is handed |
+| `SynchronousOutput` | What a worker sends back |
+| `AnalysisInput` | The prepared nodes, edges and incomplete links |
+| `PreparedNode` | A node with its canonical key |
+| `PreparedEdge` | An edge with its canonical key and multiplicity |
+| `PresentValue` | A value that was read and is present |
+| `TimeSpan` | The first and last time of an edge |
+| `ValueOwner` | A node or an edge that holds values |
+| `defineSynchronous` | Makes the function a worker calls from an algorithm's body |
+| `DEFAULT_MAX_WORKERS` | The default cap on concurrent workers |
+| `LIMIT_STOP_CODES` | The codes an algorithm reports when it reaches a limit |
+| `LimitStopCode` | One of those codes |
+| `canonicalJson` | Any JSON value as canonical text |
+| `exactCount` | An exact count within a scope |
+| `sumCounts` | Adds counts of one scope without improving a quality |
+| `valuesEqual` | Whether two present values are equal; a masked or unavailable one never is |
+
+## Testing entry reference
+
+| Export | What it is for |
+|---|---|
+| `runAlgorithmContract` | Runs every case of the contract for a subject |
+| `algorithmContractCases` | The cases, one by one, for a fork that adds its own |
+| `ContractSubject` | The algorithm, settings and what it reads and enforces |
+| `ContractCase` | One case: a name and a `run` |
+| `ContractFailure` | The error that names the case that failed |
+| `contractProjections` | The states every algorithm meets, built by hand |
+| `ringProjection` | A ring of a given size |
+| `chainProjection` | A chain of a given size |
+| `denseProjection` | A dense projection of a given size |
+| `valueProjection` | Nodes holding present, masked and unavailable values of a key |
+| `untimedProjection` | A projection whose edges hold no time |
+| `MASKED_PAIRS` | The pairs of nodes whose values must never be grouped |
+| `buildProjection` | Builds a valid projection from nodes, edges, coverage and incomplete links |
+| `node` | A node of the test source |
+| `storedEdge` | A stored edge of the test source |
+| `elementRef` | The reference of an element of the test source |
+| `exactCoverage` | Exact coverage of a number of retrieved elements |
+| `TEST_SOURCE` | The source ID the builders use |
+| `TEST_NODE_TYPE` | The node type the builders use |
+| `TEST_EDGE_TYPE` | The edge type the builders use |
+| `degreeSample` | A small cooperative algorithm that finds nodes by degree, a known answer for a fork's first test |

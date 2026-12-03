@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import * as api from './index.ts';
+import * as testing from './testing/index.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const packageFolder = join(here, '..');
+const repositoryRoot = join(packageFolder, '..', '..');
+const PRIVATE_ID = /\b(EP|FE|DC|DD|DR|OD|B)-?\d/;
+const read = (path: string): string => readFileSync(path, 'utf8');
+
+function typeExports(indexPath: string): string[] {
+  return [...read(indexPath).matchAll(/export type \{([^}]*)\}/g)].flatMap((match) => (match[1] ?? '').split(',').map((name) => name.trim()).filter((name) => name !== ''));
+}
+
+function listedNames(markdown: string, heading: string): string[] {
+  const section = (markdown.split(heading)[1] ?? '').split('\n## ')[0] ?? '';
+  return [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1] ?? '');
+}
+
+describe('the package README', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const cases = [
+    { heading: '## API reference', exported: [...Object.keys(api), ...typeExports(join(here, 'index.ts'))].sort() },
+    { heading: '## Testing entry reference', exported: [...Object.keys(testing), ...typeExports(join(here, 'testing', 'index.ts'))].sort() },
+  ];
+
+  it.each(cases)('lists every value and type export under $heading, once', ({ heading, exported }) => {
+    const listed = listedNames(readme, heading);
+    expect(exported.filter((name) => !listed.includes(name))).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  it.each(cases)('names no export that does not exist under $heading', ({ heading, exported }) => {
+    expect(listedNames(readme, heading).filter((name) => !exported.includes(name))).toEqual([]);
+  });
+
+  it('keeps the test helpers out of the main entry', () => {
+    for (const name of Object.keys(testing)) expect(Object.keys(api)).not.toContain(name);
+  });
+
+  it('states the default and the ceiling of every limit as the constants hold them', () => {
+    for (const name of api.LIMIT_NAMES) {
+      const row = readme.split('\n').find((line) => line.startsWith(`| \`${name}\``));
+      expect(row, name).toBeDefined();
+      expect(row).toContain(`| ${String(api.DEFAULT_LIMITS[name])} |`);
+      expect(row).toContain(`| ${String(api.LIMIT_CEILINGS[name])} |`);
+    }
+  });
+
+  it('holds no private ID, label or feature name', () => {
+    expect(readme).not.toMatch(PRIVATE_ID);
+  });
+});
+
+describe('the package metadata and the repository documents', () => {
+  const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
+
+  it('is Apache-2.0, a module, exports its two entry points only and depends on the contracts only', () => {
+    expect(metadata.license).toBe('Apache-2.0');
+    expect(metadata.type).toBe('module');
+    expect(metadata.exports).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
+    expect(Object.keys(metadata.dependencies as object)).toEqual(['@neburyx-kit/contracts']);
+  });
+
+  it('is named in the repository README and CLAUDE.md, and links the versioning guide', () => {
+    expect(read(join(repositoryRoot, 'README.md'))).toContain('packages/graph-analysis');
+    expect(read(join(repositoryRoot, 'CLAUDE.md'))).toContain('packages/graph-analysis');
+    expect(read(join(packageFolder, 'README.md'))).toContain('../../docs/versioning.md');
+  });
+
+  it('has a changelog with an Unreleased section', () => {
+    expect(read(join(packageFolder, 'CHANGELOG.md'))).toContain('## Unreleased');
+  });
+});

@@ -191,7 +191,7 @@ function buildInspection(packageDir: string, repoRoot: string): BuildInspection 
 }
 
 /** Files that may hold one dynamic `import()` of a specifier that is not a string literal: a worker script that loads the one module its host names. Everything else about the file is still checked. */
-const COMPUTED_IMPORT_EXEMPT_FILES: readonly string[] = ['packages/grounded-answers/src/check-worker.ts'];
+const COMPUTED_IMPORT_EXEMPT_FILES: readonly string[] = ['packages/grounded-answers/src/check-worker.ts', 'packages/graph-analysis/src/analysis-worker.ts'];
 
 /** Files that may read and delete the process environment by a computed name: the framework guard, which removes the tracing variables. A read of a credential name in them is still reported. */
 const COMPUTED_ENVIRONMENT_EXEMPT_FILES: readonly string[] = ['packages/agent-kit/src/framework-guard.ts'];

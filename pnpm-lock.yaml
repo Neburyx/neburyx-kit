@@ -236,6 +236,19 @@ importers:
         specifier: workspace:*
         version: link:../../tools/package-boundary
 
+  packages/graph-analysis:
+    dependencies:
+      '@neburyx-kit/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@neburyx-kit/graph-fixtures':
+        specifier: workspace:*
+        version: link:../../tools/graph-fixtures
+      '@neburyx-kit/package-boundary':
+        specifier: workspace:*
+        version: link:../../tools/package-boundary
+
   packages/grounded-answers:
     dependencies:
       '@neburyx-kit/contracts':
