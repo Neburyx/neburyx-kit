@@ -111,6 +111,7 @@ export type AdapterProblem =
   | 'ranked-ref-mismatch'
   | 'duplicate-property'
   | 'conflicting-property'
+  /** No longer returned: an ordered value that does not read is kept by its key and class with no order. The member stays so that a caller's exhaustive check still compiles. */
   | 'unreadable-ordered-value';
 
 /** A problem the contracts do not express: it names the problem, the key (or id) it is about and the place in the evidence. */
@@ -211,14 +212,16 @@ function indexLines(evidence: HostEvidence): LineIndex {
 
 const orderedKeyOf = (dataClass: string, text: string): string | undefined => (dataClass === 'number' ? decimalKey(text) : temporalKey(dataClass, text));
 
-/** Whether a ranked property and the value its line sent tell the same story about the mask, the presence, the class and the value; an ordered value is compared by its canonical key, so `900.0` and `900` agree. */
+/** Whether a ranked property and the value its line sent tell the same story about the mask, the presence, the class and the value; an ordered value is compared by its canonical key, so `900.0` and `900` agree, and an ordered value that reads in neither place agrees when both wrote the same text. */
 function agreesWithSent(property: HostRankedProperty, sent: HostSentValue | undefined): boolean {
   if (sent === undefined) return true;
   if (property.state !== 'present') return property.state === 'masked' && sent.masked;
   if (sent.masked || sent.dataClass !== property.dataClass) return false;
   if (!ORDERED_CLASSES.has(property.dataClass) && !TIME_CLASSES.has(property.dataClass)) return sent.text === property.text;
   const shown = orderedKeyOf(sent.dataClass, sent.text);
-  return shown !== undefined && shown === orderedKeyOf(property.dataClass, property.text);
+  const held = orderedKeyOf(property.dataClass, property.text);
+  if (shown === undefined && held === undefined) return sent.text === property.text;
+  return shown !== undefined && shown === held;
 }
 
 /** A key the line sent two values for cannot be told apart in a ranking or a sameness statement: it is refused. */
@@ -230,7 +233,7 @@ function checkSentValues(element: HostElement, path: string): void {
   });
 }
 
-/** The ranked properties of one element: only a present, ordered value that reads becomes the engine's comparison key; the key and class of every other property are kept. */
+/** The ranked properties of one element: only a present, ordered value that reads becomes the engine's comparison key; the key and class of every other property are kept, an ordered value that does not read included, with no order. */
 function rankedPropertiesOf(element: HostElement, path: string): RankedProperty[] {
   checkSentValues(element, path);
   const properties: RankedProperty[] = [];
@@ -239,8 +242,7 @@ function rankedPropertiesOf(element: HostElement, path: string): RankedProperty[
     if (value.state !== 'present') return { key: value.key, dataClass: value.dataClass ?? value.state };
     if (!ORDERED_CLASSES.has(value.dataClass) && !TIME_CLASSES.has(value.dataClass)) return { key: value.key, dataClass: value.dataClass };
     const key = orderedKeyOf(value.dataClass, value.text);
-    if (key === undefined) return refuse('unreadable-ordered-value', element.key, at);
-    return { key: value.key, dataClass: value.dataClass, value: key };
+    return key === undefined ? { key: value.key, dataClass: value.dataClass } : { key: value.key, dataClass: value.dataClass, value: key };
   };
   if (element.ranked !== undefined) {
     const parsed = parseRankedValues(element.ranked);

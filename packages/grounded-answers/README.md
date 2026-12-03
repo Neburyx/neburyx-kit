@@ -160,6 +160,8 @@ validates the records with the contracts and returns `{ ok: true, value }` or a 
 structured citations of one sentence to `{ text, cites }`: it applies the contract's sentence-citation rules once, against the host's own read and coverage records, and refuses a citation of an element a
 read did not list (`unlisted-element`). That is where the checked path refuses more: a `CheckedText` built directly and judged with the host's own `cites` is not held to the rule.
 
+**A value that was sent but has no order.** A present value of an ordered class (`number`, `date`, `dateTime`, `localDateTime`) whose text does not read in its class, such as `1,5` or `2026-02-30`, is kept: the entry holds its key and data class and no order. A sent value agrees with such a ranked value when both are unmasked, of the same class, and wrote the same text; any other difference is still `conflicting-property`. A ranking, a range or a comparison that rests on the order never takes that value as a figure, and reads it as it reads a missing one, so the statement is removed or left unverified. A masked or unavailable value is held the same way and is never an oracle. The sent text of an unmasked value stays in `elementValues` as sent; the "same" and possessive checks read only the entry's key and class, and no check takes that text as its order. `unreadable-ordered-value` stays in `AdapterProblem` for callers that check it exhaustively, and `checkedTextOf` no longer returns it.
+
 ```ts
 const built = checkedTextOf(evidence);
 if (built.ok) {

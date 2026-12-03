@@ -154,10 +154,7 @@ describe('checkedTextOf names the problems the contracts do not express', () => 
     expect(built({ ...base, reads: [{ record: { ...listedRead, listed: [] }, line: 's1: an empty read' }] }).readElements?.get('s1')).toEqual([]);
   });
 
-  it('refuses a present ordered value that does not read, and a ranked record of another element', () => {
-    const unreadable = { key: 'span', state: 'present', dataClass: 'number', text: '1,5' } as const;
-    const { values: _values, ...noValues } = e1;
-    expect(failure(withElements({ ...noValues, properties: [unreadable] }))).toMatchObject({ problem: 'unreadable-ordered-value', key: 'e1' });
+  it('refuses a ranked record of another element', () => {
     expect(failure(withElements({ ...n1, ranked: { ...rankedValues('valid/two-values'), ref: refN5 } }))).toMatchObject({ problem: 'ranked-ref-mismatch', key: 'n1' });
   });
 
@@ -172,6 +169,69 @@ describe('checkedTextOf names the problems the contracts do not express', () => 
     const shown = present('weight', '900');
     expect(failure(withElements({ ...n1, values: shown, ranked: { ref: refN1, values: [{ key: 'weight', state: 'masked' }] } }))).toMatchObject({ problem: 'conflicting-property' });
     expect(failure(withElements({ ...n1, values: shown, ranked: { ref: refN1, values: [{ key: 'weight', state: 'unavailable' }] } }))).toMatchObject({ problem: 'conflicting-property' });
+  });
+});
+
+describe('an ordered value that was sent but does not read is kept with no order', () => {
+  const sentText = '1,5';
+  const unreadable: HostRankedProperty = { key: 'weight', state: 'present', dataClass: 'number', text: sentText };
+  const withWeight = (element: HostElement, extra: Partial<HostElement>): HostElement => {
+    const { values: _values, ranked: _ranked, properties: _properties, ...rest } = element;
+    return { ...rest, ...extra };
+  };
+  const lineOf = (weight: string | undefined): string => `n2 | "widget" | title: "Beta Crate" | id: "n5x"${weight === undefined ? '' : ` | weight: ${weight}`}`;
+  const unordered = withWeight({ ...n2, line: lineOf(sentText) }, { values: present('weight', sentText), properties: [unreadable] });
+  const maskedWeight = withWeight({ ...n2, line: lineOf('(masked)') }, { values: [{ key: 'weight', text: '(masked)', masked: true, dataClass: 'number' }], properties: [{ key: 'weight', state: 'masked', dataClass: 'number' }] });
+  const missingWeight = withWeight({ ...n2, line: lineOf(undefined) }, { values: [], properties: [] });
+  /** The evidence is written from the lines of the elements it holds, so what the text says of n2 is what n2 sent. */
+  const evidenceOf = (element: HostElement): HostEvidence => {
+    const evidence = withElements(n1, element);
+    return { ...evidence, text: evidence.elements.map((held) => held.line).join('\n') };
+  };
+  const rankedOf = (element: HostElement) => built(evidenceOf(element)).rankedValues?.get('n2');
+  const outcome = (statement: string, element: HostElement): string => judgeSentences([{ text: statement, cites: ['n1', 'n2'] }], built(evidenceOf(element))).rejected[0]?.reason ?? 'kept';
+  const ranking = 'Beta Crate has the highest weight.';
+  const statements = ['Alpha Crate has the lowest weight.', ranking, 'Alpha Crate and Beta Crate differ in weight.'];
+
+  it('accepts a present value that does not read, with or without the sent value, on an entity and on a relationship, and keeps its key and class and no order', () => {
+    expect(rankedOf(withWeight({ ...n2, line: lineOf(sentText) }, { properties: [unreadable] }))).toEqual([{ key: 'weight', dataClass: 'number' }]);
+    expect(rankedOf(unordered)).toEqual([{ key: 'weight', dataClass: 'number' }]);
+    const date = withWeight(n2, { properties: [{ key: 'seen', state: 'present', dataClass: 'date', text: '2026-02-30' }], values: present('seen', '2026-02-30', 'date') });
+    expect(rankedOf(date)).toEqual([{ key: 'seen', dataClass: 'date' }]);
+    const span = { ...e1, values: present('span', '4,5'), properties: [{ key: 'span', state: 'present', dataClass: 'number', text: '4,5' } as const] };
+    expect(built(withElements(span)).rankedValues?.get('e1')).toEqual([{ key: 'span', dataClass: 'number' }]);
+  });
+
+  it('keeps refusing a sent value and a ranked value that tell different stories', () => {
+    const refused = (extra: Partial<HostElement>) => failure(evidenceOf(withWeight(n2, extra)));
+    expect(refused({ values: present('weight', 'abc'), properties: [unreadable] })).toMatchObject({ problem: 'conflicting-property', key: 'n2' });
+    expect(refused({ values: present('weight', sentText), properties: [{ key: 'weight', state: 'present', dataClass: 'number', text: '15' }] })).toMatchObject({ problem: 'conflicting-property' });
+    expect(refused({ values: present('weight', '15'), properties: [unreadable] })).toMatchObject({ problem: 'conflicting-property' });
+    expect(refused({ values: [{ key: 'weight', text: sentText, masked: true, dataClass: 'number' }], properties: [unreadable] })).toMatchObject({ problem: 'conflicting-property' });
+    expect(refused({ values: present('weight', sentText, 'text'), properties: [unreadable] })).toMatchObject({ problem: 'conflicting-property' });
+  });
+
+  it('is verified with a readable value, and never by an unreadable one, whose statements read as a masked or a missing value\'s do', () => {
+    const readable = withWeight({ ...n2, line: lineOf('1200') }, { values: present('weight', '1200'), properties: [{ key: 'weight', state: 'present', dataClass: 'number', text: '1200' }] });
+    for (const statement of statements) expect(outcome(statement, readable), statement).toBe('kept');
+    for (const statement of statements) {
+      const reason = outcome(statement, unordered);
+      expect(reason, statement).not.toBe('kept');
+      expect(reason, statement).toBe(outcome(statement, maskedWeight));
+      expect(reason, statement).toBe(outcome(statement, missingWeight));
+    }
+  });
+
+  it('holds the key and the class of an unreadable and of a masked value and none of a missing one; only the unmasked value keeps its sent text', () => {
+    const held = (element: HostElement) => ({ ranked: rankedOf(element), keys: built(evidenceOf(element)).propertyKeys?.get('n2'), values: built(evidenceOf(element)).elementValues?.get('n2') });
+    expect(held(unordered)).toEqual({ ranked: [{ key: 'weight', dataClass: 'number' }], keys: ['weight'], values: [{ key: 'weight', text: sentText, masked: false }] });
+    expect(held(maskedWeight)).toEqual({ ranked: [{ key: 'weight', dataClass: 'number' }], keys: ['weight'], values: [{ key: 'weight', text: '(masked)', masked: true }] });
+    expect(held(missingWeight)).toEqual({ ranked: [], keys: [], values: [] });
+  });
+
+  it('gives a readable value the order it had', () => {
+    expect(rankedOf(withWeight(n2, { values: present('weight', '1200'), properties: [{ key: 'weight', state: 'present', dataClass: 'number', text: '1200' }] }))).toEqual([{ key: 'weight', dataClass: 'number', value: '1200' }]);
+    expect(built(withElements(e1)).rankedValues?.get('e1')).toEqual([{ key: 'span', dataClass: 'number', value: '4' }]);
   });
 });
 

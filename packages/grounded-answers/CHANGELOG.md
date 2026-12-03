@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `checkedTextOf` accepts a present value of an ordered class that was sent but does not read in its class (an invalid number or date), and an unmasked sent value whose text agrees with it. The entry keeps its key and data class and has no order, so a ranking, range or comparison that rests on its order is never verified by it, as for a missing value; masked values stay out of every comparison. A sent value and a ranked value that differ in any other way are still refused as `conflicting-property`. `unreadable-ordered-value` is no longer returned and stays in `AdapterProblem`.
+
 ## 0.1.0 - 2026-12-03
 
 ### Added
