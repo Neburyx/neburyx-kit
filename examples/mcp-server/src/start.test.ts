@@ -43,7 +43,7 @@ const SESSION = [
   line(request(4, 'tools/call', { name: 'shared_identifiers', arguments: {} })),
 ];
 
-const parse = (lines: readonly string[]) => lines.map((text) => JSON.parse(text) as { id: unknown; result?: Record<string, unknown>; error?: { code: number } }); // the lines are replies of the server // the shape of what the server wrote, checked by the assertions that follow
+const parse = (lines: readonly string[]) => lines.map((text) => JSON.parse(text) as { id: unknown; result?: Record<string, unknown>; error?: { code: number } }); // the shape of what the server wrote, checked by the assertions that follow
 
 /** What a fresh function-level server answers to the same session, for comparison. */
 async function expectedReplies() {

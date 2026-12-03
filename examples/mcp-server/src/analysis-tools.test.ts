@@ -43,7 +43,7 @@ describe('each analysis tool on the normal runner', () => {
     for (const name of Object.keys(ARGUMENTS)) {
       const { result } = await call({}, name, ARGUMENTS[name]);
       const fresh = createHost();
-      const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name, args: ARGUMENTS[name] as Record<string, unknown> }, control())) as unknown; // the shape of what the server wrote, checked by the assertions that follow
+      const direct = JSON.parse(await fresh.toolSet.dispatch({ callId: 'x', name, args: ARGUMENTS[name] as Record<string, unknown> }, control())) as unknown; // the shape of what the tool set returned, checked by the assertions that follow
       expect(result.isError).toBe(false);
       expect(result.structuredContent).toEqual(direct);
       expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(result.structuredContent) }]);
