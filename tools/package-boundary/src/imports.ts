@@ -4,6 +4,8 @@ import { createMemoryHost } from './contained-host.ts';
 export interface ModuleReference {
   readonly specifier: string | undefined;
   readonly line: number;
+  /** How the module is referred to; only a dynamic `import()` can be exempted from the string-literal rule. */
+  readonly via?: 'dynamic-import' | 'require';
 }
 
 export interface SourceFacts {
@@ -104,7 +106,7 @@ export function readSourceFacts(fileName: string, text: string): SourceFacts {
       const callee = node.expression;
       const isDynamicImport = callee.kind === ts.SyntaxKind.ImportKeyword;
       const isRequire = ts.isIdentifier(callee) && callee.text === 'require';
-      if (isDynamicImport || isRequire) references.push({ specifier: literalText(node.arguments[0]), line: lineOf(source, node) });
+      if (isDynamicImport || isRequire) references.push({ specifier: literalText(node.arguments[0]), line: lineOf(source, node), via: isDynamicImport ? 'dynamic-import' : 'require' });
     }
 
     if (ts.isIdentifier(node) && TRACKED_GLOBALS.has(node.text) && !isLocallyBound(checker, source, node) && !isPropertyName(node)) globals.push({ name: node.text, line: lineOf(source, node) });

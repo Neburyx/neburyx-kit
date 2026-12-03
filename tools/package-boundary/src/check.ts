@@ -190,6 +190,9 @@ function buildInspection(packageDir: string, repoRoot: string): BuildInspection 
   return { violations, inputs: [...result.inputs] };
 }
 
+/** Files that may hold one dynamic `import()` of a specifier that is not a string literal: a worker script that loads the one module its host names. Everything else about the file is still checked. */
+const COMPUTED_IMPORT_EXEMPT_FILES: readonly string[] = ['packages/grounded-answers/src/check-worker.ts'];
+
 function fileViolations(file: string, kind: PackageKind, repoRoot: string): Violation[] {
   const violations: Violation[] = [];
   if (lstatSync(file).isSymbolicLink() && isOutside(relative(realTarget(repoRoot), realTarget(file)))) {
@@ -199,9 +202,15 @@ function fileViolations(file: string, kind: PackageKind, repoRoot: string): Viol
   const where = (line: number): string => `${relative(repoRoot, file)}:${line}`;
   const report = (line: number, message: string): void => void violations.push({ file: where(line), message });
 
+  const exempt = COMPUTED_IMPORT_EXEMPT_FILES.includes(relative(realTarget(repoRoot), realTarget(file)).split(sep).join('/'));
+  let exemptionUsed = false;
   for (const reference of facts.references) {
     const { specifier, line } = reference;
     if (specifier === undefined) {
+      if (exempt && !exemptionUsed && reference.via === 'dynamic-import') {
+        exemptionUsed = true;
+        continue;
+      }
       report(line, 'a module reference that is not a string literal cannot be checked');
       continue;
     }

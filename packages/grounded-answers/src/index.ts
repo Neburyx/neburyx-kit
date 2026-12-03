@@ -10,3 +10,5 @@ export { checkedTextOf, sentenceOf } from './checked-text.ts';
 export type { AdapterFailure, AdapterProblem, CheckedTextFailure, CheckedTextResult, ContractFailure, HostCount, HostDescription, HostElement, HostEvidence, HostRankedProperty, HostRead, HostSentValue, HostTypology, SentenceResult } from './checked-text.ts';
 export { descriptionHoldsVerdict } from './verdict.ts';
 export { decimalKey, temporalKey } from './ordered.ts';
+export { DEFAULT_OFFLOAD_THRESHOLD_MS, createCheckRunner, createInlineCheckRunner, type CheckModule, type CheckOutcome, type CheckRunner, type CheckRunnerOptions, type HeavyCheck } from './check-runner.ts';
+export { JUDGE_MODULE } from './judge-module.ts';

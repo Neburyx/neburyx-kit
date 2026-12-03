@@ -330,3 +330,32 @@ describe('further boundary cases', () => {
     expect(found.join('\n')).toContain('the build configuration names a target outside the repo');
   });
 });
+
+describe('the one worker script that may load a module by a computed specifier', () => {
+  const worker = "export async function main(url: string): Promise<unknown> {\n  return await import(url);\n}";
+  const found = (files: Record<string, string>, folder = 'grounded-answers'): string => messages({ files }, 'core', folder).join('\n');
+
+  it('refuses a computed dynamic import in another file of the same package, in a file of that name in another package, and a computed require', () => {
+    expect(found({ 'src/index.ts': worker })).toMatch(/not a string literal/);
+    expect(found({ 'src/check-worker.ts': worker }, 'other-package')).toMatch(/not a string literal/);
+    expect(found({ 'src/check-worker.ts': 'export const load = (name: string) => require(name);' })).toMatch(/not a string literal/);
+  });
+
+  it('refuses a second computed reference in the worker script, and a computed import in a nested file of that name', () => {
+    expect(found({ 'src/check-worker.ts': `${worker}\nexport const again = (url: string) => import(url);` })).toMatch(/check-worker\.ts:\d+ a module reference that is not a string literal/);
+    expect(found({ 'src/nested/check-worker.ts': worker })).toMatch(/not a string literal/);
+  });
+
+  it('still reports a network, file, product or environment violation in the worker script', () => {
+    const bad = found({ 'src/check-worker.ts': `import { readFileSync } from 'node:fs';\nimport { x } from '@neburyx/contracts';\n${worker}\nexport const k = process.env['API_KEY'];\nexport const f = fetch;\nexport const r = readFileSync;\nexport const y = x;` });
+    expect(bad).toMatch(/a core package imports node:fs/);
+    expect(bad).toMatch(/imports the product package @neburyx\/contracts/);
+    expect(bad).toMatch(/reads process\.env/);
+    expect(bad).toMatch(/uses the global fetch/);
+    expect(bad).not.toMatch(/not a string literal/);
+  });
+
+  it('accepts one computed dynamic import in the worker script of the package', () => {
+    expect(found({ 'src/check-worker.ts': worker })).toBe('');
+  });
+});

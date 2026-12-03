@@ -2,8 +2,8 @@
 
 The answer check engine. It judges the sentences of an answer against the text the answer was written from and removes every sentence that does not hold: a sentence that cites no line, cites a
 line that was not sent, writes a number or a name the cited lines do not hold, states a verdict, or makes a statement (a ranking, a comparison, an absence, a total) the cited lines do not back.
-Every kept sentence is cited, and the numbers it states are held to the cited lines within the limits listed under "What the engine does not do". The package opens no connection and reads no file or environment variable in production code; it is pure data in, data out, and its
-input and result survive a structured clone, so a host may run it in a worker thread.
+Every kept sentence is cited, and the numbers it states are held to the cited lines within the limits listed under "What the engine does not do". The package opens no connection and reads no file or environment variable of its own; the check is pure data in, data out, and its
+input and result survive a structured clone, so it runs in a worker thread, bounded and terminable, through the check runner (see "Running the check off the main thread").
 
 Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
 
@@ -30,6 +30,15 @@ rests on what is left of a sentence that was removed (it then takes that sentenc
 | `judgeInput` | The judgement as one-argument function, for a worker thread |
 | `parseJudged` | Reads the result a worker sent back; undefined for anything that is not the result of a judgement |
 | `JudgeInput` | The single argument of `judgeInput` |
+| `createCheckRunner` | Makes a runner that runs a check in place until it measures slow, then in a worker thread, within a time limit and a cap on workers |
+| `createInlineCheckRunner` | Makes a runner that runs every check in place and never starts a worker thread, for tests |
+| `DEFAULT_OFFLOAD_THRESHOLD_MS` | The measured time over which a check moves to a worker thread: 50 ms |
+| `CheckRunner` | A runner: `run(check, input, { timeoutMs, signal })` gives a `CheckOutcome` |
+| `CheckRunnerOptions` | The options of `createCheckRunner`: `thresholdMs`, `maxWorkers`, `clock` and `workerUrl` |
+| `CheckOutcome` | `{ status: 'done', value }` or `{ status: 'refused', reason }` with reason `worker-failed`, `timeout` or `cancelled` |
+| `HeavyCheck` | A check the runner can run: its name, its function in place, its module for a worker and how to read the worker's answer |
+| `CheckModule` | The URL of the module a worker loads, and the name of the function it calls |
+| `JUDGE_MODULE` | The `CheckModule` of the answer check: the module that holds `judgeInput` |
 | `VERDICT` | The pattern of the words that state a conclusion about guilt, intent or an offence |
 | `descriptionHoldsVerdict` | Whether an operator's description of a type holds a word of the verdict list or an undenied conclusion, the type's own names excepted |
 | `decimalKey` | Reads a finite number or decimal text as an exact canonical decimal key, or undefined |
@@ -66,6 +75,29 @@ rests on what is left of a sentence that was removed (it then takes that sentenc
 | `CheckedTextFailure` | Either failure of `checkedTextOf` |
 | `CheckedTextResult` | The result of `checkedTextOf` |
 | `SentenceResult` | The result of `sentenceOf` |
+
+## Running the check off the main thread
+
+```ts
+import { JUDGE_MODULE, createCheckRunner, judgeSentences, parseJudged, type HeavyCheck, type JudgeInput, type Judged } from '@neburyx-kit/grounded-answers';
+
+const check: HeavyCheck<JudgeInput, Judged> = {
+  name: 'judge-sentences',
+  inline: (input) => judgeSentences(input.sentences, input.text, { tableRows: input.tableRows === true }),
+  module: JUDGE_MODULE,
+  parse: parseJudged,
+};
+const runner = createCheckRunner();
+const outcome = await runner.run(check, { sentences, text }, { timeoutMs: 5000, signal });
+```
+
+- **Where a check runs.** The runner keeps the time of the last run of each check, by its name, for the life of the process. A check that measured over the threshold (50 ms unless `thresholdMs` says otherwise)
+  runs in a worker thread from then on, so that it does not hold the event loop; one that measures under it again runs in place again. The first run of a check is in place.
+- **Refusals, never a value.** For a run in a worker: a worker that fails, loads no such check, ends before it answers or answers something `parse` does not read gives `{ status: 'refused', reason: 'worker-failed' }`; a run that is not
+  answered within `timeoutMs` gives `timeout`; a run whose `signal` aborts, or that was already aborted, gives `cancelled` (and starts no worker). The worker is stopped as soon as the result is known. A run in place (the first run of a check, and any run after one that measured under the threshold) runs to its end and does not read `timeoutMs` or `signal`.
+- **The cap.** At most `maxWorkers` worker threads run checks at once (one fewer than the processors, and at least one, unless set). A check that waits for a worker counts the wait in its time limit and leaves the line when cancelled.
+- **Another worker script.** `workerUrl` names the script that loads a check in a worker thread; the default is the package's own, found beside the runner whether the package runs from source or from its packed JavaScript.
+- **Loading.** A worker loads the one module the host names in `HeavyCheck.module`; the runner opens no connection and reads no file or environment variable.
 
 ## Line conventions
 
@@ -144,7 +176,7 @@ the first check that refuses decides. A check with an empty or repeated name or 
 
 ## What the engine does not do
 
-It runs no worker thread and no timeout, calls no model, writes no sentence of failure and has no table check; those belong to the host.
+The engine itself runs no worker thread and no timeout (the check runner above does), calls no model, writes no sentence of failure and has no table check; those belong to the host.
 
 It does not read every way of writing a number. These are not judged for `number` or `count`, even when the count they speak of is unknown or inexact: digits of other scripts (Arabic-Indic, full-width), number words with a scale word (`four hundred`, `five thousand`), `dozen`, and the words `zero` to `ten` when no type name the text sent follows them (`four widgets` is read, `four rows` is not). A host that needs those forms refused must refuse them itself.
 

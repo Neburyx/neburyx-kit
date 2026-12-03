@@ -132,11 +132,23 @@ describe('the contract cases the package ships', () => {
 });
 
 describe('what the package loads', () => {
-  it('reads no file and opens no connection in production code', () => {
+  const RUNNER_BUILT_INS = /from 'node:(?:worker_threads|os|perf_hooks)'/gu;
+  const WORKER_SCRIPT = 'check-worker.ts';
+
+  it('reads no file and opens no connection in production code, and loads a module by a computed name in the worker script alone', () => {
     const sources = readdirSync(new URL('.', import.meta.url)).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
     for (const file of sources) {
       const text = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(text, file).not.toMatch(/from 'node:|\bfetch\(|\bimport\(|\brequire\(/u);
+      const withoutRunnerBuiltIns = text.replace(RUNNER_BUILT_INS, '');
+      expect(withoutRunnerBuiltIns, file).not.toMatch(/from 'node:|\bfetch\(|\brequire\(/u);
+      if (file !== WORKER_SCRIPT) expect(text, file).not.toMatch(/\bimport\(/u);
     }
+  });
+
+  it('imports the three built-in modules of the runner in the runner and its worker script only', () => {
+    const importers = readdirSync(new URL('.', import.meta.url))
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => /from 'node:(?:worker_threads|os|perf_hooks)'/u.test(readFileSync(new URL(file, import.meta.url), 'utf8')));
+    expect(importers.sort()).toEqual(['check-runner.ts', 'check-worker.ts']);
   });
 });

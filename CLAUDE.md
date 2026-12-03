@@ -30,7 +30,8 @@ never edited from here.
   the Zod bindings are held equal to it by a test, and the rules a schema cannot state are semantic functions. A new shape needs its schema,
   binding, fixtures (`valid`, `invalid`, `semantic-invalid`) and an entry in the package README.
 - **The answer check engine is `packages/grounded-answers`.** It removes every sentence of an answer that does not hold against the text it was written from; its core opens no connection and reads no file.
-  Every export has a line in its README, and a test keeps the two in step.
+  Every export has a line in its README, and a test keeps the two in step. It also holds the check runner and its worker script (`check-runner.ts`, `check-worker.ts`), which run a check in a bounded, terminable worker thread.
+- **One file is exempt from the string-literal rule of the boundary check.** The check refuses a module reference that is not a string literal; `tools/package-boundary` exempts exactly `packages/grounded-answers/src/check-worker.ts`, for its one computed dynamic `import()` of the module the host names. No other file joins that list without a decision.
 
 ## Git
 
