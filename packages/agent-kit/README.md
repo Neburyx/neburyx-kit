@@ -198,6 +198,19 @@ if (tool !== undefined) tools.addStarter(tool);
   is the `more-available` signal and the continuation; no match total is invented. A `partial` read keeps every `notRead` entry as `omitted`, with its continuation and no `more-available` added.
 - **Citations.** A result with no node cites one coverage record: `recordCoverage(coverage)` is a synchronous function that stores it and returns its key (`c` and digits; another form makes the result `failed` with `invalid-coverage-key`), also in `output.coverageKey`. It is called once for each such result.
 - **Checking a replacement.** `searchEntitiesContractCases(searchable)` (from `@neburyx-kit/agent-kit/testing`) is the descriptor for a list with the arguments that must be accepted and refused; run a tool through it with `toolContractFailures`. The descriptor's version covers its shape; the `enum` is the host's data, so a replacement is built and checked with the same list.
+## The flow_summary tool
+
+`createFlowSummaryTool({ runner, projection, signal?, clock? })` makes the `flow_summary` tool (version `1.0.0`, kind `analysis`, cost class `medium`): where value gathers (fan-in), spreads (fan-out) or only passes through (rapid movement) among the retrieved elements in a time window. The host owns four things: a runner whose registry holds both `fanInOutWindowed` and `rapidMovement` (a runner without one gives `failed` with `unknown-algorithm`), a `projection` function that returns the subgraph (already retrieved, bounded and of one source, through the host's own gate; called once, and both runs use its result), an optional signal, and an optional `clock` (milliseconds from any fixed point; the host passes the clock it gave the runner).
+The model supplies only typed arguments: `windowStart` and `windowEnd` (instants), `minLinks` (a whole number from 1 to the largest whole count) and `maxDelaySeconds` (a whole number from 0 to 31536000), all four required, and optionally `minAmount` (an amount of one unit) and `linkRole`. Anything else, a projection, a query or a limit included, is refused by the tool set as `invalid-arguments` before anything runs.
+
+- **The two signals.** The tool runs `fan_in_out_windowed` (direction `both`) and then `rapid_movement` on the one projection. The fan signal counts every directed link with the role, in the window; the rapid movement signal counts only links that carry an amount. The two rest on the same links only when the host passes value-carrying links or a `linkRole` that selects them, and a link with an amount but no time of its own is counted by neither and shows as `missing-time` in the `skipped` list of each run.
+- **Units.** `rapidMovement` holds one entry per node and unit; amounts of different units are never added, and `minAmount` filters its own unit only.
+- **The window.** A reversed window is `failed` with `invalid-settings`, and neither the projection function nor the runner is called. A day that does not exist is `failed` with `invalid-settings` from the fan algorithm.
+- **Output.** `{ fanIn, fanOut, rapidMovement, skipped }`: each entry is the finding's payload (`node`, and `direction` and `status`, or `unit` and `moved`) with its `counts`, each count keeping its label; `skipped` holds `fan` and, when the rapid movement run took place, `rapidMovement`, each the entries the runner gave that run. The citations are one `element` citation for each distinct link the entries rest on and a `coverage` citation with the key `FLOW_SUMMARY_COVERAGE_KEY` (`analysis-input`), which a host remaps to a unique `c<number>` key as it does for `find_cycles`; the result's `coverage` is the input's.
+- **Completion.** The result is `ok` when both runs finished. It is `partial` when a run was cut short, with the entries that were finished and `omitted` entries prefixed by the run: `fan-<code>` for each code the fan run left undone and `rapid-movement-<code>` for the rapid movement run's codes or its refusal code, each keeping its count label when it had one. A fan run that is partial still lets the rapid movement run start. Any refusal of the fan run (`limit-elements`, `limit-edges`, `limit-steps` in its first pass, `deadline`, `member-data-unavailable`, `cancelled`) makes the tool `refused` with that code, and the second run is not started; a cancellation at any point makes it `refused` with `cancelled` and no finding. A request error of the runner is `failed` with its code, and any other error is thrown.
+- **The deadline is the tool's.** It is measured from just before the fan run's request, from the clock the tool shares with the runner; the rapid movement run gets what is left, as a whole number of milliseconds, and when less than one is left that run is not started and the result is `partial` with `rapid-movement-deadline`, and `skipped` has no `rapidMovement`.
+
+`flowSummaryContractCases` from `./testing` holds the descriptor and the arguments the tool must accept and refuse, for `toolContractFailures`; `flowSummaryBehaviourFailures({ toolFor })` runs the rules a schema cannot state against a replacement and returns each failed case.
 
 ## Budgets
 
@@ -306,6 +319,10 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `LIST_NOT_LOADED_CODE` | The code of the refusal when a named list is not loaded |
 | `NOT_RETURNED_CODE` | The code of the omitted matches past the limit |
 | `NOT_COMPARED_CODE` | The code of the omitted comparisons of a run the budget stopped |
+| `createFlowSummaryTool` | Makes the `flow_summary` tool from the host's runner, projection function, optional signal and optional clock |
+| `flowSummaryDescriptor` | The descriptor of `flow_summary`: its name, version, kind, cost class and both schemas |
+| `FlowSummaryToolOptions` | The runner, the projection function, the optional signal and the optional clock |
+| `FLOW_SUMMARY_COVERAGE_KEY` | The key of the coverage citation every `flow_summary` result carries |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
 | `CatalogueFailureCode` | `answer-tool`, `lookup-tool`, `duplicate-name`, `missing` or `unexpected` |
@@ -371,6 +388,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 
 
 | `SCREEN_LIST_CASES` | The contract cases of `screen_list`: its descriptor and the arguments it must accept and refuse |
+| `flowSummaryContractCases` | The contract of `flow_summary`: its descriptor and the arguments it must accept and refuse |
+| `flowSummaryBehaviourFailures` | The cases of `flow_summary` a schema cannot state, run over a synthetic projection: the three signals and their citations, units, the reversed window, a run cut short, a refused fan run, the deadline and a cancellation; each failed case, by code and name |
+| `FlowSummaryBehaviourCode` | The codes of the behaviour failures |
+| `FlowSummaryBehaviourFailure` | One failed case: a code and the case's name |
+| `FlowSummaryBehaviourFixture` | What a fork supplies: its tool built over the runner, projection function, signal and clock the suite gives it |
 | `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |

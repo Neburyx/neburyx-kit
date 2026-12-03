@@ -33,3 +33,5 @@ export { MAX_NODES, MAX_VALUE_LENGTH, SEARCH_ENTITIES, SEARCH_ENTITIES_OPERATION
 export type { SearchEntitiesOptions } from './search-entities.ts';
 export { SharedIdentifiersToolError, createSharedIdentifiersTool } from './shared-identifiers-tool.ts';
 export type { SharedIdentifiersArgs, SharedIdentifiersBasis, SharedIdentifiersProjection, SharedIdentifiersRoles, SharedIdentifiersToolErrorCode, SharedIdentifiersToolOptions } from './shared-identifiers-tool.ts';
+export { FLOW_SUMMARY_COVERAGE_KEY, createFlowSummaryTool, flowSummaryDescriptor } from './flow-summary-tool.ts';
+export type { FlowSummaryToolOptions } from './flow-summary-tool.ts';

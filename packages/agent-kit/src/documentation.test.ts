@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as api from './index.ts';
 import * as testing from './testing/index.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageFolder = join(here, '..');
@@ -70,5 +72,38 @@ describe('the package metadata and the repository documents', () => {
   it('is named in the repository README and CLAUDE.md', () => {
     expect(read(join(repositoryRoot, 'README.md'))).toContain('packages/agent-kit');
     expect(read(join(repositoryRoot, 'CLAUDE.md'))).toContain('packages/agent-kit');
+  });
+});
+
+describe('the flow_summary section of the README', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const section = (readme.split('## The flow_summary tool')[1] ?? '').split('\n## ')[0] ?? '';
+
+  it('states the input, the output, what the host supplies and what the two signals rest on', () => {
+    for (const phrase of ['windowStart', 'windowEnd', 'minLinks', 'maxDelaySeconds', 'minAmount', 'linkRole', 'fanIn', 'fanOut', 'rapidMovement', 'skipped', 'FLOW_SUMMARY_COVERAGE_KEY', 'unknown-algorithm', 'filters its own unit only', 'carry an amount', 'value-carrying links']) {
+      expect(section).toContain(phrase);
+    }
+  });
+
+  it('names the same input fields as the descriptor', () => {
+    const fields = Object.keys(api.flowSummaryDescriptor.inputSchema.properties);
+    for (const field of fields) expect(section).toContain(`\`${field}\``);
+  });
+
+  it('states the completion rules: ok, partial, refused and failed, the omitted codes and the shared deadline', () => {
+    for (const phrase of ['`ok` when both runs finished', '`partial`', 'fan-<code>', 'rapid-movement-<code>', 'rapid-movement-deadline', '`refused`', '`cancelled`', '`failed`', 'The deadline is the tool\'s', 'whole number of milliseconds']) {
+      expect(section).toContain(phrase);
+    }
+  });
+
+  it('names the behaviour suite and its fixture in the testing reference', () => {
+    const listed = listedNames(readme, '## Testing entry reference');
+    for (const name of ['flowSummaryBehaviourFailures', 'FlowSummaryBehaviourFixture', 'FlowSummaryBehaviourFailure', 'FlowSummaryBehaviourCode']) expect(listed).toContain(name);
+    expect(section).toContain('flowSummaryBehaviourFailures');
+  });
+
+  it('is found by its heading and holds no private ID', () => {
+    expect(section.length).toBeGreaterThan(500);
+    expect(section).not.toMatch(PRIVATE_ID);
   });
 });

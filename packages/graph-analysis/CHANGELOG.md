@@ -9,6 +9,7 @@
 ### Added
 
 - The algorithm `shared_identifiers` (`sharedIdentifiers`): the actors that share an identifier node, or an identifier value (a masked or unavailable value is never grouped and is counted as skipped), each group citing its edges; a run stopped at the step limit is partial, or refused when it stopped before any group, and says what was not done.
+- The `rapid_movement` algorithm: nodes through which value of one unit passes within a delay, matched first in first out, units kept apart, amounts as exact decimals, an optional time window, each finding citing every edge that took part.
 - The algorithm `paths_between` (`pathsBetween`): the simple paths between two chosen elements of a projection, shortest first, each citing its edges, within the path-length and step limits; a search cut by the path-length limit or stopped at the step limit is partial and says what was not done, and a deadline or a cancellation refuses it.
 - Centrality measures: `degreeCentrality`, `betweennessCentrality` and `pagerank`, and `CENTRALITY_ALGORITHMS` to register the three; each ranks the nodes in one cited finding, charges its work in bounded batches, and is refused without a partial score when it cannot finish within its limits.
 - The algorithm registry and the bounded analysis runner: an algorithm registered by name and version runs on a projection and returns one analysis result.

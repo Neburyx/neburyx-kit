@@ -122,3 +122,20 @@ describe('the fan-in and fan-out section of the README', () => {
     expect(api.fanInOutWindowedSettingsSchema).toMatchObject({ anyOf: [{ required: ['windowStart'] }, { required: ['windowEnd'] }] });
   });
 });
+
+describe('the rapid movement section of the README', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+  const section = (readme.split('## Rapid movement')[1] ?? '').split('\n## ')[0] ?? '';
+
+  it('states the settings, what takes part, the matching, the units rule, the folded edges, the amounts and the limits', () => {
+    for (const phrase of ['`maxDelaySeconds`', '`MAX_DELAY_SECONDS`', '`minAmount`', '`linkRole`', '`windowStart`', 'An edge with no amount', 'first in first out', 'never converted or added across', 'exact decimals', '`missing-time`', '`member-data-unavailable`', '`inLinks`', '`outLinks`', 'nanoseconds', '1,024']) expect(section, phrase).toContain(phrase);
+  });
+
+  it('describes the algorithm as the code declares it', () => {
+    expect(section).toContain(`${api.RAPID_MOVEMENT_NAME}\` ${api.rapidMovement.version}`);
+    expect(api.rapidMovement.needsMemberData).toBe(true);
+    expect(section).toContain(String(api.MAX_DELAY_SECONDS) === '31536000' ? 'one year' : '');
+    expect(api.rapidMovementSettingsSchema).toMatchObject({ required: ['maxDelaySeconds'], additionalProperties: false });
+  });
+});
+

@@ -23,3 +23,6 @@ export { PATH_CONTRACT_CASES } from '../path-tool.ts';
 export { SCREEN_LIST_CASES } from './screen-list-cases.ts';
 export { searchEntitiesContractCases } from './search-entities-cases.ts';
 export { sharedIdentifiersContractCases } from './shared-identifiers-cases.ts';
+export { flowSummaryContractCases } from './flow-summary-cases.ts';
+export { flowSummaryBehaviourFailures } from './flow-summary-behaviour.ts';
+export type { FlowSummaryBehaviourCode, FlowSummaryBehaviourFailure, FlowSummaryBehaviourFixture } from './flow-summary-behaviour.ts';

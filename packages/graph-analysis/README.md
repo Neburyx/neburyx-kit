@@ -173,6 +173,22 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 
 **What no finding means.** No finding is no shared identifier **within the input**, never none in the source: the result carries the input coverage, and an empty `partial` or `refused` result says nothing about the source.
 
+## Rapid movement
+
+`rapidMovement` is a cooperative algorithm registered as `rapid_movement` 1.0.0; it declares `needsMemberData` and is registered by no default. It finds the nodes through which value of one unit passes soon after it came in.
+
+**Settings.** `maxDelaySeconds` (a whole number from 0 to `MAX_DELAY_SECONDS`, one year; required), `windowStart` and `windowEnd` (instants; at least one, and a missing one leaves the window open on that side), `minAmount` (optional, an amount `{ value, unit }`: a finding of that unit whose moved amount is below it is not reported, and other units are not affected, nothing is converted) and `linkRole` (a non-empty string, optional). Any other key is refused as `invalid-settings`. A pattern-valid instant that names a day that does not exist is refused as `invalid-settings` with the path of the setting, before any edge is read.
+
+**What takes part.** A directed edge with an `amount` and two different endpoints that passes the role filter (with no `linkRole`, every such edge, whatever its role). An edge with no amount is not a value movement and is neither read nor counted, so a host passes value-carrying links; an undirected edge and an edge from a node to itself take no part. An edge that takes part and has no `observedAt` is not counted and is reported as `missing-time` once. Time is read from the edge itself, never from the extremes of a folded edge, and must lie inside the window, both bounds inclusive at full fraction precision. A reversed window reads no time and gives no findings; the runner's completion and skips stand.
+
+**The matching.** Per node and per unit, inflows (edges into the node) and outflows (edges out of it) are each ordered by time, then canonical key. Each outflow takes, first in first out, from the inflows that came in at or before its time and not more than `maxDelaySeconds` earlier, up to its own amount; no inflow is used twice. The sum taken is the moved amount of that node and unit. Instants are compared as whole nanoseconds (never rounded) and amounts as exact decimals, written in the canonical amount form; units are matched and reported on their own and never converted or added across.
+
+**Findings.** One per node and unit with a positive moved amount (and at least `minAmount` for its unit), ordered by canonical node key, then unit. The payload is `{ node, unit, moved }` with `node` the full element reference and `moved` the amount; the counts are `inLinks` and `outLinks` (the inflows and outflows that took part; exact, scope `members`); the evidence is the reference of every edge that took part, in canonical order.
+
+**Folded edges.** A folded edge counts only through its listed members, each by its own `amount` and `observedAt`; one with partial or no member data is left out by the runner and counted as `member-data-unavailable` (the result is `partial`, or `refused` when nothing else remains). A reference that appears more than once with the same canonical key counts once, the top-level stored edge winning. The algorithm cannot see the same movement listed under two different references; the host passes a projection without such an overlap.
+
+**Limits.** The first pass takes one step per edge; the second matches each node and unit in batches of at most 1,024 inflows or outflows visited, each with a step count and a checkpoint. A stop in the first pass refuses the run with `limit-steps`; a stop in the second returns the findings of the nodes finished, `partial`, with a `lowerBound` of the groups not yet examined.
+
 ## API reference
 
 | Export | What it is for |
@@ -242,6 +258,10 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 | `CENTRALITY_ALGORITHMS` | The three centrality measures, `degreeCentrality`, `betweennessCentrality` and `pagerank`, in that order, ready for `createAlgorithmRegistry` |
 | `degreeCentrality` | The degree of every node (in, out, undirected, total), ranked, in one finding that cites every counted edge |
 | `sharedIdentifiers` | The cooperative algorithm `shared_identifiers`: the actors that share an identifier node or an identifier value, each group citing its edges |
+| `MAX_DELAY_SECONDS` | The longest delay `rapidMovement` accepts, in seconds |
+| `RAPID_MOVEMENT_NAME` | The name of the rapid movement algorithm |
+| `rapidMovement` | Finds nodes through which value of one unit passes soon after it came in |
+| `rapidMovementSettingsSchema` | The settings schema of `rapidMovement` |
 
 ## Testing entry reference
 
