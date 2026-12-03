@@ -94,9 +94,10 @@ describe('a key written in the text of a sentence', () => {
     expect(judge('12 34', ['n1']).rejected).toEqual([{ text: '12 34', reason: 'key' }]);
   });
 
-  it('leaves a group that holds a key the text does not hold in the sentence', () => {
+  it('leaves a group that holds a key the text does not hold in the sentence, where the name check then removes it', () => {
     const judged = judge('Ledger A is listed (n1, n9).', ['n1']);
-    expect(judged.kept).toEqual([{ text: 'Ledger A is listed (n1, n9).', cites: ['n1'] }]);
+    expect(judged.kept).toEqual([]);
+    expect(judged.rejected).toEqual([{ text: 'Ledger A is listed (n1, n9).', reason: 'name' }]);
     expect(judged.keysStripped).toBe(0);
   });
 

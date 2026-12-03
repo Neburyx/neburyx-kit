@@ -1,38 +1,73 @@
+import { comparisonHolds, statementsAreBacked } from './comparison.ts';
+import { comparedElementsHold } from './compared.ts';
+import { comparisonStatementsHold } from './differ-same-share.ts';
+import { gapStatementsHold } from './gap.ts';
 import { withoutKeys } from './keys.ts';
+import { namesHold, namesScopeOf } from './names.ts';
+import { breaksCountRule, numbersHold } from './numbers.ts';
+import { rangeHolds } from './range.ts';
+import { rankingHolds } from './ranking.ts';
+import { dependsOnRemoved } from './remainder.ts';
 import type { CheckedText, Judged, RejectedSentence, RemovalReason, Sentence } from './types.ts';
+import { holdsVerdict } from './verdict.ts';
 
 /** The longest sentence that is checked, in characters: several checks take time that grows faster than the length. */
-const LONGEST_SENTENCE = 4000;
+export const LONGEST_SENTENCE = 4000;
 
-const citationsHold = (sentence: Sentence, checked: CheckedText): boolean => sentence.cites.length > 0 && sentence.cites.every((cite) => checked.keys.has(cite));
+export const citationsHold = (sentence: Sentence, checked: CheckedText): boolean => sentence.cites.length > 0 && sentence.cites.every((cite) => checked.keys.has(cite));
 
-/** Keeps the sentences that cite keys the text holds, with the keys of the elements taken out of their text; counts each removed sentence once. */
-export function judgeSentences(sentences: readonly Sentence[], checked: CheckedText): Judged {
+export interface JudgeOptions {
+  /** True when the sentences are the rows of a table: a number must be on a cited line, whatever the cited elements number, and words for numbers are not read. */
+  readonly tableRows?: boolean;
+}
+
+function removalReasonOf(sentence: Sentence, assembled: CheckedText, countElements: boolean): RemovalReason {
+  if (!citationsHold(sentence, assembled)) return 'citation';
+  if (!numbersHold(sentence, assembled, countElements)) return breaksCountRule(sentence, assembled) ? 'count' : 'number';
+  if (!comparedElementsHold(sentence, assembled) || !rankingHolds(sentence, assembled) || !rangeHolds(sentence, assembled) || !gapStatementsHold(sentence, assembled) || !comparisonStatementsHold(sentence, assembled)) return 'comparison';
+  if (!statementsAreBacked(sentence, assembled)) return 'citation';
+  return 'name';
+}
+
+/** Keeps the sentences that cite real elements, hold only the numbers of the elements they cite and the ids, quoted texts and capitalised words the text holds, and state no verdict, with the keys of the elements taken out of their text; counts each removed sentence once. */
+export function judgeSentences(sentences: readonly Sentence[], input: CheckedText, options: JudgeOptions = {}): Judged {
+  const assembled = options.tableRows === true ? { ...input, readWordNumbers: false } : input;
   const kept: Sentence[] = [];
   const rejected: RejectedSentence[] = [];
+  let verdictFound = false;
   let keysStripped = 0;
   let keysRemoved = 0;
+  let previous: { readonly cites: ReadonlySet<string>; readonly reason: RemovalReason } | undefined;
   const remove = (original: Sentence, reason: RemovalReason): void => {
     rejected.push({ text: original.text, reason });
+    previous = { cites: new Set(original.cites), reason };
   };
   for (const original of sentences) {
     if (original.text.length > LONGEST_SENTENCE) {
       remove(original, 'citation');
       continue;
     }
-    const clean = withoutKeys(original.text, checked);
+    if (holdsVerdict(original, assembled)) {
+      verdictFound = true;
+      remove(original, 'verdict');
+      continue;
+    }
+    const clean = withoutKeys(original.text, assembled);
     if (clean === undefined) {
       keysRemoved += 1;
       remove(original, 'key');
       continue;
     }
     const sentence = clean.stripped ? { ...original, text: clean.text } : original;
-    if (!citationsHold(sentence, checked)) {
-      remove(original, 'citation');
-      continue;
+    const failing = !citationsHold(sentence, assembled) || !numbersHold(sentence, assembled, options.tableRows !== true) || !comparisonHolds(sentence, assembled) || !namesHold(sentence, namesScopeOf(sentence, assembled));
+    const dependent = failing ? undefined : dependsOnRemoved(sentence, previous);
+    if (failing || dependent !== undefined) {
+      remove(original, dependent ?? removalReasonOf(sentence, assembled, options.tableRows !== true));
+    } else {
+      kept.push(sentence);
+      previous = undefined;
+      if (clean.stripped) keysStripped += 1;
     }
-    kept.push(sentence);
-    if (clean.stripped) keysStripped += 1;
   }
-  return { kept, removed: rejected.length, rejected, keysStripped, keysRemoved, verdictFound: false };
+  return { kept, removed: rejected.length, rejected, verdictFound, keysStripped, keysRemoved };
 }
