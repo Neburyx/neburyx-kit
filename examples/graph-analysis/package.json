@@ -1,0 +1,15 @@
+{
+  "name": "@neburyx-kit/example-graph-analysis",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@neburyx-kit/contracts": "workspace:*",
+    "@neburyx-kit/graph-analysis": "workspace:*",
+    "@neburyx-kit/graph-fixtures": "workspace:*"
+  }
+}
