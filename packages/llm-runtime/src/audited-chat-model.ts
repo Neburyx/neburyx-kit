@@ -229,13 +229,19 @@ class AuditedChatModel extends BaseChatModel {
         prompt,
         aborted ? { kind: 'cancelled', model: hook.modelRef, usage: UNKNOWN_USAGE } : { kind: 'failed', failure: code, model: hook.modelRef, usage: UNKNOWN_USAGE },
         (eventId) => hook.onFailure?.({ eventId, ...failure }),
+        error,
       );
       throw new AuditedModelFailure(code, { cause: error });
     }
     const usage = usageOf(message.usage_metadata);
+    try {
+      await hook.recorder.record(hook.context(), prompt, { kind: 'ok', model: hook.modelRef, usage });
+    } catch (error) {
+      trace?.end({ error, aborted: false, failure: error instanceof AuditUnavailableError ? { code: error.code, errorClass: 'AuditUnavailableError' } : { code: failureCodeOf(error, false), ...failureDetailOf(error) } });
+      throw error;
+    }
     trace?.received({ text: `${textOf(message.content)}${message.tool_calls === undefined || message.tool_calls.length === 0 ? '' : ` ${JSON.stringify(message.tool_calls.map((call) => ({ name: call.name, args: call.args })))}`}`, usage, model: hook.modelRef, prompt });
     trace?.end({ aborted: false });
-    await hook.recorder.record(hook.context(), prompt, { kind: 'ok', model: hook.modelRef, usage });
     return { generations: [{ text: typeof message.content === 'string' ? message.content : '', message }] };
   }
 }

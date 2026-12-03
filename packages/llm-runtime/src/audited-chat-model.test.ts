@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import { FakeListChatModel } from '@langchain/core/utils/testing';
 import { parseAuditEvent, type AuditEvent, type AuditSink } from '@neburyx-kit/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { AuditUnavailableError, createCallRecorder, type AuditedCallContext } from './audited.ts';
 import { AUDITED_MODEL_NAME, AuditedModelFailure, auditChatModel, failureCodeOf, failureDetailOf, usageOf, withCacheMarkers, withoutEarlierThinking, withoutThinking, type AuditedModelHook, type CallTrace } from './audited-chat-model.ts';
 
@@ -98,14 +98,121 @@ describe('a call through the audited chat model', () => {
     expect(sent).toBe(0);
   });
 
-  it('withholds the answer when the event cannot be built, and does not discard it when the sink fails to write', async () => {
+  it('withholds the answer when the event cannot be built', async () => {
     const events: AuditEvent[] = [];
     const unbuildable = auditChatModel(new FakeListChatModel({ responses: ['hello'] }), hookOf(events, { modelRef: 'a model name with spaces' }));
     await expect(unbuildable.invoke([new HumanMessage('q')])).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE' });
     expect(events).toEqual([]);
-    const sink: AuditSink = { record: () => Promise.reject(new Error('store down')) };
-    const model = auditChatModel(new FakeListChatModel({ responses: ['hello'] }), hookOf([], { recorder: recorderOf(sink) }));
-    await expect(model.invoke([new HumanMessage('q')])).resolves.toBeDefined();
+  });
+});
+
+describe('a call whose audit cannot be written, through the audited chat model', () => {
+  const SINK_FAILURE = new Error('store down: SINK-TEXT-MARKER');
+  const failingSink: AuditSink = { record: () => Promise.reject(SINK_FAILURE) };
+  const failingHook = (extra: Partial<AuditedModelHook> = {}): AuditedModelHook => hookOf([], { recorder: recorderOf(failingSink), ...extra });
+
+  it('rejects with the audit error, the sink rejection as the cause and the usage of the event, and returns no message', async () => {
+    const outcome = await auditChatModel(new UsageModel({ responses: ['x'] }), failingHook()).invoke([new HumanMessage('q')]).then(
+      (message) => message,
+      (error: unknown) => error,
+    );
+    expect(outcome).toBeInstanceOf(AuditUnavailableError);
+    expect(outcome).toMatchObject({ code: 'AUDIT_UNAVAILABLE', eventId: '00000000-0000-4000-8000-000000000001', usage: { state: 'known', inputTokens: 10, outputTokens: 7, cacheReadTokens: 100, cacheWriteTokens: 10 }, cause: SINK_FAILURE });
+  });
+
+  it('holds no text of the messages, the reply or the sink in its fields, its message or its serialised forms', async () => {
+    const error = await auditChatModel(new FakeListChatModel({ responses: ['REPLY-MARKER'] }), failingHook()).invoke([new HumanMessage('QUESTION-MARKER')]).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(AuditUnavailableError);
+    if (!(error instanceof AuditUnavailableError)) return;
+    expect(Object.keys(error).sort()).toEqual(['code', 'eventId', 'usage']);
+    const text = [JSON.stringify(error), String(error), error.message, JSON.stringify(Object.entries(error))].join(' ');
+    for (const marker of ['REPLY-MARKER', 'QUESTION-MARKER', 'SINK-TEXT-MARKER']) expect(text).not.toContain(marker);
+  });
+
+  it('rejects with the error the provider threw as the cause when the failed event cannot be written either', async () => {
+    const boom = Object.assign(new Error('nope'), { status: 429 });
+    await expect(auditChatModel(new FailingModel(boom), failingHook()).invoke([new HumanMessage('q')])).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE', cause: boom });
+  });
+
+  it('rejects with the error of a cancelled call as the cause when the cancelled event cannot be written either', async () => {
+    const controller = new AbortController();
+    const aborted = new Error('aborted');
+    class Cancelling extends FakeListChatModel {
+      override async _generate(): Promise<never> {
+        controller.abort();
+        throw aborted;
+      }
+    }
+    await expect(auditChatModel(new Cancelling({ responses: ['x'] }), failingHook()).invoke([new HumanMessage('q')], { signal: controller.signal })).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE', cause: aborted });
+  });
+
+  it('rejects the same way through the copy that bindTools makes', async () => {
+    class Bindable extends FakeListChatModel {
+      override bindTools(): this {
+        return this;
+      }
+    }
+    const bound = auditChatModel(new Bindable({ responses: ['x'] }), failingHook());
+    const copy = (bound as unknown as { bindTools: (tools: unknown[]) => { invoke: (messages: BaseMessage[]) => Promise<unknown> } }).bindTools([]);
+    await expect(copy.invoke([new HumanMessage('q')])).rejects.toBeInstanceOf(AuditUnavailableError);
+  });
+
+  it('rejects the same way whatever the environment holds', async () => {
+    for (const name of ['AUDIT_FAIL_OPEN', 'LLM_AUDIT_OPTIONAL', 'AUDIT_OPTIONAL']) vi.stubEnv(name, 'true');
+    try {
+      await expect(auditChatModel(new UsageModel({ responses: ['x'] }), failingHook()).invoke([new HumanMessage('q')])).rejects.toBeInstanceOf(AuditUnavailableError);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('offers no hook field that keeps an answer after a rejected write or turns the refusal off', () => {
+    expectTypeOf<keyof AuditedModelHook>().toEqualTypeOf<'recorder' | 'context' | 'promptId' | 'promptVersion' | 'modelRef' | 'trace' | 'cache' | 'onFailure'>();
+  });
+
+  it('does not call trace.received before a sink that has not settled, and calls it once, then end, after it resolves', async () => {
+    const seen: string[] = [];
+    let release: (() => void) | undefined;
+    const sink: AuditSink = { record: () => new Promise<void>((resolve) => (release = resolve)) };
+    const trace = (): CallTrace => ({ received: () => seen.push('received'), end: (outcome) => seen.push(`end aborted=${outcome.aborted}`) });
+    const pending = auditChatModel(new UsageModel({ responses: ['x'] }), hookOf([], { recorder: recorderOf(sink), trace })).invoke([new HumanMessage('q')]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen).toEqual([]);
+    release?.();
+    await pending;
+    expect(seen).toEqual(['received', 'end aborted=false']);
+  });
+
+  it('never calls trace.received when the sink rejects, and ends the trace once with the audit failure and no reply text', async () => {
+    const received: unknown[] = [];
+    const ended: unknown[] = [];
+    const trace = (): CallTrace => ({ received: (answer) => received.push(answer), end: (outcome) => ended.push(outcome) });
+    await expect(auditChatModel(new FakeListChatModel({ responses: ['REPLY-MARKER'] }), failingHook({ trace })).invoke([new HumanMessage('q')])).rejects.toBeInstanceOf(AuditUnavailableError);
+    expect(received).toEqual([]);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ aborted: false, error: expect.any(AuditUnavailableError) as unknown, failure: { code: 'AUDIT_UNAVAILABLE', errorClass: 'AuditUnavailableError' } });
+    expect(JSON.stringify(ended)).not.toContain('REPLY-MARKER');
+  });
+
+  it('tells the trace the class the error really has when something other than the sink throws while the event is written', async () => {
+    const ended: unknown[] = [];
+    const trace = (): CallTrace => ({ received: () => undefined, end: (outcome) => ended.push(outcome.failure) });
+    const broken = hookOf([], { trace, context: () => { throw new Error('context broke'); } });
+    await expect(auditChatModel(new UsageModel({ responses: ['x'] }), broken).invoke([new HumanMessage('q')])).rejects.toThrow('context broke');
+    expect(ended).toEqual([{ code: 'provider-error', errorClass: 'Error' }]);
+  });
+
+  it('tells the trace of a provider failure the failure as before, and never calls received', async () => {
+    const received: unknown[] = [];
+    const ended: unknown[] = [];
+    const trace = (): CallTrace => ({ received: (answer) => received.push(answer), end: (outcome) => ended.push(outcome.failure) });
+    await expect(auditChatModel(new FailingModel(new Error('nope')), failingHook({ trace })).invoke([new HumanMessage('q')])).rejects.toBeInstanceOf(AuditUnavailableError);
+    expect(received).toEqual([]);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ code: 'provider-error' });
   });
 });
 

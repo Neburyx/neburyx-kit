@@ -389,9 +389,9 @@ export async function proveAdapter(): Promise<void> {
 
 `CONFORMANCE_CASES` run against a `ConformanceRig`, which is `{ model, arrange }`: `arrange(scenario)` makes the next call of the model behave as the scenario says. The loopback stub of `@neburyx-kit/llm-providers/testing` is a server on the loopback host that records each request and answers with the reply a test sets, so no test makes a live call. A case throws on a failure, and you can append your own case to the list.
 
-Wrap the adapter in `createAuditedModelCall` to write one neutral event for every call: the sink, the clock and the event IDs come from the host.
+Wrap the adapter in `createAuditedModelCall` to write one neutral event for every call: the sink, the clock and the event IDs come from the host. The call waits for the sink: it resolves only once the event is stored, and a sink that rejects refuses the call with `AuditUnavailableError` and no answer is returned. The sink owns its timeout, so write one that settles in a bounded time.
 
-**Models that call tools.** The agent loop uses a `ToolChatModel` (a chat model that can be bound to tools), not a `TextModel`. `auditChatModel(model, hook)` wraps one so that each call writes one event, and the audited model reports the fixed name `AUDITED_MODEL_NAME`, so the loop picks the profile for audited models. The conformance cases cover `TextModel` only: they say nothing about a `ToolChatModel`, so prove a chat model with the tests of the loop that uses it (the no-egress turn and `toolListFailures` of `@neburyx-kit/agent-kit/testing`).
+**Models that call tools.** The agent loop uses a `ToolChatModel` (a chat model that can be bound to tools), not a `TextModel`. `auditChatModel(model, hook)` wraps one so that each call writes one event, and the audited model reports the fixed name `AUDITED_MODEL_NAME`, so the loop picks the profile for audited models. The same rule holds there: a message is returned only after its event is stored, a rejecting sink refuses the call with `AuditUnavailableError`, and the sink must be bounded. The conformance cases cover `TextModel` only: they say nothing about a `ToolChatModel`, so prove a chat model with the tests of the loop that uses it (the no-egress turn and `toolListFailures` of `@neburyx-kit/agent-kit/testing`).
 
 ## Add an evaluation set
 

@@ -31,7 +31,11 @@ cannot hold is refused with a `RangeError` before anything is sent. A count that
 
 The wrapper reads no clock and makes no random ID: `now` returns an instant as the contract writes it and `newEventId` returns an event ID. The sink is the host's
 `AuditSink`; a call can carry its own `sink` in its context so that the host's adapter adds the scope it holds (who, which investigation, which run) to the event it stores.
-A sink that rejects does not discard the answer, and the answer is not returned before the sink settles. The event holds no prompt, question, reply or error text.
+The call waits for the sink: `record` resolves only once the event is stored, and nothing is returned before it does. A sink that rejects refuses the call with
+`AuditUnavailableError`, whatever the answer was (or whatever error the model call threw), and the answer is never returned; there is no option that keeps it. The error
+holds no text: its fields are `code`, `eventId` and `usage` (the counts the event holds, for a host that still counts the cost of the discarded call), and its `cause`
+is the error the model call threw or, when the model answered, the sink's rejection. The call has no timeout of its own while it waits: the sink owns its bound, so a host
+sink must settle (resolve or reject) in a time the host can accept. `onProviderAnswer` of the call context runs only after the sink has resolved, and never for an answer that is refused. The event holds no prompt, question, reply or error text.
 `asProvider(context)` gives the same call as a `TextModel` for one context.
 
 ## The audited tool-chat model
@@ -39,7 +43,7 @@ A sink that rejects does not discard the answer, and the answer is not returned 
 `auditChatModel(model, hook)` wraps a `ToolChatModel` (a LangChain chat model) so that each call it makes writes one event through a `CallRecorder`
 (`createCallRecorder`). The hook names the prompt id and version, the configured `modelRef`, who asked (`context`), an optional `trace` that receives what was sent
 and received, an optional prompt-cache time to live, and an optional `onFailure` that receives the event ID and the class and codes of the error before the event is written,
-so a host can keep the detail the neutral event has no field for. A model bound to tools by `bindTools` is another audited model. The model's name is always
+so a host can keep the detail the neutral event has no field for. A model bound to tools by `bindTools` is another audited model. A call returns no message when its event is not stored: a sink that rejects refuses it with `AuditUnavailableError`, as for the text call, and `trace.received` is called only after the sink has resolved (a refused call ends the trace with the audit failure and no text). The model's name is always
 `AUDITED_MODEL_NAME`, so that an agent loop picks the profile registered for audited models and never one of a provider. The thinking blocks of earlier replies are
 taken out of what is sent, and cache breakpoints are added only when the hook asks. The wrapper does not suppress the framework's own tracing: a host must run it under the guard that switches that off.
 
@@ -69,7 +73,7 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `AuditedModelFailure` | Error a failed audited chat call rethrows, with a failure code. |
 | `AuditedModelHook` | Type of what an audited chat model needs: recorder, context, prompt, model reference and optional trace, cache and failure callback. |
 | `AuditedModelOptions` | Type of the options of an audited text call. |
-| `AuditUnavailableError` | Error when a call could not be recorded; the answer is discarded. |
+| `AuditUnavailableError` | Error when a call could not be recorded (the event cannot be built, the sink rejected it, or the prompt differs); the answer is discarded; it holds no text, and the event ID and the counts when the sink rejected the event. |
 | `auditChatModel` | Wraps a tool-chat model so each call writes one event. |
 | `BudgetReached` | Error a recording model throws when a call would pass the budget. |
 | `CallOutcome` | Type of how one call ended, as an event records it. |

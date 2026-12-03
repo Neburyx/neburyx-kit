@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { parseAuditEvent, type AuditEvent, type AuditSink } from '@neburyx-kit/contracts';
-import { describe, expect, it, vi } from 'vitest';
-import { AuditUnavailableError, createAuditedModelCall, type AuditedCallContext } from './audited.ts';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { AuditUnavailableError, createAuditedModelCall, type AuditedCallContext, type AuditedModelOptions, type CallRecorderOptions } from './audited.ts';
 import { promptRecordOf, type ModelAnswer, type ModelRequest, type TextModel, type TokenUsage } from './text-model.ts';
 import { createFixtureModel, replyKey, type FixtureReply } from './testing/index.ts';
 
@@ -130,13 +130,13 @@ describe('an answered model call', () => {
     for (const marker of MARKERS) expect(JSON.stringify(events)).not.toContain(marker);
   });
 
-  it('calls onProviderAnswer with the answer before the event is written, and never puts it in an event', async () => {
+  it('calls onProviderAnswer with the answer after the event is stored, and never puts it in an event', async () => {
     const order: string[] = [];
     const fixture = createFixtureModel({ replies: { [replyKey(REQUEST.promptId, REQUEST.version)]: { kind: 'ok', text: 'ANSWER-MARKER' } } });
     const sink: AuditSink = { record: () => (order.push('event'), Promise.resolve()) };
     const audited = createAuditedModelCall({ model: fixture, modelRef: CONFIGURED_MODEL, sink, now: () => FIXED_INSTANT, newEventId: () => '00000000-0000-4000-8000-000000000001' });
     await audited.call(REQUEST, { ...CONTEXT, onProviderAnswer: (answer) => order.push(`answer ${answer.status}`) }, SIGNAL);
-    expect(order).toEqual(['answer ok', 'event']);
+    expect(order).toEqual(['event', 'answer ok']);
   });
 
   it('exposes modelRef and asProvider, and writes one event for each call of the provider it returns', async () => {
@@ -271,36 +271,110 @@ describe('the counts of the usage', () => {
 
 describe('a call whose audit cannot be written', () => {
   const SINK_FAILURE = new Error('the sink broke: SINK-TEXT-MARKER');
-
-  it('returns the answer of the model when the sink rejects', async () => {
-    const { audited } = rig(undefined, { failure: SINK_FAILURE });
-    await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).resolves.toMatchObject({ status: 'ok' });
-  });
+  const ids = { eventId: '00000000-0000-4000-8000-000000000001' };
 
   it.each<[string, FixtureReply, string]>([
-    ['a refusal', { kind: 'refused' }, 'refused'],
-    ['a failure', { kind: 'failed', code: 'timeout' }, 'failed'],
-  ])('returns the answer for %s as well', async (_name, reply, status) => {
+    ['an answer', { kind: 'ok', text: 'ANSWER-MARKER a plan', usage: { state: 'known', inputTokens: 12, outputTokens: 34 } }, 'known'],
+    ['a refusal', { kind: 'refused' }, 'unknown'],
+    ['a failure', { kind: 'failed', code: 'timeout' }, 'unknown'],
+  ])('rejects with the audit error for %s, with the sink rejection as the cause and no answer', async (_name, reply, usageState) => {
     const { audited } = rig(reply, { failure: SINK_FAILURE });
-    await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).resolves.toMatchObject({ status });
+    const outcome = await audited.call(REQUEST, CONTEXT, SIGNAL).then(
+      (answer) => answer,
+      (error: unknown) => error,
+    );
+    expect(outcome).toBeInstanceOf(AuditUnavailableError);
+    expect(outcome).toMatchObject({ code: 'AUDIT_UNAVAILABLE', ...ids, usage: { state: usageState }, cause: SINK_FAILURE });
   });
 
-  it('rethrows the failure of the model as it was when the failed event cannot be written either', async () => {
-    const { audited } = rig(undefined, { failure: SINK_FAILURE, model: { complete: () => Promise.reject(new Error('broke')) } });
-    await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).rejects.toThrow('broke');
+  it('rejects the same way through asProvider', async () => {
+    const { audited } = rig(undefined, { failure: SINK_FAILURE });
+    await expect(audited.asProvider(CONTEXT).complete(REQUEST, SIGNAL)).rejects.toBeInstanceOf(AuditUnavailableError);
   });
 
-  it('does not return an answer before a sink that has not settled does', async () => {
+  it('holds the usage the event holds and no text, in its fields, its message and its serialised forms', async () => {
+    const { audited } = rig(undefined, { failure: SINK_FAILURE });
+    const error = await audited.call(REQUEST, CONTEXT, SIGNAL).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(AuditUnavailableError);
+    if (!(error instanceof AuditUnavailableError)) return;
+    expect(Object.keys(error).sort()).toEqual(['code', 'eventId', 'usage']);
+    expect(error.usage).toEqual({ state: 'known', inputTokens: 12, outputTokens: 34 });
+    const text = [JSON.stringify(error), String(error), error.message, JSON.stringify(Object.entries(error))].join(' ');
+    for (const marker of [...MARKERS, 'SINK-TEXT-MARKER']) expect(text).not.toContain(marker);
+  });
+
+  it('rejects with the error the model threw as the cause when the failed event cannot be written either', async () => {
+    const boom = new Error('broke');
+    const { audited } = rig(undefined, { failure: SINK_FAILURE, model: { complete: () => Promise.reject(boom) } });
+    await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE', cause: boom, usage: { state: 'unknown' } });
+  });
+
+  it('rejects with the error of a cancelled call as the cause when the cancelled event cannot be written either', async () => {
+    const controller = new AbortController();
+    const aborted = new Error('aborted');
+    const { audited } = rig(undefined, { failure: SINK_FAILURE, model: { complete: () => (controller.abort(), Promise.reject(aborted)) } });
+    await expect(audited.call(REQUEST, CONTEXT, controller.signal)).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE', cause: aborted });
+  });
+
+  it('rejects when the sink throws before it returns a promise', async () => {
+    const sink: AuditSink = { record: () => { throw SINK_FAILURE; } };
+    const audited = createAuditedModelCall({ model: createFixtureModel({ replies: { [replyKey(REQUEST.promptId, REQUEST.version)]: { kind: 'ok', text: 'a plan' } } }), modelRef: CONFIGURED_MODEL, sink, now: () => FIXED_INSTANT, newEventId: () => ids.eventId });
+    await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).rejects.toMatchObject({ code: 'AUDIT_UNAVAILABLE', cause: SINK_FAILURE });
+  });
+
+  it('never calls onProviderAnswer when the sink rejects, for any answer status', async () => {
+    for (const reply of [{ kind: 'ok', text: 'ANSWER-MARKER' }, { kind: 'refused' }, { kind: 'failed', code: 'timeout' }] as const) {
+      const given: ModelAnswer[] = [];
+      const { audited } = rig(reply, { failure: SINK_FAILURE });
+      await expect(audited.call(REQUEST, { ...CONTEXT, onProviderAnswer: (answer) => given.push(answer) }, SIGNAL)).rejects.toBeInstanceOf(AuditUnavailableError);
+      expect(given).toEqual([]);
+    }
+  });
+
+  it('never calls onProviderAnswer for an answer whose prompt differs from the one sent, whichever way the sink settles', async () => {
+    const fixture = createFixtureModel({ replies: { [replyKey(REQUEST.promptId, REQUEST.version)]: { kind: 'ok', text: 'ANSWER-MARKER' } } });
+    const model: TextModel = { complete: async (request, signal) => ({ ...(await fixture.complete(request, signal)), prompt: { ...promptRecordOf(request), sha256: 'c'.repeat(64) } }) };
+    for (const failure of [undefined, SINK_FAILURE]) {
+      const given: ModelAnswer[] = [];
+      const { audited } = rig(undefined, { model, ...(failure === undefined ? {} : { failure }) });
+      await expect(audited.call(REQUEST, { ...CONTEXT, onProviderAnswer: (answer) => given.push(answer) }, SIGNAL)).rejects.toBeInstanceOf(AuditUnavailableError);
+      expect(given).toEqual([]);
+    }
+  });
+
+  it('does not return an answer, or call onProviderAnswer, before a sink that has not settled does', async () => {
     const fixture = createFixtureModel({ replies: { [replyKey(REQUEST.promptId, REQUEST.version)]: { kind: 'ok', text: 'ANSWER-MARKER' } } });
     let release: (() => void) | undefined;
     const sink: AuditSink = { record: () => new Promise<void>((resolve) => (release = resolve)) };
     const audited = createAuditedModelCall({ model: fixture, modelRef: CONFIGURED_MODEL, sink, now: () => FIXED_INSTANT, newEventId: () => '00000000-0000-4000-8000-000000000001' });
+    const given: ModelAnswer[] = [];
     let answered = false;
-    const pending = audited.call(REQUEST, CONTEXT, SIGNAL).then((answer) => ((answered = true), answer));
+    const pending = audited.call(REQUEST, { ...CONTEXT, onProviderAnswer: (answer) => given.push(answer) }, SIGNAL).then((answer) => ((answered = true), answer));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(answered).toBe(false);
+    expect(given).toEqual([]);
     release?.();
     expect(await pending).toMatchObject({ status: 'ok' });
+    expect(given).toHaveLength(1);
+  });
+
+  it('rejects the same way whatever the environment holds', async () => {
+    for (const name of ['AUDIT_FAIL_OPEN', 'LLM_AUDIT_OPTIONAL', 'AUDIT_OPTIONAL']) vi.stubEnv(name, 'true');
+    try {
+      const { audited } = rig(undefined, { failure: SINK_FAILURE });
+      await expect(audited.call(REQUEST, CONTEXT, SIGNAL)).rejects.toBeInstanceOf(AuditUnavailableError);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('offers no option that keeps an answer after a rejected write or turns the refusal off', () => {
+    expectTypeOf<keyof CallRecorderOptions>().toEqualTypeOf<'sink' | 'now' | 'newEventId'>();
+    expectTypeOf<keyof AuditedModelOptions>().toEqualTypeOf<'sink' | 'now' | 'newEventId' | 'model' | 'modelRef'>();
+    expectTypeOf<keyof AuditedCallContext>().toEqualTypeOf<'action' | 'actorId' | 'traceId' | 'sink' | 'onProviderAnswer'>();
   });
 });
 

@@ -8,16 +8,27 @@ export interface AuditedCallContext {
   readonly traceId: string;
   /** Receives this call's events instead of the default sink, so a host can add the scope it holds to the event it stores. */
   readonly sink?: AuditSink;
-  /** Called with the model's answer the moment it returns, before the event is written, so a host's own record can hold the answer even when the event cannot be written. Never part of an event. */
+  /** Called with the answer once its event is stored and just before the call returns it; never for an answer that is refused, and never part of an event. */
   readonly onProviderAnswer?: (answer: ModelAnswer) => void;
 }
 
-/** Thrown when a model call could not be recorded: the answer is discarded and never carried by the error. */
+export interface AuditUnavailableDetail {
+  readonly eventId?: string;
+  readonly usage?: TokenUsage;
+  /** What ended the call: the error of the model call when it threw, else the sink's rejection. */
+  readonly cause?: unknown;
+}
+
+/** Thrown when a model call could not be recorded: the answer is discarded and never carried by the error. It holds the counts of the discarded call and no text. */
 export class AuditUnavailableError extends Error {
   readonly code = 'AUDIT_UNAVAILABLE';
+  readonly eventId?: string;
+  readonly usage?: TokenUsage;
 
-  constructor() {
-    super('the model call could not be recorded');
+  constructor(detail: AuditUnavailableDetail = {}) {
+    super('the model call could not be recorded', 'cause' in detail ? { cause: detail.cause } : undefined);
+    if (detail.eventId !== undefined) this.eventId = detail.eventId;
+    if (detail.usage !== undefined) this.usage = detail.usage;
   }
 }
 
@@ -34,10 +45,10 @@ export interface CallRecorderOptions {
 
 export interface CallRecorder {
   /**
-   * Hands the event of one finished call to the sink; an event that cannot be built rejects with `AuditUnavailableError`.
-   * `beforeWrite` receives the event's ID once the event is built and before it is handed over.
+   * Hands the event of one finished call to the sink and waits for it; an event that cannot be built, or a sink that rejects, rejects with `AuditUnavailableError`.
+   * `beforeWrite` receives the event's ID once the event is built and before it is handed over. `endedWith` is the error that ended the call, when one did: it becomes the `cause` of a rejection in place of the sink's.
    */
-  readonly record: (context: AuditedCallContext, prompt: PromptRecord, outcome: CallOutcome, beforeWrite?: (eventId: string) => void) => Promise<void>;
+  readonly record: (context: AuditedCallContext, prompt: PromptRecord, outcome: CallOutcome, beforeWrite?: (eventId: string) => void, endedWith?: unknown) => Promise<void>;
 }
 
 const UNKNOWN_USAGE: TokenUsage = { state: 'unknown' };
@@ -77,12 +88,15 @@ export function createCallRecorder(options: CallRecorderOptions): CallRecorder {
     return parsed.value;
   }
 
-  async function record(context: AuditedCallContext, prompt: PromptRecord, outcome: CallOutcome, beforeWrite?: (eventId: string) => void): Promise<void> {
+  async function record(context: AuditedCallContext, prompt: PromptRecord, outcome: CallOutcome, beforeWrite?: (eventId: string) => void, endedWith?: unknown): Promise<void> {
     const eventId = options.newEventId();
     const event = eventOf(eventId, context, prompt, outcome);
     beforeWrite?.(eventId);
-    // a sink that rejects owns its failure; the answer is not discarded
-    await (context.sink ?? options.sink).record(event, new AbortController().signal).catch(() => undefined);
+    try {
+      await (context.sink ?? options.sink).record(event, new AbortController().signal);
+    } catch (error) {
+      throw new AuditUnavailableError({ eventId, usage: usageOf(outcome.usage), cause: endedWith === undefined ? error : endedWith });
+    }
   }
 
   return { record };
@@ -98,7 +112,7 @@ export interface AuditedModelCall {
   readonly modelRef: string;
   readonly call: (request: ModelRequest, context: AuditedCallContext, signal: AbortSignal) => Promise<ModelAnswer>;
   /**
-   * The same call as a text model, for one context. Unlike a bare model it can reject with `AuditUnavailableError` (the event could not be built, or the answer's prompt differs from the one sent),
+   * The same call as a text model, for one context. Unlike a bare model it can reject with `AuditUnavailableError` (the event could not be built, the sink rejected it, or the answer's prompt differs from the one sent),
    * and it rethrows what the model threw after recording the failure.
    */
   readonly asProvider: (context: AuditedCallContext) => TextModel;
@@ -120,9 +134,8 @@ export function createAuditedModelCall(options: AuditedModelOptions): AuditedMod
     let answer: ModelAnswer;
     try {
       answer = await model.complete(request, signal);
-      context.onProviderAnswer?.(answer);
     } catch (error) {
-      await record(context, sent, signal.aborted ? { kind: 'cancelled', model: modelRef, usage: UNKNOWN_USAGE } : failed('provider-error'));
+      await record(context, sent, signal.aborted ? { kind: 'cancelled', model: modelRef, usage: UNKNOWN_USAGE } : failed('provider-error'), undefined, error);
       throw error;
     }
     if (!sameRecord(answer.prompt, sent)) {
@@ -132,12 +145,15 @@ export function createAuditedModelCall(options: AuditedModelOptions): AuditedMod
     switch (answer.status) {
       case 'ok':
         await record(context, sent, { kind: 'ok', model: answer.model, usage: answer.usage });
+        context.onProviderAnswer?.(answer);
         return answer;
       case 'refused':
         await record(context, sent, { kind: 'refused', model: modelRef, usage: answer.usage });
+        context.onProviderAnswer?.(answer);
         return answer;
       case 'failed':
         await record(context, sent, failed(answer.code, answer.usage));
+        context.onProviderAnswer?.(answer);
         return answer;
       default: {
         const unreachable: never = answer;
