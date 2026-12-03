@@ -106,6 +106,28 @@ const behaviour = await expandBehaviourFailures({ toolFor: (testReader, limits) 
 
 `EXPAND_CONTRACT_CASES` holds the arguments the schemas agree on; `expandBehaviourFailures` runs the known answer (the requests the reader gets, coverage and the reader's facets), filters, paging with a continuation, the rules a schema cannot state, an empty result and another source over a synthetic graph it builds, and lists each case that failed. The wrong-source check expects the reader to refuse, as the synthetic reader does.
 
+## The element retrieval tool
+
+`get_elements` fetches entities and relationships by reference. The library ships its descriptor (`GET_ELEMENTS_DESCRIPTOR`: name `get_elements`, version `1.0.0`, kind `read`, cost class `low`), the operation a host registers
+(`GET_ELEMENTS_OPERATION`) and `createGetElementsSpec({ record })`, the `ReadToolSpec` of the tool. A host registers the operation with its `Reader`, binds the tool name to it and adds the tool built from the spec:
+
+```ts
+const dispatch = createReadDispatch({ operations: [GET_ELEMENTS_OPERATION], reader, budget, signal, bindings: { get_elements: { operation: 'get_elements' } } });
+const tool = dispatch.tool(createGetElementsSpec({ record: evidence.record }));
+if (tool !== undefined) tools.addStarter(tool);
+```
+
+- **Arguments.** `entities` (element references `{ sourceId, entityType, stableId }`) and `relationships` (evidence references of the contracts: `stored`, `aggregate`, `derived` without its `supporting` list, `via`). At least one reference is
+  required and at most `MAX_REFERENCES` (25, a starting figure) in all, counted before exact repeats are removed. A `derived` reference is found by its rule, rule version and ends; the edge a reader returns for it carries its own
+  supporting evidence. The operation's parameters hold both arrays and enforce the same shapes and bound; a model's text never becomes query text, and a stable ID is only a value.
+- **The reader is the gate.** It reads only the requested references, inside the investigation's one source and read-only, and validates and authorizes every reference it is given (both legs of a `via` reference and the entity references inside a `derived` or `aggregate` one included) before it returns an
+  element. A call that holds a reference it refuses is refused as a whole (`refused`, with the reader's code) and returns no element. A reference it cannot resolve and one it may not show must get the same outcome (both omitted, or both refused with one code such as `not-available`), so probing references reveals nothing about what exists; the tool adds no per-reference status and never echoes the references it was asked for. The dispatch checks the shape of parameters and results, not that returned references were requested.
+- **Result.** `output` is `{ nodes, edges }` exactly as the reader gave them (roles and values from the host's mapping, an aggregate kept as an aggregate), with the read's coverage unchanged. A reference with no element is absent.
+  A partial read keeps every `notRead` entry as `omitted`; a read that ends with a continuation left (the page limit, or a page with uncounted elements) is `partial` with `more-available`, because the tool has no way to continue.
+- **Citations.** The read result has no key, so the host gives `record`: a synchronous function that stores the read record and the coverage record the tool hands it (`listed` is exactly the returned references) and returns the
+  `{ readKey, coverageKey }` the result cites, unique across the host's evidence set. A refused or failed result calls it not at all.
+- **Checking a replacement.** `getElementsContractCases` (from `@neburyx-kit/agent-kit/testing`) is the descriptor with the arguments that must be accepted and refused; run a tool through it with `toolContractFailures`.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -177,6 +199,13 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `READS` | The budget dimension spent before each request to the reader |
 | `DEFAULT_MAX_PAGES` | How many pages one read follows when the host sets no `maxPages` (5, a starting figure) |
 | `MAX_PAGES_CEILING` | The most pages one read may follow (20, a starting figure); a host may lower `maxPages`, never raise it past this |
+| `GET_ELEMENTS` | The name of the element retrieval tool and of its operation |
+| `GET_ELEMENTS_DESCRIPTOR` | The tool's descriptor: a read tool with a closed input of references and an output of nodes and edges |
+| `GET_ELEMENTS_OPERATION` | The operation a host registers for the tool, with closed parameters |
+| `MAX_REFERENCES` | The most references one call may name (25, a starting figure) |
+| `createGetElementsSpec` | The `ReadToolSpec` of the tool, built with the host's recorder of the evidence a result cites |
+| `GetElementsOptions` | The recorder the spec is built with |
+| `GetElementsRecorder` | Stores a read's records and returns the keys the result cites |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
@@ -214,6 +243,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `pinProblems` | The direct guarded dependencies of a package file that are missing or not an exact version |
 | `lockVersions` | The resolved versions of each package in the packages block of a lockfile |
 | `updateRecord` | Writes the record from the lockfile only when each guarded package resolves to one version and the guarded suites passed |
+| `getElementsContractCases` | The descriptor of `get_elements` with the arguments a tool must accept and refuse, for `toolContractFailures` |
 | `createMemoryReader` | A `Reader` that serves named operations from pages a test gives it, with continuations and a log of the requests |
 | `MemoryReader` | The in-memory reader: a `Reader` with the `log` of requests served |
 | `MemoryOperation` | A function from parameters to an outcome |

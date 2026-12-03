@@ -21,3 +21,5 @@ export { DEFAULT_MAX_PAGES, MAX_PAGES_CEILING, READS, ReadDispatchError, createR
 export type { ReadBinding, ReadDispatch, ReadDispatchErrorCode, ReadDispatchOptions, ReadOptions, ReadToolSpec } from './read-dispatch.ts';
 export { EXPAND_OPERATION, EXPAND_TOOL_NAME, createExpandToolSpec } from './expand-tool.ts';
 export type { ExpandToolOptions } from './expand-tool.ts';
+export { GET_ELEMENTS, GET_ELEMENTS_DESCRIPTOR, GET_ELEMENTS_OPERATION, MAX_REFERENCES, createGetElementsSpec } from './get-elements.ts';
+export type { GetElementsOptions, GetElementsRecorder } from './get-elements.ts';
