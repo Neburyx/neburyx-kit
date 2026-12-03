@@ -54,6 +54,21 @@ describe('the package README', () => {
   });
 });
 
+describe('the rank_and_group documentation', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+
+  it('has a section that states the host options, the arguments, the output and its counts, the citations and the four results', () => {
+    const section = (readme.split('\n## The rank_and_group tool')[1] ?? '').split('\n## ')[0] ?? '';
+    for (const word of ['createRankAndGroupTool', 'runner', 'projection', 'signal', 'CENTRALITY_ALGORITHMS', 'louvainCommunities', 'measure', 'top', 'seed', 'resolution', 'ranking', 'groups', 'rankingDone', 'groupsDone', 'rankedCount', 'groupCount', 'unknown', 'RANK_AND_GROUP_COVERAGE_KEY', '`ok`', '`partial`', '`refused`', '`failed`', 'rankAndGroupContractCases', 'addStarter']) {
+      expect(section, word).toContain(word);
+    }
+  });
+
+  it('has a changelog entry', () => {
+    expect(read(join(packageFolder, 'CHANGELOG.md'))).toContain('`rank_and_group`');
+  });
+});
+
 describe('the package metadata and the repository documents', () => {
   const metadata: Record<string, unknown> = JSON.parse(read(join(packageFolder, 'package.json')));
 

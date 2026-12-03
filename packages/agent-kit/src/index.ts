@@ -35,3 +35,5 @@ export { SharedIdentifiersToolError, createSharedIdentifiersTool } from './share
 export type { SharedIdentifiersArgs, SharedIdentifiersBasis, SharedIdentifiersProjection, SharedIdentifiersRoles, SharedIdentifiersToolErrorCode, SharedIdentifiersToolOptions } from './shared-identifiers-tool.ts';
 export { FLOW_SUMMARY_COVERAGE_KEY, createFlowSummaryTool, flowSummaryDescriptor } from './flow-summary-tool.ts';
 export type { FlowSummaryToolOptions } from './flow-summary-tool.ts';
+export { MAX_GROUPS, MAX_GROUP_MEMBERS, MAX_RANKED, RANK_AND_GROUP_COVERAGE_KEY, createRankAndGroupTool, rankAndGroupDescriptor } from './rank-and-group-tool.ts';
+export type { RankAndGroupToolOptions } from './rank-and-group-tool.ts';

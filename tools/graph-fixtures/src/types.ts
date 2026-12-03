@@ -34,6 +34,13 @@ export interface CentralityAnswer {
  * The answer a scenario was built to have. Every number is written from the scenario's parameters, never read back from the projection beside it.
  * A field a case has nothing to say about is absent.
  */
+/** The communities a case is built to have: the stable IDs of the members of each, largest first (equal sizes by the first ID), the nodes in none and the modularity of that partition, from the scenario's parameters. */
+export interface CommunityAnswer {
+  readonly groups: readonly (readonly string[])[];
+  readonly singletons: number;
+  readonly modularity: number;
+}
+
 export interface Expected {
   readonly coverage: Coverage;
   readonly completeLinks?: number;
@@ -45,6 +52,7 @@ export interface Expected {
   readonly valueCounts?: { readonly masked: number; readonly unavailable: number };
   readonly unmappedNodes?: readonly string[];
   readonly centrality?: readonly CentralityAnswer[];
+  readonly communities?: CommunityAnswer;
   readonly aggregates?: readonly { readonly from: string; readonly memberData: string; readonly memberCount: CountLabel; readonly listed: number }[];
 }
 

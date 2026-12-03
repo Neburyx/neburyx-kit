@@ -33,3 +33,4 @@ export { pagerank } from './pagerank.ts';
 export { CENTRALITY_ALGORITHMS } from './centrality.ts';
 export { sharedIdentifiers } from './shared-identifiers.ts';
 export { MAX_DELAY_SECONDS, RAPID_MOVEMENT_NAME, rapidMovement, rapidMovementSettingsSchema } from './algorithms/rapid-movement.ts';
+export { LOUVAIN_COMMUNITIES_NAME, LOUVAIN_COMMUNITIES_VERSION, louvainCommunities } from './louvain.ts';

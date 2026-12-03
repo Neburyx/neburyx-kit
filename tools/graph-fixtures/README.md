@@ -30,6 +30,9 @@ the scenario's own parameters (how many legs, which state, how many members), ne
 | `centrality-layers` | A source, 1100 layers of two nodes each linked to both nodes of the next, and a sink; in `centralityCases`, with its betweenness answer |
 | `centrality-dangling` | A chain of three nodes whose last node has no outgoing edge, and a drawn number of nodes with no edge; in `centralityCases`, with its PageRank answers |
 | `centrality-star` | A hub and a drawn number of leaves, some pointing at it and some pointed at by it; in `centralityCases`, with its degree, betweenness and PageRank answers |
+| `community-cliques` | Two cliques of a drawn size joined by one bridge edge; in `communityCases`, with its two groups and the modularity of that partition |
+| `community-mixed` | Parallel, reciprocal and mixed-direction edges, a self-loop and a node with no edge, where the number of edges between two nodes decides the partition; in `communityCases`, with its two groups, its singleton and its modularity |
+| `community-sizes` | Three cliques of different sizes in a chain joined by single bridge edges; in `communityCases`, with its three groups largest first and their modularity |
 | `aggregates` | Five folded edges: members all read, partly read and not read, with exact, estimated and unknown member counts |
 | `partial-page` | A page of a larger read: exact within the page, a lower-bound remainder, some remainders uncounted |
 
@@ -52,6 +55,7 @@ empty or already in the list is refused with a `CaseListError`. Nothing is share
 | `serializeFixtureSet` | The canonical text of a set: keys in a fixed order and no whitespace, so equal sets are equal bytes |
 | `defaultCases` | The default list of case builders, in sorted name order |
 | `centralityCases` | The cases with known centrality answers, a list of their own (the default set does not change); `generate(seed, centralityCases)` builds them |
+| `communityCases` | The cases with known community answers, a list of their own (the default set does not change); `generate(seed, communityCases)` builds them |
 | `CaseListError` | The error for a case list with an empty or a repeated name; its `code` is `empty-name` or `duplicate-name` |
 | `createRng` | The seeded generator a case builder draws from: `upTo`, `between` and `hex` |
 | `MAX_SEED` | The largest seed, 4294967295 |
@@ -59,6 +63,7 @@ empty or already in the list is refused with a `CaseListError`. Nothing is share
 | `CaseBuilder` | A named builder of one case, given its own `Rng` |
 | `CaseListCode` | The codes of a `CaseListError` |
 | `CentralityAnswer` | What one centrality measure gives on a case under named settings: every node of the case, in rank order |
+| `CommunityAnswer` | The communities a case is built to have: the members of each, largest first, the nodes in none and the modularity of that partition |
 | `CentralityRow` | One node of a centrality answer: its stable ID, score and, for degree, the in, out, undirected and total counts |
 | `Expected` | The answer a case was built to have |
 | `FixtureCase` | One case: name, summary, projection and expected answer |

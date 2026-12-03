@@ -83,14 +83,34 @@ describe('the centrality documentation', () => {
   });
 });
 
+describe('the community documentation', () => {
+  const readme = read(join(packageFolder, 'README.md'));
+
+  it.each(['louvainCommunities', 'LOUVAIN_COMMUNITIES_NAME', 'LOUVAIN_COMMUNITIES_VERSION'] as const)('exports %s from the entry and lists it in the API reference', (name) => {
+    expect(Object.keys(api)).toContain(name);
+    expect(listedNames(readme, '## API reference')).toContain(name);
+  });
+
+  it('has a Communities section that states the settings, the input reading, the seed, the findings, the limits and the numbers to read with care', () => {
+    const section = (readme.split('\n## Communities')[1] ?? '').split('\n## ')[0] ?? '';
+    for (const word of ['louvain_communities', 'seed', 'resolution', 'top', 'undirected', 'self-loop', 'byte-identical', 'summary', 'singletons', 'limit-steps', 'deadline', 'cancelled', '12 decimal places', 'invalid-settings']) {
+      expect(section, word).toContain(word);
+    }
+  });
+
+  it('has a changelog entry', () => {
+    expect(read(join(packageFolder, 'CHANGELOG.md'))).toContain('`louvain_communities`');
+  });
+});
+
 describe('the package metadata and the repository documents', () => {
   const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
 
-  it('is Apache-2.0, a module, exports its two entry points only and depends on the contracts only', () => {
+  it('is Apache-2.0, a module, exports its two entry points only and depends on the contracts and the three graphology packages of the community algorithm, pinned exactly', () => {
     expect(metadata.license).toBe('Apache-2.0');
     expect(metadata.type).toBe('module');
     expect(metadata.exports).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
-    expect(Object.keys(metadata.dependencies as object)).toEqual(['@neburyx-kit/contracts']);
+    expect(metadata.dependencies).toEqual({ '@neburyx-kit/contracts': 'workspace:*', graphology: '0.26.0', 'graphology-communities-louvain': '2.0.2', 'graphology-types': '0.24.8' });
   });
 
   it('is named in the repository README and CLAUDE.md, and links the versioning guide', () => {

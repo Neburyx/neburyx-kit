@@ -11,7 +11,10 @@
     "./testing": "./src/testing/index.ts"
   },
   "dependencies": {
-    "@neburyx-kit/contracts": "workspace:*"
+    "@neburyx-kit/contracts": "workspace:*",
+    "graphology": "0.26.0",
+    "graphology-communities-louvain": "2.0.2",
+    "graphology-types": "0.24.8"
   },
   "devDependencies": {
     "@neburyx-kit/graph-fixtures": "workspace:*",

@@ -26,3 +26,4 @@ export { sharedIdentifiersContractCases } from './shared-identifiers-cases.ts';
 export { flowSummaryContractCases } from './flow-summary-cases.ts';
 export { flowSummaryBehaviourFailures } from './flow-summary-behaviour.ts';
 export type { FlowSummaryBehaviourCode, FlowSummaryBehaviourFailure, FlowSummaryBehaviourFixture } from './flow-summary-behaviour.ts';
+export { rankAndGroupContractCases } from './rank-and-group-cases.ts';

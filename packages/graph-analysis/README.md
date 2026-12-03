@@ -117,6 +117,35 @@ Settings are validated before the run; a setting outside its range is refused wi
 
 **Numbers to read with care.** Scores are rounded to 12 decimal places and ordered by the rounded value. Betweenness orders the published scores; it does not guarantee the mathematically exact order for every graph. PageRank scores of a run that did not converge are the scores of the last iteration, not the stationary scores. For any run, the published scores of the full ranking (`top` unset) sum to 1 within the rounding.
 
+## Communities
+
+`louvain_communities` (version `1.0.0`, exported as `louvainCommunities`, with `LOUVAIN_COMMUNITIES_NAME` and `LOUVAIN_COMMUNITIES_VERSION`) groups the nodes of a projection into communities by the Louvain method. It is a synchronous algorithm: the runner runs it in a worker thread that it stops at the deadline or when the request is cancelled, because the Louvain code it uses (the `graphology` packages, imported only by the worker module) cannot be interrupted from outside.
+
+```ts
+import { createAlgorithmRegistry, createAnalysisRunner, louvainCommunities } from '@neburyx-kit/graph-analysis';
+
+const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([louvainCommunities]) });
+const result = await runner.run({ algorithm: 'louvain_communities', version: '1.0.0', projection, settings: { seed: 7 } });
+```
+
+| Setting | Default | Range |
+|---|---|---|
+| `seed` | `0` | whole number, 0 to 4294967295 |
+| `resolution` | `1` | number, 0.1 to 10; a higher value gives more and smaller communities |
+| `top` | none | whole number, at least 1; lists only that many communities (the largest first), the summary still counts all of them |
+
+A setting outside its range is refused with `invalid-settings`.
+
+**How the input is read.** Direction is ignored: the communities are those of the undirected graph. The weight between two nodes is the number of counted edges between them in either direction, so parallel, reciprocal and mixed-direction edges each add one; a folded edge is one edge whatever its member count, and a link through an intermediary is one edge. A self-loop is dropped. A node is its full reference (source, entity type and stable ID), so two nodes with the same stable ID and different entity types stay apart. The input is put in canonical order before the run, so the order of the projection's lists does not change the result.
+
+**The seed.** The same projection and settings give a byte-identical result. The seed drives a small generator of this package, and it is echoed in the summary. A different seed may give a different partition: Louvain finds one good partition among several, so read a community as a good grouping and not as the only one. A partition whose communities stay the same across several seeds is the stronger one.
+
+**What the findings hold.** The first finding is a summary: `{ measure: 'louvain', seed, resolution, modularity, communities, singletons }`, citing every counted edge once, with exact counts `nodes`, `edges`, `communities` and `singletons`. `communities` counts the communities of two or more nodes with at least one edge inside them; `singletons` counts every other node, isolated nodes included. Then one finding for each of those communities, largest first and equal sizes by the smallest member, with the payload `{ community, size, members }` (the ids are `c1`, `c2` and so on, in that order) and the edges inside the community as evidence. A projection with no counted edge returns no finding and is `complete`.
+
+**Limits, the deadline and cancellation.** The run is charged `n + m` steps to build the graph (`n` nodes, `m` edges as given, self-loops and parallel edges included) and, when there is a counted edge, `n + m` for the run and `n + m` for building the findings. The run cannot be metered from inside, so the step limit bounds the size of the graph; the deadline is what bounds a slow run, and it stops the worker. A run stopped by the step limit, the deadline or a cancellation is `refused` with `limit-steps`, `deadline` or `cancelled`, returns no finding and no count, and leaves no worker running. A run is never partial: it returns the whole result or none.
+
+**Numbers to read with care.** `modularity` is rounded to 12 decimal places. It measures how well the partition separates the communities, and it is not comparable between projections of different shapes. A community of two or more nodes is a statement about the links in the projection that was retrieved; a node outside every community may have links that the host did not retrieve, which the input coverage says.
+
 ## Testing entry and the contract suite
 
 Import `@neburyx-kit/graph-analysis/testing`. `runAlgorithmContract(subject)` runs the assertions that hold for every algorithm against a `ContractSubject` (`{ algorithm, settings, valueKey?, readsTime?, needsMemberData?, usesPathLength?, usesCycles? }`) and throws a `ContractFailure` naming the case and what was found. A built-in algorithm or a fork runs it from its own test:
@@ -262,6 +291,9 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 | `RAPID_MOVEMENT_NAME` | The name of the rapid movement algorithm |
 | `rapidMovement` | Finds nodes through which value of one unit passes soon after it came in |
 | `rapidMovementSettingsSchema` | The settings schema of `rapidMovement` |
+| `LOUVAIN_COMMUNITIES_NAME` | The name `louvain_communities`, for a request |
+| `LOUVAIN_COMMUNITIES_VERSION` | The version of the algorithm, `1.0.0` |
+| `louvainCommunities` | The synchronous algorithm `louvain_communities`: communities of the undirected graph by Louvain with a seed, run in a worker thread, a summary finding and one finding for each community of two or more nodes |
 
 ## Testing entry reference
 

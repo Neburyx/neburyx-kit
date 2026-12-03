@@ -134,6 +134,30 @@ if (tool !== undefined) tools.addStarter(tool);
 
 The result is `ok` when the run finished, `partial` with `omitted` (each code and count the run gave) when a limit stopped it, and `refused` with only the run's code when it was refused; a request error of the runner (an unregistered algorithm, a projection that fails the contract) is `failed` with its code, and any other error is thrown. The output is `{ cycles, cycleCount }`: each cycle lists its `length`, its `nodes` in walk order and the `edges` it uses; `cycleCount` is `exact` with scope `input` when the run finished and `lowerBound` (the number listed) when it did not. On `ok` and `partial` results the citations are one `element` citation for each distinct edge reference of the cycles and always a `coverage` citation with the key `FIND_CYCLES_COVERAGE_KEY` (`analysis-input`), so a result with no cycle still names what it rests on; the result's `coverage` is the run's input coverage (a `refused` or `failed` result carries neither). The key is the tool's own. A host that checks answers against these citations remaps the coverage citation and its coverage record to one unique `c<number>` key (the form the checked-answer text accepts), built from the result's `coverage`, before it hands them over. `findCyclesContractCases` from `./testing` holds the descriptor and the arguments the tool must accept and refuse, for `toolContractFailures`.
 
+## The rank_and_group tool
+
+`createRankAndGroupTool({ runner, projection, signal? })` makes the `rank_and_group` tool (version `1.0.0`, kind `analysis`, cost class `high`): the most central nodes of the host's subgraph, each with the community it is in. The host owns three things: a `runner` whose registry holds both `CENTRALITY_ALGORITHMS` and `louvainCommunities` of `@neburyx-kit/graph-analysis`, a `projection` function that returns the subgraph (already retrieved, bounded and of one source, through the host's own gate; the model never supplies it) and an optional `signal` that cancels the call. The model gives only `measure` (`degree`, `betweenness` or `pagerank`; default `pagerank`), `top` (1 to 100; default 10), `seed` (0 to 4294967295; default 0) and `resolution` (0.1 to 10; default 1); any other argument is refused before the tool runs.
+
+The tool starts the chosen measure (given only `top`) and Louvain (given only `seed` and `resolution`) at the same time over the same projection, runner and signal, so the host's deadline bounds the whole call and the worker never waits for the ranking. Both runs settle before the tool answers.
+
+The output is `{ measure, ranking, groups, rankingDone, groupsDone, nodeCount, rankedCount, groupCount }`. Each `ranking` row is `{ node, rank, score, group }` with `group` the id of the node's community, or `null` for a node that is in none. `groups` lists at most 25 communities (`MAX_GROUPS`), largest first, each `{ id, size, members }` with at most 20 members listed (`MAX_GROUP_MEMBERS`) and `size` the true size. The counts are labelled: `nodeCount` is exact; `rankedCount` and `groupCount` are exact when their part was done and `unknown` when it was not, and `groupCount` counts all communities, listed or not. The citations are each counted edge once, then a coverage citation with the key `RANK_AND_GROUP_COVERAGE_KEY`, and `coverage` is the projection's input coverage.
+
+- `ok`: both runs finished.
+- `partial`: a limit or the deadline stopped one run; the other's results are returned and `omitted` is one entry with the code that stopped the missing part (`rankingDone` or `groupsDone` is `false`, its list is empty and its count is `unknown`). A ranking without groups has `null` in every `group`.
+- `refused`: both runs were stopped (the code is the measure's), or the call was cancelled (`cancelled`); nothing is returned.
+- `failed`: the runner refused the request (an unregistered algorithm, a projection that fails the contract), with its code. Any other error is thrown, after both runs have settled.
+
+```ts
+import { CENTRALITY_ALGORITHMS, createAlgorithmRegistry, createAnalysisRunner, louvainCommunities } from '@neburyx-kit/graph-analysis';
+import { createRankAndGroupTool, createToolSet } from '@neburyx-kit/agent-kit';
+
+const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([...CENTRALITY_ALGORITHMS, louvainCommunities]) });
+const tools = createToolSet();
+tools.addStarter(createRankAndGroupTool({ runner, projection: () => currentSubgraph() }));
+```
+
+Check a replacement with `rankAndGroupContractCases` (from `@neburyx-kit/agent-kit/testing`) and `toolContractFailures`.
+
 ## The find_paths tool
 
 `find_paths` is a read tool that finds the simple paths between two entities of one source, within a hop limit and a path limit. The model gives `from` and `to` (they must differ and share a source), optional `maxHops` (from 1 to 8, default 4), optional `maxPaths` (from 1 to 50, default 10; the path figures are starting figures) and the `continuation` of an earlier result. The tool sends both bounds on every request, never query text; the host's operation and `Reader`
@@ -323,6 +347,13 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `flowSummaryDescriptor` | The descriptor of `flow_summary`: its name, version, kind, cost class and both schemas |
 | `FlowSummaryToolOptions` | The runner, the projection function, the optional signal and the optional clock |
 | `FLOW_SUMMARY_COVERAGE_KEY` | The key of the coverage citation every `flow_summary` result carries |
+| `createRankAndGroupTool` | Makes the `rank_and_group` tool from the host's runner, projection function and optional signal |
+| `rankAndGroupDescriptor` | The descriptor of `rank_and_group`: its name, version, kind, cost class and both schemas |
+| `RankAndGroupToolOptions` | The runner, the projection function and the optional signal |
+| `RANK_AND_GROUP_COVERAGE_KEY` | The key of the coverage citation every `rank_and_group` result carries |
+| `MAX_RANKED` | The most nodes the ranking lists, and the largest `top` the tool accepts (100) |
+| `MAX_GROUPS` | The most communities the result lists (25) |
+| `MAX_GROUP_MEMBERS` | The most members listed for one community (20) |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
 | `CatalogueFailureCode` | `answer-tool`, `lookup-tool`, `duplicate-name`, `missing` or `unexpected` |
@@ -393,6 +424,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `FlowSummaryBehaviourCode` | The codes of the behaviour failures |
 | `FlowSummaryBehaviourFailure` | One failed case: a code and the case's name |
 | `FlowSummaryBehaviourFixture` | What a fork supplies: its tool built over the runner, projection function, signal and clock the suite gives it |
+| `rankAndGroupContractCases` | The contract of `rank_and_group`: its descriptor and the arguments it must accept and refuse |
 | `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |
