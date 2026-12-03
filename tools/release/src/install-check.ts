@@ -34,7 +34,7 @@ export interface InstallOptions {
   readonly probeFile?: string;
   readonly unverifiedThirdParty?: boolean;
   readonly registry?: string;
-  readonly offline?: boolean;
+  readonly preferOffline?: boolean;
   readonly env?: NodeJS.ProcessEnv;
   readonly scratchRoot?: string;
   readonly afterInstall?: (context: InstallContext) => void;
@@ -274,7 +274,7 @@ function install(options: InstallOptions, scratch: string, lines: string[]): voi
   if (options.registry !== undefined) writeFileSync(join(workspace, '.npmrc'), `registry=${options.registry}\n`);
   writeFileSync(join(workspace, '.pnpmfile.cjs'), pnpmfile(names));
   lines.push('third-party packages come from the configured registry or the local package store; kit packages come only from the given tarballs');
-  const installed = run('pnpm', ['install', '--ignore-scripts', ...(options.offline === true ? ['--offline'] : [])], workspace, env);
+  const installed = run('pnpm', ['install', '--ignore-scripts', ...(options.preferOffline === true ? ['--prefer-offline'] : [])], workspace, env);
   if (installed.status !== 0) throw new Failure(`the install failed: ${installed.tail}`);
   options.afterInstall?.({ workspace, tarballs });
   verifyDigests(declared);

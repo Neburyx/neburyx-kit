@@ -282,7 +282,7 @@ describe('the real contracts tarball', () => {
   it('installs with its suite and the Ajv peer, and its third-party graph equals the kit lockfile', () => {
     const out = makeFolder('kit-install-out-');
     const packed = packPackage({ repoRoot: KIT_ROOT, packageDir: 'packages/contracts', outDir: out, schemasDir: 'schemas' });
-    const result = checkEmptyWorkspaceInstall({ artifacts: [{ name: packed.name, version: packed.version, tarball: packed.tarball, sha256: packed.sha256 }], kitLockfile: KIT_LOCKFILE, suite: ['@neburyx-kit/contracts'], offline: true, scratchRoot });
+    const result = checkEmptyWorkspaceInstall({ artifacts: [{ name: packed.name, version: packed.version, tarball: packed.tarball, sha256: packed.sha256 }], kitLockfile: KIT_LOCKFILE, suite: ['@neburyx-kit/contracts'], preferOffline: true, scratchRoot });
     expect(result.exitCode, result.lines.join('\n')).toBe(0);
     expect(result.lines).toContain('contract suite of @neburyx-kit/contracts: no problems');
     expect(result.lines).toContain(`sha256 ${packed.sha256} @neburyx-kit/contracts`);
@@ -296,7 +296,7 @@ describe('the real contracts tarball', () => {
       artifacts: [{ name: packed.name, version: packed.version, tarball: packed.tarball, sha256: packed.sha256 }],
       kitLockfile: KIT_LOCKFILE,
       suite: ['@neburyx-kit/contracts'],
-      offline: true,
+      preferOffline: true,
       scratchRoot,
       afterInstall: ({ workspace }) => {
         const path = join(workspace, 'pnpm-lock.yaml');

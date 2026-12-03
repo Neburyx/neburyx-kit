@@ -33,7 +33,7 @@ function installConsumer(extra: readonly string[]): string {
   const folder = makeFolder('kit-release-consumer-');
   writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }));
   for (const spec of [tarball, ...extra]) {
-    const installed = run('pnpm', ['add', '--offline', spec], folder);
+    const installed = run('pnpm', ['add', '--prefer-offline', spec], folder);
     if (installed.status !== 0) throw new Error(`the consumer install failed: ${installed.output}`);
   }
   return folder;

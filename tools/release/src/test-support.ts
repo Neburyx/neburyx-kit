@@ -64,6 +64,8 @@ export function syntheticFiles(overrides: Readonly<Record<string, string | null>
 export function createRepo(files: Readonly<Record<string, string>>): string {
   const root = makeFolder('kit-release-repo-');
   git(root, ['init', '-q', '-b', 'main']);
+  git(root, ['config', 'user.name', 'Test']);
+  git(root, ['config', 'user.email', 'test@example.invalid']);
   writeFiles(root, files);
   git(root, ['add', '-A']);
   return root;
