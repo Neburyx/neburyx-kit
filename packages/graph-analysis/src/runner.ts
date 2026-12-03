@@ -66,6 +66,7 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
       const ledger = createSkipLedger();
       const meter = createMeter({ limits, signal: request.signal, clock, onProgress: request.onProgress });
       const output = await algorithm.run(input, settings, { read: ledger.read, limits, step: meter.step, cycle: meter.cycle, checkpoint: meter.checkpoint });
+      meter.assertRunning();
       return { output, entries: ledger.entries() };
     }
     const outcome = await workers.run({ module: algorithm.module, input: { input, settings, limits }, timeoutMs: limits.deadlineMs, signal: request.signal, onStarted: () => request.onProgress?.({ steps: 0 }) });

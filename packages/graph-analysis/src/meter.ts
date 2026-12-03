@@ -49,6 +49,7 @@ export function createMeter(options: MeterOptions): Meter {
     async checkpoint() {
       assertRunning();
       onProgress?.({ steps: counters.steps() });
+      assertRunning();
       if (clock() - lastYield >= YIELD_SLICE_MS) {
         await yieldToEventLoop();
         lastYield = clock();

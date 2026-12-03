@@ -62,6 +62,59 @@ describe('the deadline', () => {
   });
 });
 
+describe('a stop that lands during the last piece of work', () => {
+  const BATCHES = 3;
+  const last = BATCHES - 1;
+
+  it('refuses as cancelled, and stops at that checkpoint, when the signal aborts inside the last progress callback', async () => {
+    const controller = new AbortController();
+    const done: number[] = [];
+    const onProgress = ({ steps }: { steps: number }) => {
+      if (steps === last) controller.abort();
+    };
+    const result = await runnerOf({ onBatch: (index) => done.push(index) }, { clock: () => 0 }).run(request({ batches: BATCHES }, { signal: controller.signal, onProgress }));
+    expect(done).toEqual([0, 1]);
+    expect(result.completion).toEqual({ status: 'refused', code: 'cancelled' });
+    expect(result.findings).toEqual([]);
+    expect(parseAnalysisResult(result).ok).toBe(true);
+  });
+
+  it('refuses as deadline, and stops at that checkpoint, when the clock passes it inside the last progress callback, by less than a yield slice', async () => {
+    let now = 0;
+    const done: number[] = [];
+    const onProgress = ({ steps }: { steps: number }) => {
+      if (steps === last) now += 5;
+    };
+    const result = await runnerOf({ onBatch: (index) => done.push(index) }, { clock: () => now }).run(request({ batches: BATCHES }, { limits: { deadlineMs: 5 }, onProgress }));
+    expect(done).toEqual([0, 1]);
+    expect(result.completion).toEqual({ status: 'refused', code: 'deadline' });
+    expect(result.findings).toEqual([]);
+  });
+
+  it('refuses as cancelled when the signal aborts during the work after the last checkpoint', async () => {
+    const controller = new AbortController();
+    const result = await runnerOf({ onBatch: (index) => { if (index === last) controller.abort(); } }, { clock: () => 0 }).run(request({ batches: BATCHES }, { signal: controller.signal }));
+    expect(result.completion).toEqual({ status: 'refused', code: 'cancelled' });
+    expect(result.findings).toEqual([]);
+  });
+
+  it('refuses as deadline when the clock passes it during the work after the last checkpoint', async () => {
+    let now = 0;
+    const result = await runnerOf({ onBatch: (index) => { if (index === last) now += 1_000; } }, { clock: () => now }).run(request({ batches: BATCHES }, { limits: { deadlineMs: 100 } }));
+    expect(result.completion).toEqual({ status: 'refused', code: 'deadline' });
+    expect(result.findings).toEqual([]);
+  });
+
+  it('leaves a run that finishes cleanly unchanged', async () => {
+    let now = 0;
+    const seen: number[] = [];
+    const result = await runnerOf({}, { clock: () => now }).run(request({ batches: BATCHES }, { signal: new AbortController().signal, limits: { deadlineMs: 100 }, onProgress: ({ steps }: { steps: number }) => { seen.push(steps); now += 1; } }));
+    expect(seen).toEqual([0, 1, 2]);
+    expect(result.completion).toEqual({ status: 'complete' });
+    expect(result.findings).toHaveLength(1);
+  });
+});
+
 describe('a runner after a stopped run', () => {
   it('gives the result a new runner gives, and leaves no worker or timer behind', async () => {
     const stopped = runnerOf({});

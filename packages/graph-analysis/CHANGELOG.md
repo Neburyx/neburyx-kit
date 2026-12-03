@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- A cooperative run that is cancelled or past its deadline is never returned as `complete` or `partial`: the stop is checked again after the progress callback of a checkpoint, so the algorithm stops at that checkpoint, and once more when the algorithm returns, so a stop that lands during its last piece of work refuses the run as `cancelled` or `deadline`. A run that finishes past its deadline is refused.
+
 ### Added
 
 - The algorithm `paths_between` (`pathsBetween`): the simple paths between two chosen elements of a projection, shortest first, each citing its edges, within the path-length and step limits; a search cut by the path-length limit or stopped at the step limit is partial and says what was not done, and a deadline or a cancellation refuses it.
