@@ -20,6 +20,7 @@ The optional argument is the seed for the generated graphs: a whole number from 
 | `cycles` | Closed loops up to a length, with and without a rising-time rule |
 | `rapid-movement` | Value that arrives and leaves a node within a short delay |
 | `paths-between` | Bounded routes between two chosen nodes |
+| `communities` | Louvain communities with a stated seed against the generator's known groups and modularity; a run stopped by the step limit refuses with no finding and no count |
 | `limits` | Runs stopped by a limit: partial or refused, counts labelled `lowerBound` or `unknown` |
 
 ## Reading a report

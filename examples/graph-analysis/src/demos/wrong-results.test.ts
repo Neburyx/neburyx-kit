@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Demo } from '../outcome.ts';
 import { createDemoRunner } from '../runner.ts';
 import { centralityDemo } from './centrality.ts';
+import { communitiesDemo } from './communities.ts';
 import { cyclesDemo } from './cycles.ts';
 import { fanDemo } from './fan.ts';
 import { limitsDemo } from './limits.ts';
@@ -27,7 +28,7 @@ async function failing(demo: Demo, runner: AnalysisRunner): Promise<string[]> {
 
 describe('a demo\'s own checks catch a wrong result', () => {
   it('has no failing check when the result is as the library gave it', async () => {
-    for (const demo of [sharedIdentifiersDemo, centralityDemo, fanDemo, cyclesDemo, limitsDemo]) expect(await failing(demo, real), demo.name).toEqual([]);
+    for (const demo of [sharedIdentifiersDemo, centralityDemo, fanDemo, cyclesDemo, communitiesDemo, limitsDemo]) expect(await failing(demo, real), demo.name).toEqual([]);
   });
 
   it('fails the evidence check when a finding drops one evidence reference', async () => {
@@ -68,6 +69,14 @@ describe('a demo\'s own checks catch a wrong result', () => {
   it('fails the cycle check when two cycles change places', async () => {
     const reordered = tampering('find_cycles', (result) => ({ ...copy(result), findings: [...result.findings].reverse() }));
     expect(await failing(cyclesDemo, reordered)).toContain('the cycles are the three stated, in the stated order');
+  });
+
+  it('fails the community check when two communities change places', async () => {
+    const reordered = tampering('louvain_communities', (result) => {
+      const [summary, ...communities] = copy(result).findings;
+      return { ...copy(result), findings: summary === undefined ? [] : [summary, ...communities.reverse()] };
+    });
+    expect(await failing(communitiesDemo, reordered)).toContain('the communities are the stated groups, largest first');
   });
 
   it('fails the limits checks when the count of cycles left is exact', async () => {

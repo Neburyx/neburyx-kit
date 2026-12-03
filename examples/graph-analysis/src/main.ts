@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { centralityDemo } from './demos/centrality.ts';
+import { communitiesDemo } from './demos/communities.ts';
 import { cyclesDemo } from './demos/cycles.ts';
 import { fanDemo } from './demos/fan.ts';
 import { limitsDemo } from './demos/limits.ts';
@@ -13,7 +14,7 @@ import { createDemoRunner } from './runner.ts';
 import { parseSeed } from './seed.ts';
 
 /** Every demo, in the order the entry runs them. */
-export const DEMOS: readonly Demo[] = [sharedIdentifiersDemo, maskedValuesDemo, centralityDemo, fanDemo, cyclesDemo, movementDemo, routesDemo, limitsDemo];
+export const DEMOS: readonly Demo[] = [sharedIdentifiersDemo, maskedValuesDemo, centralityDemo, fanDemo, cyclesDemo, movementDemo, routesDemo, communitiesDemo, limitsDemo];
 
 export interface DemoRunReport {
   readonly text: string;
