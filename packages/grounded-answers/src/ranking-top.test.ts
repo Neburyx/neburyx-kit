@@ -3,8 +3,8 @@ import { judgeSentences, type CheckedText, type RankedProperty } from './index.t
 import { removalNoteOf } from './removal-note.ts';
 
 describe.each([
-  { type: 'widget', key: 'amountValue', words: 'amount value', rank: 'riskRank', names: ['Item A', 'Item B', 'Item C'] },
-  { type: 'placing', key: 'placedTotal', words: 'placed total', rank: 'queueRank', names: ['Case 1', 'Case 2', 'Case 3'] },
+  { type: 'beacon', key: 'signalStrength', words: 'signal strength', rank: 'priorityRank', names: ['Orchid', 'Lantern', 'Compass'] },
+  { type: 'voyage', key: 'loadedWeight', words: 'loaded weight', rank: 'sailRank', names: ['Pier North', 'Pier South', 'Pier East'] },
 ])('a ranking written with "top" over $type elements', ({ type, key, words, rank, names }) => {
   const [a = '', b = '', c = ''] = names;
   const all = ['n1', 'n2', 'n3'];
@@ -23,53 +23,53 @@ describe.each([
       rankedValues: new Map<string, readonly RankedProperty[]>(keys.map((id, index) => [id, [{ key: property, dataClass: 'number', ...(values[index] === undefined ? {} : { value: values[index] ?? '' }) }]])),
     };
   };
-  const held = build(['900', '10', '75']);
+  const held = build(['840', '14', '62']);
   const verdict = (text: string, over: CheckedText = held, cites: string[] = all): string => {
     const judged = judgeSentences([{ text, cites }], over);
     return judged.kept.length === 1 ? 'kept' : (judged.rejected[0]?.reason ?? 'none');
   };
 
   it.each([
-    `${a} has the top ${key}, 900.`,
-    `The top ${words} is 900.`,
+    `${a} has the top ${key}, 840.`,
+    `The top ${words} is 840.`,
     `By ${key}, ${a} tops them.`,
     `By ${key}, ${a} ranks top.`,
     `${a} has the top-ranked ${key}.`,
-    `${a} comes out on top with ${key} 900.`,
-    `${a} is on top by ${key}, 900.`,
+    `${a} comes out on top with ${key} 840.`,
+    `${a} is on top by ${key}, 840.`,
   ])('keeps the true ranking: %s', (text) => {
     expect(verdict(text)).toBe('kept');
   });
 
   it.each([
-    `${b} has the top ${key}, 10.`,
-    `The top ${words} is 75.`,
+    `${b} has the top ${key}, 14.`,
+    `The top ${words} is 62.`,
     `By ${key}, ${c} tops them.`,
-    `${a} has the top ${key}, 75.`,
+    `${a} has the top ${key}, 62.`,
     `${a} is the top ${type}.`,
-    `${a} has the top ${key}, 900, and the lowest ${key}.`,
-    `${a} is one of the top ${words} holders.`,
+    `${a} has the top ${key}, 840, and the lowest ${key}.`,
+    `${a} is one of the top ${words} readers.`,
     `${a} is in the top ${words}.`,
     `${a} and ${c} have the top three ${words}s.`,
-    `${a} is at the top of the list by ${key}, 75.`,
+    `${a} is at the top of the list by ${key}, 62.`,
     `${b} is at the top of the table for ${key}.`,
-    `${b} is at the top of the list with 10.`,
-    `${b} comes out on top with ${key} 10.`,
-    `${b} is on top by ${key}, 10.`,
+    `${b} is at the top of the list with 14.`,
+    `${b} comes out on top with ${key} 14.`,
+    `${b} is on top by ${key}, 14.`,
     `${b} ends up on top.`,
   ])('removes the false or unproven ranking: %s', (text) => {
     expect(verdict(text)).toBe('comparison');
   });
 
   it('removes a ranking of two whatever reason is found first', () => {
-    expect(verdict(`The top 2 ${words}s are 900 and 75.`)).not.toBe('kept');
+    expect(verdict(`The top 2 ${words}s are 840 and 62.`)).not.toBe('kept');
   });
 
   it('removes a tie, an uncited or missing value, and takes the greatest value where one is the best', () => {
-    expect(verdict(`${a} has the top ${key}.`, build(['9', '9', '1']))).toBe('comparison');
-    expect(verdict(`${a} has the top ${key}.`, build(['9', undefined, '1']))).toBe('comparison');
+    expect(verdict(`${a} has the top ${key}.`, build(['7', '7', '2']))).toBe('comparison');
+    expect(verdict(`${a} has the top ${key}.`, build(['7', undefined, '2']))).toBe('comparison');
     expect(verdict(`${a} has the top ${key}.`, held, ['n1', 'n2'])).toBe('comparison');
-    expect(verdict(`${a} has the top ${rank}, 1.`, build(['1', '2', '3'], rank))).toBe('comparison');
+    expect(verdict(`${a} has the top ${rank}, 4.`, build(['4', '5', '6'], rank))).toBe('comparison');
   });
 
   it.each([
@@ -83,10 +83,10 @@ describe.each([
     `A top-level view lists ${a}.`,
     `${a} lists a top-up.`,
     `The elements are listed from top to bottom.`,
-    `At the top of the view, ${a} shows ${key} 900.`,
-    `At the top of the table, ${c} is listed with ${key} 75.`,
-    `${c} is at the top of the table, and ${c} has ${key} 75.`,
-    `The top-down layout shows ${a} with ${key} 900.`,
+    `At the top of the view, ${a} shows ${key} 840.`,
+    `At the top of the table, ${c} is listed with ${key} 62.`,
+    `${c} is at the top of the table, and ${c} has ${key} 62.`,
+    `The top-down layout shows ${a} with ${key} 840.`,
     `The note \u201cby far the best\u201d is on ${a}.`,
     `${a} is listed with the note "top ${key}".`,
   ])('judges the ordinary use as before: %s', (text) => {
@@ -95,7 +95,7 @@ describe.each([
 
   it('is not misled by an element whose id is a short ordinary word', () => {
     const short = { ...held, elementNames: new Map([...(held.elementNames ?? []), ['n2', ['a']]]) };
-    expect(verdict(`${a} has the largest ${key}, 900, by a wide margin.`, short)).toBe('comparison');
+    expect(verdict(`${a} has the largest ${key}, 840, by a wide margin.`, short)).toBe('comparison');
   });
 
   it('reads a long run of the word in a time that grows with its length', () => {
@@ -105,15 +105,15 @@ describe.each([
   });
 
   it('reads no ranking in the name of an element', () => {
-    const named = { ...held, elementNames: new Map([...(held.elementNames ?? []), ['n1', [`Top ${key} Group`]]]), text: `${held.text} Top ${key} Group` };
-    expect(verdict(`Top ${key} Group is listed.`, named, ['n1'])).toBe('kept');
+    const named = { ...held, elementNames: new Map([...(held.elementNames ?? []), ['n1', [`Top ${key} Crew`]]]), text: `${held.text} Top ${key} Crew` };
+    expect(verdict(`Top ${key} Crew is listed.`, named, ['n1'])).toBe('kept');
   });
 
   it.each([
-    `${a} has by far the largest ${key}, 900.`,
-    `${a} has the largest ${key}, 900, by far.`,
+    `${a} has by far the largest ${key}, 840.`,
+    `${a} has the largest ${key}, 840, by far.`,
     `By a wide margin, ${a} has the largest ${key}.`,
-    `${a} is far and away the largest ${key}, 900.`,
+    `${a} is far and away the largest ${key}, 840.`,
     `${a} has the largest ${key} by some distance.`,
     `${a} has a much larger ${key} than ${b}.`,
     `${a} has far more than ${b}.`,
@@ -127,7 +127,7 @@ describe.each([
   });
 
   it.each([
-    `${a} has the largest ${key}, 900.`,
+    `${a} has the largest ${key}, 840.`,
     `Much more is not yet retrieved about ${a}.`,
     `${a} is listed, and far more remains to be read.`,
     `So far, ${a} is listed.`,

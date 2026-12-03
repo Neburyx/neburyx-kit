@@ -5,8 +5,8 @@ import { temporalKey } from './ordered.ts';
 
 /** Two mappings' words: the rules are the same, every name comes from the mapping. */
 const PACKS = [
-  { name: 'transfers', item: 'shipment', holder: 'ledger', send: 'SENT', sender: 'sending', receive: 'RECEIVED_BY', receiver: 'receiving', peer: 'SENT_TO', peerWord: 'transferred', status: 'paymentFormat', statusWords: 'payment format', flag: 'isShared', at: 'timestamp' },
-  { name: 'placings', item: 'request', holder: 'provider', send: 'PLACED', sender: 'placing', receive: 'MENDED_BY', receiver: 'mending', peer: 'REFERRED_TO', peerWord: 'referred', status: 'lossType', statusWords: 'loss type', flag: 'isShared', at: 'placedAt' },
+  { name: 'dispatches', item: 'parcel', holder: 'depot', send: 'DISPATCHED', sender: 'dispatching', receive: 'STORED_BY', receiver: 'storing', receiverNoun: 'storer', peer: 'FORWARDED_TO', peerWord: 'forwarded', status: 'gradeLevel', statusWords: 'grade level', flag: 'isSharedLoad', flagWord: 'shared', at: 'loggedAt' },
+  { name: 'samples', item: 'sample', holder: 'lab', send: 'SUBMITTED', sender: 'submitting', receive: 'ANALYSED_BY', receiver: 'analysing', receiverNoun: 'analyser', peer: 'COMPARED_TO', peerWord: 'compared', status: 'storageMode', statusWords: 'storage mode', flag: 'isSharedBench', flagWord: 'shared', at: 'collectedAt' },
 ] as const;
 
 type Property = readonly [key: string, value: string | number | boolean | undefined, dataClass?: string, masked?: boolean];
@@ -62,16 +62,15 @@ const verdict = (held: CheckedText, text: string, cites: readonly string[]): str
 };
 
 describe.each(PACKS)('requests that elements differ, are the same or share something, in the words of the $name mapping', (pack) => {
-  const { item, holder, status, statusWords, flag, at } = pack;
+  const { item, holder, status, statusWords, flag, flagWord, at } = pack;
   const items = `${item}s`;
   const holders = `${holder}s`;
-  const Holder = `${holder[0]?.toUpperCase() ?? ''}${holder.slice(1)}`;
 
   describe('about a property', () => {
     const element = (index: number, value: string | undefined, extra: readonly Property[] = [], masked = false): Element => ({
       key: `n${index}`,
       type: item,
-      title: `Item ${'ABCD'[index - 1] ?? ''}`,
+      title: `Crate ${['Ash', 'Birch', 'Cedar', 'Dune'][index - 1] ?? ''}`,
       properties: [[status, value, undefined, masked], ...extra],
     });
     const held = (...values: (string | undefined)[]): CheckedText => textOf(values.map((value, index) => element(index + 1, value)));
@@ -79,105 +78,105 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     const three = ['n1', 'n2', 'n3'];
 
     it('keeps the same value only when every subject holds it, and the one stated', () => {
-      const same = held('Wire', 'Wire', 'Wire');
+      const same = held('Rail', 'Rail', 'Rail');
       expect(verdict(same, `These three have the same ${statusWords}.`, three)).toBe('kept');
-      expect(verdict(same, `These three have the same ${statusWords}, Wire.`, three)).toBe('kept');
-      expect(verdict(same, `The three share the ${statusWords} "Wire".`, three)).toBe('kept');
+      expect(verdict(same, `These three have the same ${statusWords}, Rail.`, three)).toBe('kept');
+      expect(verdict(same, `The three share the ${statusWords} "Rail".`, three)).toBe('kept');
       expect(verdict(same, `These three have the same ${statusWords}, and they are listed.`, three)).toBe('kept');
-      expect(verdict(same, `These three have the same ${statusWords}, Cash.`, three)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire', 'Cash'), `These three have the same ${statusWords}.`, three)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire', 'Cash'), `Item A and Item B have the same ${statusWords}.`, three)).toBe('kept');
-      expect(verdict(held('Wire', 'Wire', 'Cash'), `Item A and Item C have the same ${statusWords}.`, three)).toBe('comparison');
+      expect(verdict(same, `These three have the same ${statusWords}, Sea.`, three)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail', 'Sea'), `These three have the same ${statusWords}.`, three)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail', 'Sea'), `Crate Ash and Crate Birch have the same ${statusWords}.`, three)).toBe('kept');
+      expect(verdict(held('Rail', 'Rail', 'Sea'), `Crate Ash and Crate Cedar have the same ${statusWords}.`, three)).toBe('comparison');
     });
 
     it('takes a number of holders of a stated value: they are the subjects', () => {
-      const mostly = held('Wire', 'Wire', 'Cash');
-      expect(verdict(mostly, `The ${statusWords} Wire is shared by two of them.`, three)).toBe('kept');
-      expect(verdict(mostly, `The ${statusWords} Wire is shared by several of them.`, three)).toBe('kept');
-      expect(verdict(mostly, `The ${statusWords} Wire is shared by all three of them.`, three)).toBe('comparison');
-      expect(verdict(mostly, `The ${statusWords} Cash is shared by several of them.`, three)).toBe('comparison');
-      expect(verdict(mostly, `Item C and two others share the ${statusWords} Wire.`, three)).toBe('comparison');
+      const mostly = held('Rail', 'Rail', 'Sea');
+      expect(verdict(mostly, `The ${statusWords} Rail is shared by two of them.`, three)).toBe('kept');
+      expect(verdict(mostly, `The ${statusWords} Rail is shared by several of them.`, three)).toBe('kept');
+      expect(verdict(mostly, `The ${statusWords} Rail is shared by all three of them.`, three)).toBe('comparison');
+      expect(verdict(mostly, `The ${statusWords} Sea is shared by several of them.`, three)).toBe('comparison');
+      expect(verdict(mostly, `Crate Cedar and two others share the ${statusWords} Rail.`, three)).toBe('comparison');
     });
 
     it('reads different, differ, vary and each', () => {
-      const mixed = held('Wire', 'Wire', 'Cash');
-      const apart = held('Wire', 'Card', 'Cash');
+      const mixed = held('Rail', 'Rail', 'Sea');
+      const apart = held('Rail', 'Air', 'Sea');
       expect(verdict(apart, `These three have different ${statusWords}s.`, three)).toBe('kept');
       expect(verdict(mixed, `These three have different ${statusWords}s.`, three)).toBe('comparison');
       expect(verdict(mixed, `The ${statusWords}s vary.`, three)).toBe('kept');
       expect(verdict(mixed, `The ${statusWords}s differ.`, three)).toBe('comparison');
       expect(verdict(mixed, `Each of the ${statusWords}s varies.`, three)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire'), `The ${statusWords}s vary.`, two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), `The ${statusWords}s vary.`, two)).toBe('comparison');
       expect(verdict(apart, `Their ${statusWords}s differ from one another.`, three)).toBe('kept');
-      expect(verdict(apart, `The ${statusWords}s differ: Wire and Card.`, three)).toBe('kept');
+      expect(verdict(apart, `The ${statusWords}s differ: Rail and Air.`, three)).toBe('kept');
     });
 
     it('reads the listed negations and removes any other', () => {
-      const apart = held('Wire', 'Card', 'Cash');
-      const mixed = held('Wire', 'Wire', 'Cash');
+      const apart = held('Rail', 'Air', 'Sea');
+      const mixed = held('Rail', 'Rail', 'Sea');
       expect(verdict(apart, `No two of these three share a ${statusWords}.`, three)).toBe('kept');
       expect(verdict(mixed, `No two of these three share a ${statusWords}.`, three)).toBe('comparison');
       expect(verdict(apart, `None of these three share a ${statusWords}.`, three)).toBe('kept');
-      expect(verdict(apart, `Item A and Item B do not have the same ${statusWords}.`, two)).toBe('kept');
-      expect(verdict(mixed, `Item A and Item B do not have the same ${statusWords}.`, two)).toBe('comparison');
+      expect(verdict(apart, `Crate Ash and Crate Birch do not have the same ${statusWords}.`, two)).toBe('kept');
+      expect(verdict(mixed, `Crate Ash and Crate Birch do not have the same ${statusWords}.`, two)).toBe('comparison');
       expect(verdict(mixed, `These three do not all have the same ${statusWords}.`, three)).toBe('kept');
-      expect(verdict(held('Wire', 'Wire'), `These two do not all have the same ${statusWords}.`, two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), `These two do not all have the same ${statusWords}.`, two)).toBe('comparison');
       expect(verdict(apart, `These three do not differ in ${statusWords}.`, three)).toBe('comparison');
       expect(verdict(apart, `Never have these three had the same ${statusWords}.`, three)).toBe('comparison');
     });
 
     it('compares the day of the one moment property, at one offset', () => {
-      const moments = (...values: string[]): CheckedText => textOf(values.map((value, index): Element => ({ key: `n${index + 1}`, type: item, title: `Item ${'ABC'[index] ?? ''}`, properties: [[at, value, 'dateTime']] })));
-      expect(verdict(moments('2022-09-10T23:55:00Z', '2022-09-10T01:00:00Z'), 'Both fall on the same day.', two)).toBe('kept');
-      expect(verdict(moments('2022-09-10T23:55:00Z', '2022-09-11T01:00:00Z'), 'Both fall on the same day.', two)).toBe('comparison');
-      expect(verdict(moments('2022-09-10T23:55:00Z', '2022-09-10T01:00:00+05:00'), 'Both fall on the same date.', two)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire'), 'Both fall on the same day.', two)).toBe('comparison');
+      const moments = (...values: string[]): CheckedText => textOf(values.map((value, index): Element => ({ key: `n${index + 1}`, type: item, title: `Crate ${['Ash', 'Birch', 'Cedar'][index] ?? ''}`, properties: [[at, value, 'dateTime']] })));
+      expect(verdict(moments('2031-03-14T22:40:00Z', '2031-03-14T02:15:00Z'), 'Both fall on the same day.', two)).toBe('kept');
+      expect(verdict(moments('2031-03-14T22:40:00Z', '2031-03-15T02:15:00Z'), 'Both fall on the same day.', two)).toBe('comparison');
+      expect(verdict(moments('2031-03-14T22:40:00Z', '2031-03-14T02:15:00+05:00'), 'Both fall on the same date.', two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), 'Both fall on the same day.', two)).toBe('comparison');
     });
 
     it('reads the property after "in", and every value the sentence lists', () => {
-      const apart = held('Wire', 'Card');
+      const apart = held('Rail', 'Air');
       for (const text of [`These two differ in ${statusWords}.`, `These two differ in their ${statusWords}.`, `The two vary in ${statusWords}.`]) expect(verdict(apart, text, two), text).toBe('kept');
-      expect(verdict(held('Wire', 'Wire'), `These two are identical in ${statusWords}.`, two)).toBe('kept');
-      expect(verdict(apart, `These two have different ${statusWords}s, Wire and Card.`, two)).toBe('kept');
-      expect(verdict(apart, `These two have different ${statusWords}s, Wire and cash.`, two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), `These two are identical in ${statusWords}.`, two)).toBe('kept');
+      expect(verdict(apart, `These two have different ${statusWords}s, Rail and Air.`, two)).toBe('kept');
+      expect(verdict(apart, `These two have different ${statusWords}s, Rail and sea.`, two)).toBe('comparison');
     });
 
     it('holds a stated value of several words to a subject too', () => {
-      const apart = held('Wire', 'cash machine');
-      expect(verdict(apart, `These two have different ${statusWords}s, wire and cash machine.`, two)).toBe('kept');
-      expect(verdict(apart, `These two have different ${statusWords}s, wire and point of sale.`, two)).toBe('comparison');
-      for (const text of [`Item A and Item B use different ${statusWords}s: wire for Item A and cash machine for Item B.`, `Item A and Item B have different ${statusWords}s: wire for Item A, cash machine for Item B.`, `Item A and Item B use different ${statusWords}s: wire and cash machine respectively.`]) expect(verdict(apart, text, two), text).toBe('kept');
-      expect(verdict(apart, `Item A and Item B use different ${statusWords}s: wired for Item A and cash machine for Item B.`, two)).toBe('comparison');
+      const apart = held('Rail', 'cold store');
+      expect(verdict(apart, `These two have different ${statusWords}s, rail and cold store.`, two)).toBe('kept');
+      expect(verdict(apart, `These two have different ${statusWords}s, rail and loading dock.`, two)).toBe('comparison');
+      for (const text of [`Crate Ash and Crate Birch use different ${statusWords}s: rail for Crate Ash and cold store for Crate Birch.`, `Crate Ash and Crate Birch have different ${statusWords}s: rail for Crate Ash, cold store for Crate Birch.`, `Crate Ash and Crate Birch use different ${statusWords}s: rail and cold store respectively.`]) expect(verdict(apart, text, two), text).toBe('kept');
+      expect(verdict(apart, `Crate Ash and Crate Birch use different ${statusWords}s: railed for Crate Ash and cold store for Crate Birch.`, two)).toBe('comparison');
     });
 
     it('removes what it cannot test: a missing or masked value, one subject, a wrong number, an unnamed aspect', () => {
-      expect(verdict(held('Wire', 'Wire', undefined), `These ${items} share the same ${statusWords}.`, three)).toBe('comparison');
-      expect(verdict(textOf([element(1, 'W***'), element(2, 'W***', [], true)]), `Both have the same ${statusWords}.`, two)).toBe('comparison');
-      expect(verdict(held('Wire'), `This one has the same ${statusWords}.`, ['n1'])).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire'), `These three have the same ${statusWords}.`, two)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire'), 'Both share the same colour.', two)).toBe('comparison');
-      expect(verdict(held('Wire', 'Wire'), 'Both are alike.', two)).toBe('comparison');
-      const mixedTypes = textOf([element(1, 'Wire'), { key: 'n2', type: holder, title: 'Gamma', properties: [[status, 'Wire']] }]);
+      expect(verdict(held('Rail', 'Rail', undefined), `These ${items} share the same ${statusWords}.`, three)).toBe('comparison');
+      expect(verdict(textOf([element(1, 'R***'), element(2, 'R***', [], true)]), `Both have the same ${statusWords}.`, two)).toBe('comparison');
+      expect(verdict(held('Rail'), `This one has the same ${statusWords}.`, ['n1'])).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), `These three have the same ${statusWords}.`, two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), 'Both share the same colour.', two)).toBe('comparison');
+      expect(verdict(held('Rail', 'Rail'), 'Both are alike.', two)).toBe('comparison');
+      const mixedTypes = textOf([element(1, 'Rail'), { key: 'n2', type: holder, title: 'Harbor', properties: [[status, 'Rail']] }]);
       expect(verdict(mixedTypes, `They have the same ${statusWords}.`, two)).toBe('comparison');
     });
 
     it('takes a property’s own name for its true or false value, and nothing else of that name', () => {
-      const one = (value: boolean): CheckedText => textOf([{ key: 'n1', type: item, title: 'Item A', properties: [[flag, value]] }]);
-      expect(verdict(one(false), 'Item A is not shared.', ['n1'])).toBe('kept');
-      expect(verdict(one(true), 'Item A is not shared.', ['n1'])).toBe('comparison');
-      expect(verdict(one(true), 'Item A is shared.', ['n1'])).toBe('kept');
-      expect(verdict(one(false), 'Item A is shared.', ['n1'])).toBe('comparison');
-      expect(verdict(held('Wire'), 'Item A is not shared.', ['n1'])).toBe('comparison');
+      const one = (value: boolean): CheckedText => textOf([{ key: 'n1', type: item, title: 'Crate Ash', properties: [[flag, value]] }]);
+      expect(verdict(one(false), `Crate Ash is not ${flagWord}.`, ['n1'])).toBe('kept');
+      expect(verdict(one(true), `Crate Ash is not ${flagWord}.`, ['n1'])).toBe('comparison');
+      expect(verdict(one(true), `Crate Ash is ${flagWord}.`, ['n1'])).toBe('kept');
+      expect(verdict(one(false), `Crate Ash is ${flagWord}.`, ['n1'])).toBe('comparison');
+      expect(verdict(held('Rail'), `Crate Ash is not ${flagWord}.`, ['n1'])).toBe('comparison');
     });
   });
 
   describe('about connected elements', () => {
     const entity = (key: string, type: string, title: string): Element => ({ key, type, title });
     const link = (key: string, type: string, from: string, to: string): Element => ({ key, type, ends: [from, to], title: `${type}: ${key}` });
-    // Gamma sends three items; each is received by a holder of its own
+    // Harbor dispatches three items; each is stored by a holder of its own
     const elements: readonly Element[] = [
-      entity('n1', item, 'Item A'), entity('n2', item, 'Item B'), entity('n3', item, 'Item C'),
-      entity('h0', holder, 'Gamma'), entity('h1', holder, 'Delta'), entity('h2', holder, 'Epsilon'), entity('h3', holder, 'Zeta'),
+      entity('n1', item, 'Crate Ash'), entity('n2', item, 'Crate Birch'), entity('n3', item, 'Crate Cedar'),
+      entity('h0', holder, 'Harbor'), entity('h1', holder, 'Quarry'), entity('h2', holder, 'Meadow'), entity('h3', holder, 'Summit'),
       link('e1', pack.send, 'h0', 'n1'), link('e2', pack.send, 'h0', 'n2'), link('e3', pack.send, 'h0', 'n3'),
       link('e4', pack.receive, 'n1', 'h1'), link('e5', pack.receive, 'n2', 'h2'), link('e6', pack.receive, 'n3', 'h3'),
     ];
@@ -187,20 +186,20 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     const all = [...sends, ...receives];
 
     it('keeps a shared or same connected element only when one is common to every subject', () => {
-      expect(verdict(held, `Gamma sent Item A, Item B and Item C, so those three share that ${pack.sender} ${holder}.`, sends)).toBe('kept');
-      expect(verdict(held, `These three have the same ${pack.sender} ${holder}, Gamma.`, sends)).toBe('kept');
+      expect(verdict(held, `Harbor handled Crate Ash, Crate Birch and Crate Cedar, so those three share that ${pack.sender} ${holder}.`, sends)).toBe('kept');
+      expect(verdict(held, `These three have the same ${pack.sender} ${holder}, Harbor.`, sends)).toBe('kept');
       expect(verdict(held, `These three share a ${holder}.`, sends)).toBe('kept');
       expect(verdict(held, `These three share the same ${pack.receiver} ${holder}.`, all)).toBe('comparison');
-      expect(verdict(held, `These three share the same ${holder}, Delta.`, [...sends, 'h1'])).toBe('comparison');
-      expect(verdict(held, `Item A, Item B and Item C share that one counterparty, Gamma.`, sends)).toBe('kept');
+      expect(verdict(held, `These three share the same ${holder}, Quarry.`, [...sends, 'h1'])).toBe('comparison');
+      expect(verdict(held, `Crate Ash, Crate Birch and Crate Cedar share that one counterparty, Harbor.`, sends)).toBe('kept');
       expect(verdict(held, `These three share one counterparty.`, sends)).toBe('comparison');
       expect(verdict(held, `These four share a ${holder}.`, sends)).toBe('comparison');
       expect(verdict(held, `These three share a ${holder}.`, ['e1', 'h0'])).toBe('comparison');
     });
 
     it('takes a role word only for the relationship type it is made from', () => {
-      expect(verdict(held, `Gamma sent them, so these three share that ${pack.receiver === 'receiving' ? 'receiver' : 'mender'}.`, sends)).toBe('comparison');
-      expect(verdict(held, `These three share that funder, Gamma.`, sends)).toBe('comparison');
+      expect(verdict(held, `Harbor handled them, so these three share that ${pack.receiverNoun}.`, sends)).toBe('comparison');
+      expect(verdict(held, `These three share that backer, Harbor.`, sends)).toBe('comparison');
     });
 
     it('keeps a request of different connected elements only with every link of the subjects cited and the sentence limited to what it has', () => {
@@ -220,7 +219,7 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     });
 
     it('removes a request of difference or of one in common that rests on a read that is not exact, and takes pointing words only where no read listed the links', () => {
-      const listedBy = (finding: string, unknown: readonly string[] = []): CheckedText => ({ ...textOf(elements, { s1: { line: `read of lookup: ${finding}`, lists: receives } }), unknownCountKeys: new Set(unknown) });
+      const listedBy = (finding: string, unknown: readonly string[] = []): CheckedText => ({ ...textOf(elements, { s1: { line: `read of probe: ${finding}`, lists: receives } }), unknownCountKeys: new Set(unknown) });
       const scoped = `None of these three share a ${pack.receiver} ${holder} among those read.`;
       const pointed = `None of these three share a ${pack.receiver} ${holder}.`;
       const cites = [...receives, 's1'];
@@ -238,46 +237,46 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
       expect(verdict(held, `These three ${pack.receiver} ${holders} are different from each other.`, receives)).toBe('kept');
       expect(verdict(held, `These three ${pack.receiver} ${holders} are different.`, ['h1', 'h2', 'h3'])).toBe('kept');
       expect(verdict(held, `The ${pack.receiver} ${holders} differ.`, receives)).toBe('kept');
-      expect(verdict(held, `Those went to Delta, Epsilon and Zeta, which are different ${holders}.`, [...receives, 'h1', 'h2', 'h3'])).toBe('kept');
+      expect(verdict(held, `Those went to Quarry, Meadow and Summit, which are different ${holders}.`, [...receives, 'h1', 'h2', 'h3'])).toBe('kept');
       expect(verdict(held, `These four ${pack.receiver} ${holders} are different.`, receives)).toBe('comparison');
       expect(verdict(held, `The ${pack.sender} ${holders} differ.`, sends)).toBe('comparison');
     });
 
     it('takes the type of the subjects from the clause of the request, not from a type another clause names', () => {
-      expect(verdict(held, `These went to Delta, Epsilon and Zeta, which are different ${holders}, so none of them share a ${pack.receiver === 'receiving' ? 'receiver' : 'mender'} among those read.`, [...receives, 'h1', 'h2', 'h3'])).toBe('kept');
+      expect(verdict(held, `These went to Quarry, Meadow and Summit, which are different ${holders}, so none of them share a ${pack.receiverNoun} among those read.`, [...receives, 'h1', 'h2', 'h3'])).toBe('kept');
     });
 
     it('takes every name that speaks of a subject as one, and removes a request in which another stands in for it', () => {
       const shared = textOf([...elements.filter((each) => each.ends === undefined), link('e1', pack.send, 'h1', 'n1'), link('e2', pack.send, 'h3', 'n1'), link('e3', pack.send, 'h2', 'n2')]);
-      // Zeta shares with Delta; Epsilon, which is named, does not, though Zeta could stand in for it
-      expect(verdict(shared, `Delta and Epsilon share the same ${item}.`, ['h1', 'h3', 'n1', 'e1', 'e2'])).toBe('comparison');
-      const peers = textOf([entity('a', holder, 'Alpha'), entity('b', holder, 'Beta'), entity('c', holder, 'Gamma'), link('e6', pack.peer, 'a', 'c'), link('e7', pack.peer, 'b', 'c')]);
-      expect(verdict(peers, `Gamma and Beta ${pack.peerWord} to the same ${holder}.`, ['a', 'b', 'c', 'e6', 'e7'])).toBe('comparison');
-      expect(verdict(peers, `Alpha and Beta ${pack.peerWord} to the same ${holder}.`, ['a', 'b', 'c', 'e6', 'e7'])).toBe('kept');
+      // Summit shares with Quarry; Meadow, which is named, does not, though Summit could stand in for it
+      expect(verdict(shared, `Quarry and Meadow share the same ${item}.`, ['h1', 'h3', 'n1', 'e1', 'e2'])).toBe('comparison');
+      const peers = textOf([entity('a', holder, 'Fjord'), entity('b', holder, 'Lagoon'), entity('c', holder, 'Harbor'), link('e6', pack.peer, 'a', 'c'), link('e7', pack.peer, 'b', 'c')]);
+      expect(verdict(peers, `Harbor and Lagoon ${pack.peerWord} to the same ${holder}.`, ['a', 'b', 'c', 'e6', 'e7'])).toBe('comparison');
+      expect(verdict(peers, `Fjord and Lagoon ${pack.peerWord} to the same ${holder}.`, ['a', 'b', 'c', 'e6', 'e7'])).toBe('kept');
     });
 
     it('keeps a shared entity named with no type word, and tests it', () => {
-      expect(verdict(held, 'Item A, Item B and Item C have Gamma in common.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
-      expect(verdict(held, 'Gamma is common to Item A, Item B and Item C.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
-      expect(verdict(held, 'Item A, Item B and Item C share Gamma.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
-      expect(verdict(held, 'Item A, Item B and Item C share Delta.', [...all, 'n1', 'n2', 'n3', 'h1'])).toBe('comparison');
+      expect(verdict(held, 'Crate Ash, Crate Birch and Crate Cedar have Harbor in common.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
+      expect(verdict(held, 'Harbor is common to Crate Ash, Crate Birch and Crate Cedar.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
+      expect(verdict(held, 'Crate Ash, Crate Birch and Crate Cedar share Harbor.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
+      expect(verdict(held, 'Crate Ash, Crate Birch and Crate Cedar share Quarry.', [...all, 'n1', 'n2', 'n3', 'h1'])).toBe('comparison');
     });
 
     it('takes the same or different connected entities in the plural as a request of every one of every subject', () => {
-      const lopsided = textOf([entity('a', holder, 'Alpha'), entity('b', holder, 'Beta'), entity('d', item, 'Item D'), entity('e', item, 'Item E'), link('e1', pack.send, 'a', 'd'), link('e2', pack.send, 'a', 'e'), link('e3', pack.send, 'b', 'e')]);
+      const lopsided = textOf([entity('a', holder, 'Fjord'), entity('b', holder, 'Lagoon'), entity('d', item, 'Crate Dune'), entity('e', item, 'Crate Elm'), link('e1', pack.send, 'a', 'd'), link('e2', pack.send, 'a', 'e'), link('e3', pack.send, 'b', 'e')]);
       const cites = ['a', 'b', 'd', 'e', 'e1', 'e2', 'e3'];
-      for (const text of [`Alpha and Beta have the same ${items}.`, `Alpha and Beta have identical ${items}.`, `In view, the ${items} of Alpha and Beta are different.`, `In view, Alpha and Beta have ${items} that differ.`, `In view, the ${items} Alpha and Beta have are distinct.`]) expect(verdict(lopsided, text, cites), text).toBe('comparison');
+      for (const text of [`Fjord and Lagoon have the same ${items}.`, `Fjord and Lagoon have identical ${items}.`, `In view, the ${items} of Fjord and Lagoon are different.`, `In view, Fjord and Lagoon have ${items} that differ.`, `In view, the ${items} Fjord and Lagoon have are distinct.`]) expect(verdict(lopsided, text, cites), text).toBe('comparison');
     });
 
     it('reads a type whose name ends in an s as one entity, not several', () => {
       const place = `${holder}ss`;
-      const both = textOf([entity('a', item, 'Item A'), entity('b', item, 'Item B'), entity('d', place, 'Delta'), entity('e', place, 'Epsilon'), link('e1', pack.send, 'a', 'd'), link('e2', pack.send, 'b', 'd'), link('e3', pack.send, 'a', 'e')]);
-      expect(verdict(both, `Item A and Item B have the same ${place}, Delta.`, ['a', 'b', 'd', 'e1', 'e2'])).toBe('kept');
+      const both = textOf([entity('a', item, 'Crate Ash'), entity('b', item, 'Crate Birch'), entity('d', place, 'Quarry'), entity('e', place, 'Meadow'), link('e1', pack.send, 'a', 'd'), link('e2', pack.send, 'b', 'd'), link('e3', pack.send, 'a', 'e')]);
+      expect(verdict(both, `Crate Ash and Crate Birch have the same ${place}, Quarry.`, ['a', 'b', 'd', 'e1', 'e2'])).toBe('kept');
     });
 
     it('keeps a shared entity named before it is said to be shared, and tests it', () => {
-      expect(verdict(held, 'Gamma is shared by Item A, Item B and Item C.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
-      expect(verdict(held, 'Delta is shared by Item A, Item B and Item C.', [...all, 'n1', 'n2', 'n3', 'h1'])).toBe('comparison');
+      expect(verdict(held, 'Harbor is shared by Crate Ash, Crate Birch and Crate Cedar.', [...sends, 'n1', 'n2', 'n3'])).toBe('kept');
+      expect(verdict(held, 'Quarry is shared by Crate Ash, Crate Birch and Crate Cedar.', [...all, 'n1', 'n2', 'n3', 'h1'])).toBe('comparison');
     });
 
     it('does not take pointing words for a limit where the view states that not all of it was retrieved', () => {
@@ -289,24 +288,24 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     });
 
     it('keeps the only shared element when exactly one is joined to two or more subjects, over every link of them', () => {
-      expect(verdict(held, `The only shared ${holder} in this sample is Gamma.`, all)).toBe('kept');
-      expect(verdict(held, `The only shared ${holder} in this sample is Delta.`, [...all, 'h1'])).toBe('comparison');
-      expect(verdict(held, `The only shared ${holder} is Gamma.`, all)).toBe('comparison');
-      expect(verdict(held, `The only shared ${holder} among those read is Gamma.`, all)).toBe('kept');
-      expect(verdict(held, `The only shared ${holder} in this sample is Gamma.`, sends)).toBe('comparison');
+      expect(verdict(held, `The only shared ${holder} in this sample is Harbor.`, all)).toBe('kept');
+      expect(verdict(held, `The only shared ${holder} in this sample is Quarry.`, [...all, 'h1'])).toBe('comparison');
+      expect(verdict(held, `The only shared ${holder} is Harbor.`, all)).toBe('comparison');
+      expect(verdict(held, `The only shared ${holder} among those read is Harbor.`, all)).toBe('kept');
+      expect(verdict(held, `The only shared ${holder} in this sample is Harbor.`, sends)).toBe('comparison');
       const twoShared = textOf([...elements, link('e7', pack.receive, 'n1', 'h2')]);
-      expect(verdict(twoShared, `The only shared ${holder} in this sample is Gamma.`, [...all, 'e7'])).toBe('comparison');
+      expect(verdict(twoShared, `The only shared ${holder} in this sample is Harbor.`, [...all, 'e7'])).toBe('comparison');
     });
 
     it('takes a relationship type whose two ends are one entity type, and relationships as the subject', () => {
       const peers = textOf([
-        entity('a', holder, 'Alpha'), entity('b', holder, 'Beta'), entity('c', holder, 'Gamma'), entity('d', holder, 'Delta'),
+        entity('a', holder, 'Fjord'), entity('b', holder, 'Lagoon'), entity('c', holder, 'Harbor'), entity('d', holder, 'Quarry'),
         link('e1', pack.peer, 'a', 'c'), link('e2', pack.peer, 'b', 'c'), link('e3', pack.peer, 'a', 'b'), link('e4', pack.peer, 'a', 'd'),
       ]);
-      expect(verdict(peers, `Alpha and Beta ${pack.peerWord} to the same ${holder}, Gamma.`, ['a', 'b', 'c', 'e1', 'e2'])).toBe('kept');
-      expect(verdict(peers, `Alpha and Beta ${pack.peerWord} to the same ${holder}, Delta.`, ['a', 'b', 'd', 'e1', 'e2'])).toBe('comparison');
-      expect(verdict(peers, `Alpha has three relationships, each to a different ${holder}.`, ['a', 'e1', 'e3', 'e4'])).toBe('kept');
-      expect(verdict(peers, `Gamma and Beta are reached by two relationships, each to a different ${holder}.`, ['e1', 'e2'])).toBe('comparison');
+      expect(verdict(peers, `Fjord and Lagoon ${pack.peerWord} to the same ${holder}, Harbor.`, ['a', 'b', 'c', 'e1', 'e2'])).toBe('kept');
+      expect(verdict(peers, `Fjord and Lagoon ${pack.peerWord} to the same ${holder}, Quarry.`, ['a', 'b', 'd', 'e1', 'e2'])).toBe('comparison');
+      expect(verdict(peers, `Fjord has three relationships, each to a different ${holder}.`, ['a', 'e1', 'e3', 'e4'])).toBe('kept');
+      expect(verdict(peers, `Harbor and Lagoon are reached by two relationships, each to a different ${holder}.`, ['e1', 'e2'])).toBe('comparison');
     });
 
     it('compares the kind of link', () => {
@@ -316,19 +315,19 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     });
 
     it('does not join elements through a derived relationship', () => {
-      const derived = textOf([entity('a', holder, 'Alpha'), entity('b', holder, 'Beta'), link('e1', 'rule-7', 'a', 'b')]);
-      expect(verdict(derived, `Alpha and Beta share an ${item}.`, ['a', 'b', 'e1'])).toBe('comparison');
+      const derived = textOf([entity('a', holder, 'Fjord'), entity('b', holder, 'Lagoon'), link('e1', 'rule-7', 'a', 'b')]);
+      expect(verdict(derived, `Fjord and Lagoon share an ${item}.`, ['a', 'b', 'e1'])).toBe('comparison');
     });
   });
 
   describe('sentences that use the words and request nothing', () => {
     const held = textOf(
       [
-        { key: 'n1', type: item, title: 'Item A', properties: [[status, 'Wire']] },
-        { key: 'n2', type: item, title: 'Item B', properties: [[status, 'Cash']] },
-        { key: 'h0', type: holder, title: 'Same Day Traders' },
+        { key: 'n1', type: item, title: 'Crate Ash', properties: [[status, 'Rail']] },
+        { key: 'n2', type: item, title: 'Crate Birch', properties: [[status, 'Sea']] },
+        { key: 'h0', type: holder, title: 'Same Week Haulers' },
       ],
-      { s1: { line: `read of ${holders}-at-the-same-site: 0 matches shown · exact`, lists: [] }, c1: { line: 'view coverage: 3 entities shown · no relationship listed', lists: [] } },
+      { s1: { line: `read of ${holders}-in-the-same-zone: 0 matches shown · exact`, lists: [] }, c1: { line: 'view coverage: 3 entities shown · no relationship listed', lists: [] } },
     );
 
     it('judges as before a clause that says it cannot be told, and still tests the other clauses', () => {
@@ -345,31 +344,31 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     it('tests "the same" where the cited links reach a second entity of the type, though one alone is cited', () => {
       const linked = (second: string): CheckedText =>
         textOf([
-          { key: 'a', type: item, title: 'Item A' }, { key: 'b', type: item, title: 'Item B' }, { key: 'd', type: holder, title: 'Delta' }, { key: 'e', type: holder, title: 'Epsilon' },
+          { key: 'a', type: item, title: 'Crate Ash' }, { key: 'b', type: item, title: 'Crate Birch' }, { key: 'd', type: holder, title: 'Quarry' }, { key: 'e', type: holder, title: 'Meadow' },
           { key: 'e1', type: pack.send, title: 'one', ends: ['a', 'd'] }, { key: 'e2', type: pack.send, title: 'two', ends: ['b', second] },
         ]);
-      const text = `The same ${holder} is joined to Item A and Item B.`;
+      const text = `The same ${holder} is joined to Crate Ash and Crate Birch.`;
       const cites = ['a', 'b', 'd', 'e1', 'e2'];
       expect(verdict(linked('e'), text, cites)).toBe('comparison');
       expect(verdict(linked('d'), text, cites)).toBe('kept');
     });
 
     it('does not take a negated verb that another assertion carries for a clause that cannot tell', () => {
-      expect(verdict(held, `These two share a ${holder} and its keeper is not known.`, ['n1', 'n2', 'c1'])).toBe('comparison');
-      expect(verdict(held, `The view does not show their keepers and these two share a ${holder}.`, ['n1', 'n2', 'c1'])).toBe('comparison');
+      expect(verdict(held, `These two share a ${holder} and its steward is not known.`, ['n1', 'n2', 'c1'])).toBe('comparison');
+      expect(verdict(held, `The view does not show their stewards and these two share a ${holder}.`, ['n1', 'n2', 'c1'])).toBe('comparison');
     });
 
     it('tests a request that a later negated verb does not take as its subject', () => {
-      expect(verdict(held, `These two have the same ${statusWords} whose keeper is not known.`, ['n1', 'n2', 'c1'])).toBe('comparison');
-      expect(verdict(held, `These two have the same keeper not yet retrieved.`, ['n1', 'n2', 'c1'])).toBe('comparison');
-      expect(verdict(held, 'Item A and Item B differ in a way not yet established.', ['n1', 'n2', 'c1'])).toBe('comparison');
+      expect(verdict(held, `These two have the same ${statusWords} whose steward is not known.`, ['n1', 'n2', 'c1'])).toBe('comparison');
+      expect(verdict(held, `These two have the same steward not yet retrieved.`, ['n1', 'n2', 'c1'])).toBe('comparison');
+      expect(verdict(held, 'Crate Ash and Crate Birch differ in a way not yet established.', ['n1', 'n2', 'c1'])).toBe('comparison');
       expect(verdict(held, `The view is coverage only, so shared ${holder}s cannot be seen.`, ['c1'])).toBe('kept');
       expect(verdict(held, `No shared ${holder} can be shown.`, ['c1'])).toBe('kept');
     });
 
     it('reads no request in a name, a quoted text or a restated read, and removes any other request that cites no element', () => {
-      expect(verdict(held, 'Same Day Traders is listed.', ['h0'])).toBe('kept');
-      expect(verdict(held, `The read of ${holders} at the same site returned 0 matches shown, exact.`, ['s1'])).toBe('kept');
+      expect(verdict(held, 'Same Week Haulers is listed.', ['h0'])).toBe('kept');
+      expect(verdict(held, `The read of ${holders} in the same zone returned 0 matches shown, exact.`, ['s1'])).toBe('kept');
       expect(verdict(held, 'The same read lists no relationship.', ['s1', 'c1'])).toBe('kept');
       expect(verdict(held, `These all share a ${holder}.`, ['s1'])).toBe('comparison');
     });
@@ -377,24 +376,24 @@ describe.each(PACKS)('requests that elements differ, are the same or share somet
     it('takes "the same" that opens a sentence for the one cited element of a type, and tests it with two', () => {
       expect(verdict(held, `The same ${item} is listed.`, ['n1'])).toBe('kept');
       expect(verdict(held, `The same ${item} is listed.`, ['n1', 'n2'])).toBe('comparison');
-      expect(verdict(held, `The same ${item} is listed with the same ${statusWords} as Item B.`, ['n1', 'n2'])).toBe('comparison');
+      expect(verdict(held, `The same ${item} is listed with the same ${statusWords} as Crate Birch.`, ['n1', 'n2'])).toBe('comparison');
     });
   });
 });
 
 describe('a sentence that opens with a word that turns it', () => {
   const held = textOf([
-    { key: 'n1', type: 'widget', title: 'Item A', properties: [['lane', 'north'], ['amountDue', 10]] },
-    { key: 'n2', type: 'widget', title: 'Item B', properties: [['lane', 'north'], ['amountDue', 20]] },
+    { key: 'n1', type: 'bundle', title: 'Crate Ash', properties: [['route', 'east'], ['weightKg', 5]] },
+    { key: 'n2', type: 'bundle', title: 'Crate Birch', properties: [['route', 'east'], ['weightKg', 15]] },
   ]);
 
   it.each([
-    'But they share the lane north.',
-    'But both have the same lane.',
-    'Although the amountDue values differ, both share a lane.',
-    'And yet they share a lane.',
-    'Item A has amountDue 10. But the two share the lane north.',
-    'Item A and Item B differ in amountDue but share the lane north.',
+    'But they share the route east.',
+    'But both have the same route.',
+    'Although the weightKg values differ, both share a route.',
+    'And yet they share a route.',
+    'Crate Ash has weightKg 5. But the two share the route east.',
+    'Crate Ash and Crate Birch differ in weightKg but share the route east.',
     'But, although, but they are alike.',
     'but but but same',
   ])('is judged, and the check comes back: %s', (text) => {
@@ -411,15 +410,15 @@ describe.each(PACKS)('the sentences a live run wrote, in the words of the $name 
   const receiver = pack.receiver;
   const partial = { c1: { line: 'view coverage: 6 entities shown · \u2265 40 not yet retrieved (lower bound)', lists: [] } };
   const elements = (to: readonly [string, string, string], second: string): readonly Element[] => [
-    entity('n1', item, 'Item A', [[status, 'Wire'], ['channel', 'night deposit'], ['amountDue', 10]]),
-    entity('n2', item, 'Item B', [[status, 'Wire'], ['channel', second], ['amountDue', 20]]),
-    entity('n3', item, 'Item C', [[status, 'Wire'], ['channel', 'night deposit'], ['amountDue', 30]]),
-    entity('n4', item, 'Item D', [['channel', 'branch'], ['amountDue', 40]]),
-    entity('h1', holder, 'Delta'), entity('h2', holder, 'Epsilon'),
+    entity('n1', item, 'Crate Ash', [[status, 'Rail'], ['carrier', 'overnight van'], ['weightKg', 5]]),
+    entity('n2', item, 'Crate Birch', [[status, 'Rail'], ['carrier', second], ['weightKg', 15]]),
+    entity('n3', item, 'Crate Cedar', [[status, 'Rail'], ['carrier', 'overnight van'], ['weightKg', 25]]),
+    entity('n4', item, 'Crate Dune', [['carrier', 'hub'], ['weightKg', 35]]),
+    entity('h1', holder, 'Quarry'), entity('h2', holder, 'Meadow'),
     link('e1', pack.receive, 'n1', to[0]), link('e2', pack.receive, 'n2', to[1]), link('e3', pack.receive, 'n3', to[2]),
   ];
-  const one = textOf(elements(['h1', 'h1', 'h1'], 'cash machine'), partial);
-  const two = textOf(elements(['h1', 'h2', 'h1'], 'cash machine'), partial);
+  const one = textOf(elements(['h1', 'h1', 'h1'], 'cold store'), partial);
+  const two = textOf(elements(['h1', 'h2', 'h1'], 'cold store'), partial);
   const links = ['e1', 'e2', 'e3'];
 
   it('takes a denied difference for a request of sameness, kept when the cites show one connected entity', () => {
@@ -427,7 +426,7 @@ describe.each(PACKS)('the sentences a live run wrote, in the words of the $name 
       expect(verdict(one, text, links), text).toBe('kept');
       expect(verdict(two, text, links), text).toBe('comparison');
     }
-    const both = `Each of the three is received by the same ${holder}, Delta, so among those in view the ${receiver} ${holder} does not differ.`;
+    const both = `Each of the three is received by the same ${holder}, Quarry, so among those in view the ${receiver} ${holder} does not differ.`;
     expect(verdict(one, both, [...links, 'h1', 'n1', 'n2', 'n3'])).toBe('kept');
     expect(verdict(two, both, [...links, 'h1', 'n1', 'n2', 'n3'])).toBe('comparison');
   });
@@ -436,56 +435,56 @@ describe.each(PACKS)('the sentences a live run wrote, in the words of the $name 
     const same = ['n1', 'n2', 'n3'];
     expect(verdict(one, `The ${statusWords}s do not differ across these three.`, same)).toBe('kept');
     expect(verdict(one, `No two of these three differ in ${statusWords}.`, same)).toBe('kept');
-    expect(verdict(one, 'These three do not differ in channel.', same)).toBe('comparison');
+    expect(verdict(one, 'These three do not differ in carrier.', same)).toBe('comparison');
     expect(verdict(one, `These three do not all differ in ${statusWords}.`, same)).toBe('comparison');
   });
 
   it('tests each property of "differ in A, B and C" by itself, and the examples as values', () => {
     const all = ['n1', 'n2', 'n3', 'n4'];
-    const said = (examples: string): string => `They differ in channel (${examples}) and amountDue.`;
-    expect(verdict(one, said('night deposit, cash machine, branch'), all)).toBe('kept');
-    expect(verdict(one, 'They differ in amountDue (for example 10, 20) and channel.', all)).toBe('kept');
+    const said = (examples: string): string => `They differ in carrier (${examples}) and weightKg.`;
+    expect(verdict(one, said('overnight van, cold store, hub'), all)).toBe('kept');
+    expect(verdict(one, 'They differ in weightKg (for example 5, 15) and carrier.', all)).toBe('kept');
     // one property that does not differ makes the sentence false
-    expect(verdict(one, `They differ in channel and ${statusWords}.`, ['n1', 'n2', 'n3'])).toBe('comparison');
-    expect(verdict(one, `They differ in ${statusWords}, channel and amountDue.`, ['n1', 'n2', 'n3'])).toBe('comparison');
+    expect(verdict(one, `They differ in carrier and ${statusWords}.`, ['n1', 'n2', 'n3'])).toBe('comparison');
+    expect(verdict(one, `They differ in ${statusWords}, carrier and weightKg.`, ['n1', 'n2', 'n3'])).toBe('comparison');
     // an example that no element holds is false; one held only by an element not cited is passed over
-    expect(verdict(one, said('night deposit, lockbox'), all)).toBe('comparison');
-    expect(verdict(one, said('night deposit, branch'), ['n1', 'n2', 'n3'])).toBe('kept');
+    expect(verdict(one, said('overnight van, pallet'), all)).toBe('comparison');
+    expect(verdict(one, said('overnight van, hub'), ['n1', 'n2', 'n3'])).toBe('kept');
     // a property that is not shown by a cited element, or a name that is no property
-    expect(verdict(one, `They differ in channel and ${flag}.`, all)).toBe('comparison');
-    expect(verdict(one, 'They differ in channel and colour.', all)).toBe('comparison');
+    expect(verdict(one, `They differ in carrier and ${flag}.`, all)).toBe('comparison');
+    expect(verdict(one, 'They differ in carrier and colour.', all)).toBe('comparison');
     // every cited value the same: "differ in" and "vary in" are both false
     const alike = ['n1', 'n2', 'n3'];
-    for (const text of [`They differ in ${statusWords}.`, `These three vary in ${statusWords}.`, `They differ in their ${statusWords} (Wire).`, `These differ in ${statusWords} and amountDue.`]) expect(verdict(one, text, alike), text).toBe('comparison');
+    for (const text of [`They differ in ${statusWords}.`, `These three vary in ${statusWords}.`, `They differ in their ${statusWords} (Rail).`, `These differ in ${statusWords} and weightKg.`]) expect(verdict(one, text, alike), text).toBe('comparison');
     // two of them unequal is enough for "differ in" and "vary in"
-    for (const text of ['They differ in channel.', 'These four vary in channel.']) expect(verdict(one, text, all), text).toBe('kept');
-    expect(verdict(one, 'Each of the four differs in channel.', all)).toBe('comparison');
+    for (const text of ['They differ in carrier.', 'These four vary in carrier.']) expect(verdict(one, text, all), text).toBe('kept');
+    expect(verdict(one, 'Each of the four differs in carrier.', all)).toBe('comparison');
     // the list ends where the sentence goes on to another assertion, which is judged by itself
-    for (const text of ['Item A and Item B differ in amountDue and both are listed.', 'Item A and Item B differ in amountDue and were both read.', `Item A and Item B differ in amountDue and use the same ${statusWords}.`, `Item A and Item B differ in amountDue but share the ${statusWords} Wire.`]) expect(verdict(one, text, ['n1', 'n2']), text).toBe('kept');
-    expect(verdict(one, 'Item A and Item C differ in amountDue but share the channel branch.', ['n1', 'n3'])).toBe('comparison');
-    expect(verdict(one, 'Item A and Item B differ in amountDue and colour.', ['n1', 'n2'])).toBe('comparison');
+    for (const text of ['Crate Ash and Crate Birch differ in weightKg and both are listed.', 'Crate Ash and Crate Birch differ in weightKg and were both read.', `Crate Ash and Crate Birch differ in weightKg and use the same ${statusWords}.`, `Crate Ash and Crate Birch differ in weightKg but share the ${statusWords} Rail.`]) expect(verdict(one, text, ['n1', 'n2']), text).toBe('kept');
+    expect(verdict(one, 'Crate Ash and Crate Cedar differ in weightKg but share the carrier hub.', ['n1', 'n3'])).toBe('comparison');
+    expect(verdict(one, 'Crate Ash and Crate Birch differ in weightKg and colour.', ['n1', 'n2'])).toBe('comparison');
     // a figure written with a separator of thousands is one example
-    const large = textOf([{ key: 'n1', type: item, title: 'Item A', properties: [['amountDue', 1000]] }, { key: 'n2', type: item, title: 'Item B', properties: [['amountDue', 2500]] }]);
-    expect(verdict(large, 'Item A and Item B differ in amountDue (1,000 and 2,500).', ['n1', 'n2'])).toBe('kept');
-    expect(verdict(large, 'Item A and Item B differ in amountDue (1,000, 2,500).', ['n1', 'n2'])).toBe('kept');
+    const large = textOf([{ key: 'n1', type: item, title: 'Crate Ash', properties: [['weightKg', 3000]] }, { key: 'n2', type: item, title: 'Crate Birch', properties: [['weightKg', 7400]] }]);
+    expect(verdict(large, 'Crate Ash and Crate Birch differ in weightKg (3,000 and 7,400).', ['n1', 'n2'])).toBe('kept');
+    expect(verdict(large, 'Crate Ash and Crate Birch differ in weightKg (3,000, 7,400).', ['n1', 'n2'])).toBe('kept');
     // a denial reaches only the word it denies
-    for (const text of [`No two of these three have the same amountDue and they differ in ${statusWords}.`, `None of these three share an amountDue and they differ in ${statusWords}.`]) expect(verdict(one, text, alike), text).toBe('comparison');
+    for (const text of [`No two of these three have the same weightKg and they differ in ${statusWords}.`, `None of these three share an weightKg and they differ in ${statusWords}.`]) expect(verdict(one, text, alike), text).toBe('comparison');
     // a word that introduces the next item does not end the list
-    for (const text of [`Item A and Item C differ in amountDue and also in ${statusWords}.`, `Item A and Item C differ in amountDue and also ${statusWords}.`, `Item A and Item C differ in amountDue, and each in ${statusWords}.`, `Item A and Item C differ in amountDue and one ${statusWords}.`, 'Item A and Item C differ in amountDue and in the colour of the receipt.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
+    for (const text of [`Crate Ash and Crate Cedar differ in weightKg and also in ${statusWords}.`, `Crate Ash and Crate Cedar differ in weightKg and also ${statusWords}.`, `Crate Ash and Crate Cedar differ in weightKg, and each in ${statusWords}.`, `Crate Ash and Crate Cedar differ in weightKg and one ${statusWords}.`, 'Crate Ash and Crate Cedar differ in weightKg and in the colour of the label.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
     // a denied difference of several properties holds only when every one of them is the same
     expect(verdict(one, `These three do not differ in ${statusWords}.`, alike)).toBe('kept');
-    for (const text of [`Item A and Item C do not differ in ${statusWords} or amountDue.`, `Item A and Item C do not differ in ${statusWords} and amountDue.`, 'Item A and Item C do not differ in amountDue.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
-    expect(verdict(one, `Item A and Item C do not differ in ${statusWords} or channel.`, ['n1', 'n3'])).toBe('kept');
+    for (const text of [`Crate Ash and Crate Cedar do not differ in ${statusWords} or weightKg.`, `Crate Ash and Crate Cedar do not differ in ${statusWords} and weightKg.`, 'Crate Ash and Crate Cedar do not differ in weightKg.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
+    expect(verdict(one, `Crate Ash and Crate Cedar do not differ in ${statusWords} or carrier.`, ['n1', 'n3'])).toBe('kept');
     // a comma phrase that limits the request, or goes on about it, is no further property
-    for (const text of ['Item A and Item B differ in amountDue, in view.', 'Item A and Item B differ in amountDue, among those read.', 'Item A and Item B differ in amountDue, as the lines show.', 'Item A and Item B differ in amountDue, at 10 and 20.', 'Item A and Item B differ in amountDue, which is 10 and 20.', 'Item A and Item B differ in amountDue and channel, in this sample.']) expect(verdict(one, text, ['n1', 'n2']), text).toBe('kept');
-    expect(verdict(one, 'Item A and Item C differ in amountDue and in the colour of the receipt.', ['n1', 'n3'])).toBe('comparison');
+    for (const text of ['Crate Ash and Crate Birch differ in weightKg, in view.', 'Crate Ash and Crate Birch differ in weightKg, among those read.', 'Crate Ash and Crate Birch differ in weightKg, as the lines show.', 'Crate Ash and Crate Birch differ in weightKg, at 5 and 15.', 'Crate Ash and Crate Birch differ in weightKg, which is 5 and 15.', 'Crate Ash and Crate Birch differ in weightKg and carrier, in this sample.']) expect(verdict(one, text, ['n1', 'n2']), text).toBe('kept');
+    expect(verdict(one, 'Crate Ash and Crate Cedar differ in weightKg and in the colour of the label.', ['n1', 'n3'])).toBe('comparison');
     // an item that names a property is tested, whatever word it opens with
-    for (const text of ['Item A and Item C differ in amountDue, as well as in channel.', 'Item A and Item C differ in amountDue, as well as channel.', 'Item A and Item C differ in amountDue, with channel too.', 'Item A and Item C differ in amountDue, for channel and amountDue.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
-    expect(verdict(one, `Item A and Item B differ in amountDue, as well as in channel.`, ['n1', 'n2'])).toBe('kept');
+    for (const text of ['Crate Ash and Crate Cedar differ in weightKg, as well as in carrier.', 'Crate Ash and Crate Cedar differ in weightKg, as well as carrier.', 'Crate Ash and Crate Cedar differ in weightKg, with carrier too.', 'Crate Ash and Crate Cedar differ in weightKg, for carrier and weightKg.']) expect(verdict(one, text, ['n1', 'n3']), text).toBe('comparison');
+    expect(verdict(one, `Crate Ash and Crate Birch differ in weightKg, as well as in carrier.`, ['n1', 'n2'])).toBe('kept');
     // a list longer than any written to be read is not verified
-    expect(verdict(one, `Item A and Item C differ in ${'amountDue, '.repeat(30)}amountDue.`, ['n1', 'n3'])).toBe('comparison');
+    expect(verdict(one, `Crate Ash and Crate Cedar differ in ${'weightKg, '.repeat(30)}weightKg.`, ['n1', 'n3'])).toBe('comparison');
     // all different is still what "different" says
-    expect(verdict(one, 'These four have different channels.', all)).toBe('comparison');
+    expect(verdict(one, 'These four have different carriers.', all)).toBe('comparison');
   });
 });
 

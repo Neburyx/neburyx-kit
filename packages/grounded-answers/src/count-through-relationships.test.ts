@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { judgeSentences, type CheckedText, type EntityEnd } from './index.ts';
 
-/** The sentences of a hand test that were removed: a count of the entities a sentence names, cited through the relationship lines that end at them. */
+/** The sentences of a fixed test that were removed: a count of the entities a sentence names, cited through the relationship lines that end at them. */
 interface Vocabulary {
   readonly name: string;
   readonly thing: string;
   readonly things: string;
   readonly owner: string;
   readonly link: string;
+  readonly role: string;
+  readonly past: string;
   readonly ids: readonly [string, string, string];
   readonly owners: readonly [string, string, string];
   readonly sentences: readonly [string, string, string, string];
@@ -15,24 +17,28 @@ interface Vocabulary {
 
 const VOCABULARIES: readonly Vocabulary[] = [
   {
-    name: 'shipments',
-    thing: 'Shipment',
-    things: 'shipments',
-    owner: 'Ledger',
-    link: 'SENT',
-    ids: ['TX-004833841', 'TX-004833844', 'TX-004833978'],
-    owners: ['350728:81297C3A0', '350852:812A296C0', '326563:8131C6E50'],
-    sentences: ['Of these three shipments, none share a sending ledger.', 'The senders of three shipments were read: TX-004833841, TX-004833844 and TX-004833978.', 'Of the 3 shipments read, TX-004833841, TX-004833844 and TX-004833978, none share a sender.', 'No two of these three shipments have the same sender.'],
+    name: 'parcels',
+    thing: 'Parcel',
+    things: 'parcels',
+    owner: 'Depot',
+    link: 'DISPATCHED',
+    role: 'dispatcher',
+    past: 'dispatched',
+    ids: ['PK-720114', 'PK-720115', 'PK-720302'],
+    owners: ['D-5521:AX1', 'D-5530:AX7', 'D-6012:BQ2'],
+    sentences: ['Of these three parcels, none share a dispatching depot.', 'The dispatchers of three parcels were listed: PK-720114, PK-720115 and PK-720302.', 'Of the 3 parcels read, PK-720114, PK-720115 and PK-720302, none share a dispatcher.', 'No two of these three parcels have the same dispatcher.'],
   },
   {
-    name: 'requests',
-    thing: 'Request',
-    things: 'requests',
-    owner: 'Provider',
-    link: 'PLACED_BY',
-    ids: ['CL-1001', 'CL-1002', 'CL-1003'],
-    owners: ['PV-11', 'PV-12', 'PV-13'],
-    sentences: ['Of these three requests, none share a placing provider.', 'The providers of three requests were read: CL-1001, CL-1002 and CL-1003.', 'Of the 3 requests read, CL-1001, CL-1002 and CL-1003, none share a provider.', 'No two of these three requests have the same provider.'],
+    name: 'invoices',
+    thing: 'Invoice',
+    things: 'invoices',
+    owner: 'Vendor',
+    link: 'BILLED_BY',
+    role: 'biller',
+    past: 'billed',
+    ids: ['INV-3101', 'INV-3102', 'INV-3103'],
+    owners: ['VN-41', 'VN-42', 'VN-43'],
+    sentences: ['Of these three invoices, none share a billing vendor.', 'The billers of three invoices were listed: INV-3101, INV-3102 and INV-3103.', 'Of the 3 invoices read, INV-3101, INV-3102 and INV-3103, none share a biller.', 'No two of these three invoices have the same biller.'],
   },
 ];
 
@@ -62,27 +68,27 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites throug
   const links = ['r2', 'r4', 'r6'];
   const kept = (sentence: string, cites: string[], over: CheckedText = text): boolean => judgeSentences([{ text: sentence, cites }], over).kept.length === 1;
 
-  it('keeps the exact sentences of the hand test, as a number word and as a digit', () => {
+  it('keeps the exact sentences of the fixed test, as a number word and as a digit', () => {
     for (const sentence of vocabulary.sentences) expect(judgeSentences([{ text: sentence, cites: links }], text).rejected.map((r) => r.reason), sentence).toEqual([]);
-    expect(kept(`The senders of 3 ${vocabulary.things} were read.`, links)).toBe(true);
+    expect(kept(`The ${vocabulary.role}s of 3 ${vocabulary.things} were listed.`, links)).toBe(true);
     // the lines of the owners cited beside them change nothing
     for (const sentence of vocabulary.sentences) expect(kept(sentence, ['r1', 'r2', 'r3', 'r4', 'r5', 'r6']), sentence).toBe(true);
   });
 
-  it('removes the same requests of no shared element once a read listed the relationships and the sentence only points at the three', () => {
+  it('removes the same sentences of no shared element once a read listed the relationships and the sentence only points at the three', () => {
     const listed: CheckedText = { ...text, readElements: new Map([['s1', links]]) };
     for (const sentence of vocabulary.sentences.filter((each) => /share|same/u.test(each))) expect(judgeSentences([{ text: sentence, cites: links }], listed).rejected.map((entry) => entry.reason), sentence).toEqual(['comparison']);
   });
 
   it('removes a count that is not the number of distinct entities of that type the cited relationships end at, in words and in digits', () => {
-    for (const wrong of ['two', 'four', '2', '4']) expect(kept(`The senders of ${wrong} ${vocabulary.things} were read.`, links), wrong).toBe(false);
+    for (const wrong of ['two', 'four', '2', '4']) expect(kept(`The ${vocabulary.role}s of ${wrong} ${vocabulary.things} were listed.`, links), wrong).toBe(false);
     // two relationships that end at one entity name one, not two or three
     const twice = held(vocabulary, [[vocabulary.owners[0], vocabulary.ids[0]], [vocabulary.owners[1], vocabulary.ids[0]], [vocabulary.owners[2], vocabulary.ids[0]]]);
-    expect(kept(`The senders of three ${vocabulary.things} were read.`, links, twice)).toBe(false);
-    expect(kept(`The sender of one ${vocabulary.thing.toLowerCase()} was read.`, links, twice)).toBe(true);
+    expect(kept(`The ${vocabulary.role}s of three ${vocabulary.things} were listed.`, links, twice)).toBe(false);
+    expect(kept(`The ${vocabulary.role} of one ${vocabulary.thing.toLowerCase()} was listed.`, links, twice)).toBe(true);
     // a cited relationship that is not cited is not counted
-    expect(kept(`The senders of three ${vocabulary.things} were read.`, ['r2', 'r4'])).toBe(false);
-    expect(kept(`The senders of two ${vocabulary.things} were read.`, ['r2', 'r4'])).toBe(true);
+    expect(kept(`The ${vocabulary.role}s of three ${vocabulary.things} were listed.`, ['r2', 'r4'])).toBe(false);
+    expect(kept(`The ${vocabulary.role}s of two ${vocabulary.things} were listed.`, ['r2', 'r4'])).toBe(true);
   });
 
   it('counts the entities of the other type the same way, and no type the relationships do not end at', () => {
@@ -92,15 +98,15 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites throug
 
   it('reads the first person as language, not as a name: the exact sentence is kept when its figures are backed, and a made-up capitalised name is still removed', () => {
     const owner = vocabulary.owner.toLowerCase();
-    for (const opening of ['I read', "I've read", "I'm reading", "I'd read"]) expect(kept(`${opening} the sender of three ${vocabulary.things}: ${vocabulary.ids.join(', ')}.`, links), opening).toBe(true);
-    expect(kept(`I read the sender of four ${vocabulary.things}.`, links)).toBe(false);
-    expect(judgeSentences([{ text: `I read the ${owner} Zorblax of three ${vocabulary.things}.`, cites: links }], text).rejected.map((entry) => entry.reason)).toEqual(['name']);
-    expect(judgeSentences([{ text: `Zorblax read the sender of three ${vocabulary.things}.`, cites: links }], text).rejected.map((entry) => entry.reason)).toEqual(['name']);
+    for (const opening of ['I read', "I've read", "I'm reading", "I'd read"]) expect(kept(`${opening} the ${vocabulary.role} of three ${vocabulary.things}: ${vocabulary.ids.join(', ')}.`, links), opening).toBe(true);
+    expect(kept(`I read the ${vocabulary.role} of four ${vocabulary.things}.`, links)).toBe(false);
+    expect(judgeSentences([{ text: `I read the ${owner} Quillon of three ${vocabulary.things}.`, cites: links }], text).rejected.map((entry) => entry.reason)).toEqual(['name']);
+    expect(judgeSentences([{ text: `Quillon read the ${vocabulary.role} of three ${vocabulary.things}.`, cites: links }], text).rejected.map((entry) => entry.reason)).toEqual(['name']);
   });
 
   it('reads a pronoun that opens a sentence as language, not as a name, and still removes a made-up capitalised opener', () => {
-    for (const opening of ['Their', 'Its']) expect(kept(`${opening} senders are read: ${vocabulary.ids.join(', ')}.`, links), opening).toBe(true);
-    expect(kept(`Zorblax senders are read: ${vocabulary.ids.join(', ')}.`, links)).toBe(false);
+    for (const opening of ['Their', 'Its']) expect(kept(`${opening} ${vocabulary.role}s are listed: ${vocabulary.ids.join(', ')}.`, links), opening).toBe(true);
+    expect(kept(`Quillon ${vocabulary.role}s are listed: ${vocabulary.ids.join(', ')}.`, links)).toBe(false);
   });
 
   it('takes "no two" and "any two" for a pair of the set, not for a count of what is cited, and leaves the digit as it was without the ends', () => {
@@ -119,8 +125,8 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites throug
 
 describe.each(VOCABULARIES)('a count of the $name that the sentence cites, beside the relationship that joins them', (vocabulary) => {
   const type = vocabulary.thing.toLowerCase();
-  const names = ['Alpha', 'Beta', 'Gamma'];
-  /** Entity lines for the first `entities` of the three, and one relationship line from the first to each of the others; the count a line prints is 7, so that no digit of a count is backed by it. */
+  const names = ['Cedar', 'Birch', 'Larch'];
+  /** Entity lines for the first `entities` of the three, and one relationship line from the first to each of the others; the count a line prints is 9, so that no digit of a count is backed by it. */
   const joined = (entities: number, targets: number): CheckedText => {
     const lines = new Map<string, string>();
     const elementTypes = new Map<string, string>();
@@ -137,10 +143,10 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites, besid
     }
     for (let index = 1; index <= targets; index += 1) {
       const key = `r${index}`;
-      lines.set(key, `${key}: ${vocabulary.link}: ${vocabulary.thing} Alpha → ${vocabulary.thing} ${names[index] ?? ''} | stored | members: 7 (exact)`);
+      lines.set(key, `${key}: ${vocabulary.link}: ${vocabulary.thing} Cedar → ${vocabulary.thing} ${names[index] ?? ''} | stored | members: 9 (exact)`);
       elementTypes.set(key, `relationship ${vocabulary.link}`);
       elementEnds.set(key, [[type, first], [type, ids[index] ?? '']]);
-      elementNames.set(key, [`${vocabulary.thing} Alpha → ${vocabulary.thing} ${names[index] ?? ''}`]);
+      elementNames.set(key, [`${vocabulary.thing} Cedar → ${vocabulary.thing} ${names[index] ?? ''}`]);
     }
     return { text: [...lines.values()].join('\n'), keys: new Map([...lines.keys()].map((key) => [key, true] as const)), lines, inexactCounts: [], unknownCountKeys: new Set(), elementTypes, elementEnds, elementNames };
   };
@@ -163,7 +169,7 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites, besid
     const elementEnds = new Map(all.elementEnds);
     elementEnds.delete('e3');
     const missing: CheckedText = { ...all, elementEnds };
-    // Alpha and Gamma are cited and Alpha → Beta: three widgets, of which only two have ends known
+    // Cedar and Larch are cited and Cedar → Birch: three entities, of which only two have ends known
     for (const count of ['2', '3']) expect(kept(`The elements show ${count} ${vocabulary.things}.`, ['e1', 'e3', 'r1'], missing), count).toBe(false);
     expect(kept(`The elements show 2 ${vocabulary.things}.`, ['e1', 'e3', 'r1'], all)).toBe(false);
     expect(kept(`The elements show 3 ${vocabulary.things}.`, ['e1', 'e3', 'r1'], all)).toBe(true);
@@ -172,11 +178,11 @@ describe.each(VOCABULARIES)('a count of the $name that the sentence cites, besid
   it('keeps the count of cited entities with none adjusted for a name when no relationship adds an end, and counts no name apart through a relationship', () => {
     const entities = joined(3, 0);
     expect(kept(`3 ${vocabulary.things} were read.`, ['e1', 'e2', 'e3'], entities)).toBe(true);
-    expect(kept(`2 ${vocabulary.things}, Alpha and Beta, sent to Gamma.`, ['e1', 'e2', 'e3'], entities)).toBe(true);
+    expect(kept(`2 ${vocabulary.things}, Cedar and Birch, ${vocabulary.past} to Larch.`, ['e1', 'e2', 'e3'], entities)).toBe(true);
     // the known limit: two of the three ends, the target named apart, is no count of the ends
     const through = joined(1, 2);
-    expect(kept(`2 ${vocabulary.things} sent to Gamma.`, ['r1', 'r2'], through)).toBe(false);
-    expect(kept(`Two ${vocabulary.things} sent to Gamma.`, ['r1', 'r2'], through)).toBe(false);
+    expect(kept(`2 ${vocabulary.things} ${vocabulary.past} to Larch.`, ['r1', 'r2'], through)).toBe(false);
+    expect(kept(`Two ${vocabulary.things} ${vocabulary.past} to Larch.`, ['r1', 'r2'], through)).toBe(false);
     expect(kept(`3 ${vocabulary.things} are joined by the two relationships.`, ['r1', 'r2'], through)).toBe(true);
   });
 });

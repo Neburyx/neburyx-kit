@@ -48,28 +48,28 @@ export function runStatementCheckCases(check: StatementCheck, cases: readonly St
 export const lengthLimitCheck = (limit: number): StatementCheck => ({ name: 'length-limit', reason: 'citation', refuses: (sentence) => sentence.text.length > limit });
 
 const TEXT: CheckedText = {
-  text: 'n1: Ledger A (id a1)\nn2: Ledger B (id b2)',
+  text: 'n1: Basket A (id a1)\nn2: Basket B (id b2)',
   keys: new Map([['n1', 'entity'], ['n2', 'entity']]),
-  lines: new Map([['n1', 'Ledger A (id a1)'], ['n2', 'Ledger B (id b2)']]),
+  lines: new Map([['n1', 'Basket A (id a1)'], ['n2', 'Basket B (id b2)']]),
   inexactCounts: [],
   unknownCountKeys: new Set(),
 };
 
 /** The sentences the shipped contract cases judge: the first is kept by the built-in checks, the others are removed by them for the reason in the second field. */
 const CONTRACT_SENTENCES: readonly (readonly [name: string, sentence: Sentence, builtIn: RemovalReason | undefined])[] = [
-  ['a sentence the built-in checks keep', { text: 'Ledger A is listed.', cites: ['n1'] }, undefined],
-  ['a sentence with a key that was not sent', { text: 'Ledger A is listed.', cites: ['n9'] }, 'citation'],
-  ['a sentence with a number that is on no cited line', { text: 'Ledger A has 7311 rows.', cites: ['n1'] }, 'number'],
-  ['a sentence that states a verdict', { text: 'Ledger B is guilty.', cites: ['n2'] }, 'verdict'],
+  ['a sentence the built-in checks keep', { text: 'Basket A is listed.', cites: ['n1'] }, undefined],
+  ['a sentence with a key that was not sent', { text: 'Basket A is listed.', cites: ['n9'] }, 'citation'],
+  ['a sentence with a number that is on no cited line', { text: 'Basket A has 7311 rows.', cites: ['n1'] }, 'number'],
+  ['a sentence that states a verdict', { text: 'Basket B is guilty.', cites: ['n2'] }, 'verdict'],
   ['a sentence that writes a key that was not sent', { text: 'n1 describes value sent to n2.', cites: ['n1'] }, 'key'],
 ];
 
 const inherited = (reason: RemovalReason): RemovalReason => (reason === 'verdict' || reason === 'key' ? 'citation' : reason);
 
 const CONTRACT_PAIRS: readonly (readonly [name: string, sentences: readonly Sentence[]])[] = [
-  ['a sentence with a key stripped from its text', [{ text: 'Ledger A is listed (n1).', cites: ['n1'] }]],
-  ['a sentence and the sentence that rests on what is left of its set', [{ text: 'Ledger A is listed.', cites: ['n1'] }, { text: 'The rest are listed too.', cites: ['n1'] }]],
-  ['two sentences the built-in checks keep', [{ text: 'Ledger A is listed.', cites: ['n1'] }, { text: 'Ledger B is listed.', cites: ['n2'] }]],
+  ['a sentence with a key stripped from its text', [{ text: 'Basket A is listed (n1).', cites: ['n1'] }]],
+  ['a sentence and the sentence that rests on what is left of its set', [{ text: 'Basket A is listed.', cites: ['n1'] }, { text: 'The rest are listed too.', cites: ['n1'] }]],
+  ['two sentences the built-in checks keep', [{ text: 'Basket A is listed.', cites: ['n1'] }, { text: 'Basket B is listed.', cites: ['n2'] }]],
 ];
 
 const reasonIn = (judged: Judged, text: string): RemovalReason | 'kept' => judged.rejected.find((each) => each.text === text)?.reason ?? 'kept';

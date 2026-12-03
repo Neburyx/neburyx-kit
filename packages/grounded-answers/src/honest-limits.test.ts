@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { judgeSentences, type CheckedText, type RankedProperty } from './index.ts';
 
 describe.each([
-  { type: 'widget', many: 'widgets', key: 'amountValue', names: ['Item A', 'Item B', 'Item C'] },
-  { type: 'placing', many: 'placings', key: 'placedTotal', names: ['Case 1', 'Case 2', 'Case 3'] },
+  { type: 'crate', many: 'crates', key: 'weightKg', names: ['Crate Oak', 'Crate Elm', 'Crate Fir'] },
+  { type: 'booking', many: 'bookings', key: 'bookedTotal', names: ['Booking 41', 'Booking 42', 'Booking 43'] },
 ])('honest limits over $many', ({ type, many, key, names }) => {
   const [a = '', b = ''] = names;
   const keys = ['n1', 'n2', 'n3'];
-  const values = ['900', '10', '75'];
+  const values = ['820', '14', '66'];
   const lines = new Map<string, string>(keys.map((id, index) => [id, `${id} | "${type}" | title: "${names[index]}" | id: "${id}x" | ${key}: ${values[index]}`]));
-  lines.set('s1', 's1: read of lookup: 3 matches shown · lower bound');
+  lines.set('s1', 's1: read of scan: 3 matches shown · lower bound');
   const held: CheckedText = {
     text: [...lines.values()].join('\n'),
     keys: new Map([...lines.keys()].map((id) => [id, true])),
@@ -29,11 +29,11 @@ describe.each([
   };
 
   it.each([
-    `The read shows 3 matches, a lower bound, so this ranking does not hold for all of its ${many}.`,
-    `This does not hold for every one of the ${many}.`,
-    `Here not all ${many} are shown.`,
+    `The read shows 3 matches, a lower bound, so this ordering does not hold for all of its ${many}.`,
+    `That does not hold for every one of the ${many}.`,
+    `Here, not all ${many} are shown.`,
     `The read does not list all of the ${many}.`,
-    `That order doesn't apply to each of the ${many}.`,
+    `That ranking doesn't apply to each of the ${many}.`,
   ])('keeps a denial of a request about all: %s', (text) => {
     expect(verdict(text, ['s1', 'n1'])).toBe('kept');
   });
@@ -52,12 +52,12 @@ describe.each([
   });
 
   it.each([
-    `No ${many} are in view, so the largest cannot be named.`,
+    `No ${many} are in view, so the biggest cannot be named.`,
     `The view holds no relationships, so the largest ${many} cannot be named from it.`,
     `The largest ${key} cannot be identified from the read.`,
-    `I cannot identify the largest of the ${many}.`,
-    `The smallest can't be determined here.`,
-    `The latest ${many} could not be picked out.`,
+    `I cannot identify the largest among the ${many}.`,
+    `The lowest can't be determined here.`,
+    `The newest ${many} could not be picked out.`,
   ])('keeps a refusal to rank: %s', (text) => {
     expect(verdict(text, ['s1'])).not.toBe('comparison');
   });
@@ -71,31 +71,31 @@ describe.each([
   });
 
   it.each([
-    `The largest ${key} cannot be named, but it is ${b}'s 10.`,
-    `The largest ${key} cannot be named: ${b} holds 10.`,
+    `The largest ${key} cannot be named, but it is ${b}'s 14.`,
+    `The largest ${key} cannot be named: ${b} holds 14.`,
   ])('removes a holder said after a refusal though the read is cited too: %s', (text) => {
     expect(verdict(text, ['s1', ...keys])).toBe('comparison');
   });
 
   it.each([
-    `The smallest cannot be named, but ${b} has the largest ${key}, 10.`,
-    `The smallest cannot be named and ${b} has the largest ${key}, 10.`,
+    `The smallest cannot be named, but ${b} has the largest ${key}, 14.`,
+    `The smallest cannot be named and ${b} has the largest ${key}, 14.`,
     `The smallest cannot be named, so ${b} has the largest ${key}.`,
     `${b} has the largest ${key} and the smallest cannot be named.`,
-    `${b} has the largest ${key}, 10, which cannot be named otherwise.`,
+    `${b} has the largest ${key}, 14, which cannot be named otherwise.`,
     `The largest ${key} of ${b} cannot be doubted.`,
-    `The largest, 10, cannot be said to be small.`,
-    `We cannot name the largest ${key}, which is ${b}'s 10.`,
-    `I cannot tell the largest ${key}: it is ${b}'s 10.`,
-    `I cannot identify the largest ${key} except ${b} at 10.`,
+    `The largest, 14, cannot be said to be small.`,
+    `We cannot name the largest ${key}, which is ${b}'s 14.`,
+    `I cannot tell the largest ${key}: it is ${b}'s 14.`,
+    `I cannot identify the largest ${key} except ${b} at 14.`,
     `I cannot name the largest ${key} other than ${b}.`,
-    `The largest ${key} cannot be told apart from 10.`,
-    `The largest ${key} cannot be named, but it is ${b}'s 10.`,
-    `The largest ${key} cannot be named; it is ${b}'s 10.`,
-    `The largest ${key} cannot be named, it is ${b}'s 10.`,
-    `The largest ${key} cannot be named: ${b} holds 10.`,
+    `The largest ${key} cannot be told apart from 14.`,
+    `The largest ${key} cannot be named, but it is ${b}'s 14.`,
+    `The largest ${key} cannot be named; it is ${b}'s 14.`,
+    `The largest ${key} cannot be named, it is ${b}'s 14.`,
+    `The largest ${key} cannot be named: ${b} holds 14.`,
     `The largest ${key} cannot be named, and ${b} holds it.`,
-    `The largest ${key} cannot be named, so ${b} holds it with 10.`,
+    `The largest ${key} cannot be named, so ${b} holds it with 14.`,
   ])('verifies a ranking asserted beside a refusal: %s', (text) => {
     expect(verdict(text, keys)).toBe('comparison');
   });
