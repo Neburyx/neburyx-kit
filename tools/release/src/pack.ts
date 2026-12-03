@@ -17,6 +17,8 @@ export interface PackOptions {
   readonly packageDir: string;
   readonly outDir: string;
   readonly schemasDir?: string;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly scratchRoot?: string;
 }
 
 export interface PackResult {
@@ -70,8 +72,8 @@ export function stageManifest(manifest: Manifest, hasSchemas: boolean): Manifest
   return staged;
 }
 
-function run(step: string, command: string, args: readonly string[], cwd: string): string {
-  const result = spawnSync(command, [...args], { cwd, encoding: 'utf8' });
+function run(step: string, command: string, args: readonly string[], cwd: string, env?: NodeJS.ProcessEnv): string {
+  const result = spawnSync(command, [...args], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
   if (result.error !== undefined || result.status !== 0) throw new PackError(step, `${command} failed: ${(result.stderr || result.stdout || String(result.error)).trim().split('\n').slice(0, 5).join(' | ')}`);
   return result.stdout;
 }
@@ -128,7 +130,7 @@ export function packPackage(options: PackOptions): PackResult {
   const manifest = readManifest(packageDir);
   const { name, version } = validateManifest(manifest);
   if (existsSync(outDir) && readdirSync(outDir).some((file) => file.endsWith('.tgz'))) throw new PackError('output', 'the output folder already holds a tarball');
-  const scratch = mkdtempSync(join(tmpdir(), 'kit-pack-'));
+  const scratch = mkdtempSync(join(options.scratchRoot ?? tmpdir(), 'kit-pack-'));
   try {
     const stage = join(scratch, 'stage');
     mkdirSync(stage);
@@ -138,7 +140,7 @@ export function packPackage(options: PackOptions): PackResult {
     writeFileSync(join(stage, 'package.json'), `${JSON.stringify(stageManifest(manifest, options.schemasDir !== undefined), null, 2)}\n`);
     const destination = join(scratch, 'out');
     mkdirSync(destination);
-    run('pack', 'pnpm', ['pack', '--pack-destination', destination], stage);
+    run('pack', 'pnpm', ['pack', '--pack-destination', destination], stage, options.env);
     const packed = readdirSync(destination).filter((file) => file.endsWith('.tgz'));
     const [file] = packed;
     if (packed.length !== 1 || file === undefined) throw new PackError('pack', `pnpm pack wrote ${packed.length} tarballs`);

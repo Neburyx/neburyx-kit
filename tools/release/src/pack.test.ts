@@ -1,23 +1,26 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { PackError } from './errors.ts';
 import { packPackage } from './pack.ts';
 import { listTarballMembers, sha256Of } from './tarball.ts';
-import { createRepo, git, makeFolder, removeFolders, scratchFolders, syntheticFiles } from './test-support.ts';
+import { createRepo, git, makeFolder, removeFolders, readFolders, syntheticFiles } from './test-support.ts';
 
-afterEach(removeFolders);
+
+afterAll(removeFolders);
+
+const scratch = makeFolder('kit-release-scratch-');
 
 function pack(root: string, outDir: string = makeFolder('kit-release-out-')) {
-  return packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir, schemasDir: 'schemas' });
+  return packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir, schemasDir: 'schemas', scratchRoot: scratch });
 }
 
 function expectRefusal(files: Record<string, string | null>, step: string, message: RegExp, mutate?: (root: string) => void): void {
   const root = createRepo(syntheticFiles(files));
   mutate?.(root);
   const out = makeFolder('kit-release-out-');
-  const before = scratchFolders();
+  const before = readFolders(scratch);
   let caught: unknown;
   try {
     pack(root, out);
@@ -27,7 +30,7 @@ function expectRefusal(files: Record<string, string | null>, step: string, messa
   expect(caught).toBeInstanceOf(PackError);
   expect(caught).toMatchObject({ step, message: expect.stringMatching(message) });
   expect(readdirSync(out)).toEqual([]);
-  expect(scratchFolders()).toEqual(before);
+  expect(readFolders(scratch)).toEqual(before);
 }
 
 describe('refusing to pack', () => {
