@@ -62,12 +62,26 @@ export function validateManifest(manifest: Manifest): { name: string; version: s
   return { name, version };
 }
 
+function builtTarget(subpath: string, source: string): { types: string; import: string } {
+  if (!source.startsWith('./src/') || !source.endsWith('.ts')) throw new PackError('manifest', `the export ${subpath} does not point at a ./src/ TypeScript file`);
+  const base = `./dist/${source.slice('./src/'.length, -'.ts'.length)}`;
+  return { types: `${base}.d.ts`, import: `${base}.js` };
+}
+
 export function stageManifest(manifest: Manifest, hasSchemas: boolean): Manifest {
   const staged: Manifest = {};
   for (const field of KEPT_FIELDS) if (manifest[field] !== undefined) staged[field] = manifest[field];
-  staged.main = './dist/index.js';
-  staged.types = './dist/index.d.ts';
-  staged.exports = { '.': { types: './dist/index.d.ts', import: './dist/index.js' } };
+  const sourceExports = isRecord(manifest.exports) ? manifest.exports : { '.': './src/index.ts' };
+  const exportsMap: Record<string, { types: string; import: string }> = {};
+  for (const [subpath, source] of Object.entries(sourceExports)) {
+    if (typeof source !== 'string') throw new PackError('manifest', `the export ${subpath} is not a plain path`);
+    exportsMap[subpath] = builtTarget(subpath, source);
+  }
+  const entry = exportsMap['.'];
+  if (entry === undefined) throw new PackError('manifest', 'the package exports no entry point');
+  staged.main = entry.import;
+  staged.types = entry.types;
+  staged.exports = exportsMap;
   staged.files = ['dist', ...(hasSchemas ? ['schemas'] : []), ...PACKAGE_FILES, ...REPO_FILES];
   return staged;
 }
@@ -105,11 +119,17 @@ function rewriteDeclarationSpecifiers(folder: string): void {
   }
 }
 
+function emit(step: string, config: string, repoRoot: string, packageDir: string, stage: string): void {
+  const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+  run(step, process.execPath, [tsc, '-p', config, '--noEmit', 'false', '--declaration', '--rewriteRelativeImportExtensions', '--rootDir', join(packageDir, 'src'), '--outDir', join(stage, 'dist')], repoRoot);
+}
+
 function build(repoRoot: string, packageDir: string, stage: string): void {
   const config = join(packageDir, 'tsconfig.build.json');
   if (!existsSync(config)) throw new PackError('build', 'the package has no tsconfig.build.json');
-  const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
-  run('build', process.execPath, [tsc, '-p', config, '--noEmit', 'false', '--declaration', '--rewriteRelativeImportExtensions', '--rootDir', join(packageDir, 'src'), '--outDir', join(stage, 'dist')], repoRoot);
+  emit('build', config, repoRoot, packageDir, stage);
+  const testingConfig = join(packageDir, 'tsconfig.testing.json');
+  if (existsSync(testingConfig)) emit('build testing', testingConfig, repoRoot, packageDir, stage);
   rewriteDeclarationSpecifiers(join(stage, 'dist'));
   if (!existsSync(join(stage, 'dist', 'index.js')) || !existsSync(join(stage, 'dist', 'index.d.ts'))) throw new PackError('build', 'the build wrote no entry point');
 }

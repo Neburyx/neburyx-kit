@@ -126,6 +126,33 @@ evidence. Cancellation rejects the promise; it is never reported as `not-found` 
    semantic function; the file name starts with the code, then `__`, then a case name).
 4. Run the package tests: the harness compares the schema with the binding on every fixture and on the normalized constraints.
 
+## Test support (`@neburyx-kit/contracts/testing`)
+
+The installed package ships its `schemas/` folder (with every fixture) and a second entry point, `@neburyx-kit/contracts/testing`, so a fork can run the same
+contract suite on its own bindings. It is the only subpath besides the main entry, and the main entry exports none of these names. It needs Ajv, an optional
+peer dependency at the exact version this package is developed with; the main entry works without it, and `zod` stays the only dependency. A suite run returns
+problems (a shape name and a message) and never prints a fixture value; a fixture that is not valid JSON is reported by shape and file name only.
+
+| Name | What it does |
+|---|---|
+| `runContractSuite` | Runs the suite on the shipped schemas and shapes, or on the `folder` and `shapes` the caller gives, and returns the problems |
+| `runHarness` | The same suite with both options required |
+| `listFixtures` | The fixtures of one shape and kind in a schemas folder |
+| `listSchemaFiles` | The schema documents of a schemas folder |
+| `createAjv` | An Ajv instance configured as the suite configures it, with the given schemas added |
+| `compileShape` | The compiled validator of one shape |
+| `defaultSchemasFolder` | The `schemas/` folder inside the installed package, or the checkout's own folder when run from source |
+| `HarnessOptions` | The `folder` and `shapes` a suite run takes |
+| `HarnessProblem` | One problem: `shape` and `message` |
+| `Fixture` | One fixture: its shape, kind, name and value |
+| `SchemaFile` | One schema document and its name |
+
+The shipped script runs the suite from a shell and exits 0 when it finds no problem and 1 otherwise, printing each problem as `<shape>: <message>`:
+
+```bash
+node node_modules/@neburyx-kit/contracts/dist/testing/run.js [--schemas <folder>]
+```
+
 ## API reference
 
 Every export of `src/index.ts`. A test fails when this table and the exports disagree.

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { CONTRACT_SHAPES, defineShape, type ShapeEntry } from './shapes.ts';
 import { runHarness } from './testing/harness.ts';
-import { SCHEMAS_FOLDER } from './testing/schema-files.ts';
+import { runContractSuite } from './testing/index.ts';
+import { defaultSchemasFolder, SCHEMAS_FOLDER } from './testing/schema-files.ts';
 
 const created: string[] = [];
 afterEach(() => {
@@ -136,5 +137,44 @@ describe('the harness reads the schemas folder it is given', () => {
     const folder = temporaryFolder();
     cpSync(SCHEMAS_FOLDER, folder, { recursive: true });
     expect(runHarness({ folder, shapes: CONTRACT_SHAPES })).toEqual([]);
+  });
+});
+
+describe('the ./testing entry point', () => {
+  const MARKER = 'marker-never-reported-4471';
+
+  it('runs on the shipped schemas and shapes with no options and finds nothing wrong', () => {
+    expect(runContractSuite()).toEqual([]);
+    expect(defaultSchemasFolder()).toBe(SCHEMAS_FOLDER);
+  });
+
+  it('uses the schemas folder and shape table the caller gives', () => {
+    const shapes = { sample: sampleShape };
+    expect(runContractSuite({ folder: sampleFolder(), shapes })).toEqual([]);
+    const broken = runContractSuite({ folder: sampleFolder({ extraFiles: { 'valid/reversed': { low: 5, high: 2 } } }), shapes });
+    expect(broken).toEqual([{ shape: 'sample', message: 'the valid fixture reversed breaks the semantic rule order' }]);
+  });
+
+  it('reports a shape whose binding and schema disagree by shape name, never by fixture value', () => {
+    const loose = defineShape(z.looseObject({ low: z.number().int().min(0).max(100), high: z.number().int().min(0).max(100), kind: z.enum(['a', 'b']).optional() }));
+    const problems = runContractSuite({ folder: sampleFolder({ extraFiles: { 'valid/secret': { low: 1, high: 2, note: MARKER } } }), shapes: { sample: loose } });
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((problem) => problem.shape === 'sample')).toBe(true);
+    expect(JSON.stringify(problems)).not.toContain(MARKER);
+  });
+
+  it('reports a fixture that is not valid JSON by shape and file name, without quoting its text', () => {
+    const folder = sampleFolder();
+    writeFileSync(join(folder, 'fixtures', 'sample', 'valid', 'broken.json'), `{"low": "${MARKER}", `);
+    const problems = runContractSuite({ folder, shapes: { sample: sampleShape } });
+    expect(problems).toEqual([{ shape: 'sample', message: 'broken.json is not valid JSON' }]);
+    expect(() => runHarness({ folder, shapes: { sample: sampleShape } })).toThrow('broken.json is not valid JSON');
+    expect(JSON.stringify(problems)).not.toContain(MARKER);
+  });
+
+  it('reports a schema file that is not valid JSON by its shape name', () => {
+    const folder = sampleFolder();
+    writeFileSync(join(folder, 'sample.schema.json'), `{ ${MARKER}`);
+    expect(runContractSuite({ folder, shapes: { sample: sampleShape } })).toEqual([{ shape: 'sample', message: 'sample.schema.json is not valid JSON' }]);
   });
 });

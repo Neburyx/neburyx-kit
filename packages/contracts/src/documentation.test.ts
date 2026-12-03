@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as api from './index.ts';
+import * as testingApi from './testing/index.ts';
 import { SCHEMAS_FOLDER } from './testing/schema-files.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,17 @@ describe('the package README', () => {
 
   it('holds no private ID, label or feature name', () => {
     expect(readme).not.toMatch(PRIVATE_ID);
+  });
+
+  it('lists every name of the ./testing entry point in its own table, none of them in the main table, and no name that does not exist', () => {
+    const testingSection = readme.split('## Test support')[1]?.split('## API reference')[0] ?? '';
+    const listed = listedNames(`## Test support${testingSection}`, '## Test support');
+    const testingIndex = read(join(here, 'testing', 'index.ts'));
+    const types = [...testingIndex.matchAll(/export type \{([^}]*)\}/g)].flatMap((match) => (match[1] ?? '').split(',').map((name) => name.trim()).filter((name) => name !== ''));
+    const names = [...Object.keys(testingApi), ...types].sort();
+    expect(names.filter((name) => !listed.includes(name))).toEqual([]);
+    expect(listed.filter((name) => !names.includes(name))).toEqual([]);
+    expect(Object.keys(api).filter((name) => names.includes(name))).toEqual([]);
   });
 });
 
@@ -76,11 +88,13 @@ describe('the fixtures under version control', () => {
 describe('the package metadata and the repository documents', () => {
   const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
 
-  it('is Apache-2.0, a module, exports its entry point only and depends on zod only', () => {
+  it('is Apache-2.0, a module, exports its entry point and ./testing only, depends on zod only and takes Ajv as an optional peer', () => {
     expect(metadata.license).toBe('Apache-2.0');
     expect(metadata.type).toBe('module');
-    expect(metadata.exports).toEqual({ '.': './src/index.ts' });
+    expect(metadata.exports).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
     expect(Object.keys(metadata.dependencies as object)).toEqual(['zod']);
+    expect(metadata.peerDependencies).toEqual({ ajv: (metadata.devDependencies as Record<string, string>).ajv });
+    expect(metadata.peerDependenciesMeta).toEqual({ ajv: { optional: true } });
   });
 
   it('is named in the repository README and CLAUDE.md', () => {

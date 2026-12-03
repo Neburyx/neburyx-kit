@@ -1,9 +1,17 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 
-export const SCHEMAS_FOLDER = fileURLToPath(new URL('../../../../schemas', import.meta.url));
+const SCHEMAS_NEXT_TO_PACKAGE = fileURLToPath(new URL('../../schemas', import.meta.url));
+const SCHEMAS_IN_CHECKOUT = fileURLToPath(new URL('../../../../schemas', import.meta.url));
+
+/** The schemas folder shipped inside the installed package, or the checkout's own folder when run from source. */
+export function defaultSchemasFolder(): string {
+  return existsSync(SCHEMAS_NEXT_TO_PACKAGE) ? SCHEMAS_NEXT_TO_PACKAGE : SCHEMAS_IN_CHECKOUT;
+}
+
+export const SCHEMAS_FOLDER = defaultSchemasFolder();
 const SCHEMA_SUFFIX = '.schema.json';
 
 export interface SchemaFile {
@@ -18,9 +26,29 @@ export interface Fixture {
   readonly value: unknown;
 }
 
+export class UnreadableJsonError extends Error {
+  readonly shape: string;
+  readonly file: string;
+
+  constructor(path: string) {
+    const parts = path.split(sep);
+    const at = parts.lastIndexOf('fixtures');
+    const shape = at === -1 ? basename(path).replace(SCHEMA_SUFFIX, '') : (parts[at + 1] ?? '');
+    super(`${basename(path)} is not valid JSON`);
+    this.name = 'UnreadableJsonError';
+    this.shape = shape;
+    this.file = basename(path);
+  }
+}
+
+/** Reports an unreadable file by name only: a JSON parse message can quote the text. */
 export function readJson(path: string): unknown {
-  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-  return parsed;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    return parsed;
+  } catch {
+    throw new UnreadableJsonError(path);
+  }
 }
 
 function asRecord(value: unknown, path: string): Record<string, unknown> {
