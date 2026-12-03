@@ -13,6 +13,25 @@ const RANGE = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:between|from)\\s+["“]?(${RAN
 const instantOfLine = (line: string, dataClass: string, value: string): string | undefined =>
   [...line.matchAll(dataClass === 'date' ? /\d{4}-\d{2}-\d{2}(?![\dT])/gu : INSTANT_IN_TEXT)].map((found) => found[0]).find((instant) => temporalKey(dataClass, instant) === value);
 
+/** The text of a sentence with the end of a range that is written in words (`between 3 and nine`) written in digits when the other end is in digits; `unreadable` when that end is a size no line holds (`between 3 and dozens`). A range with both ends in words is left as it is. */
+function mixedRangeEnds(text: string): { readonly text: string; readonly unreadable: boolean } {
+  const quote = '["“]?';
+  const digitEnd = '[-+]?\\d[\\d,]*(?:\\.\\d+)?';
+  const opening = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:between|from)\\s+${quote}$`, 'iu');
+  const joining = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:between|from)\\s+${quote}${digitEnd}["”]?\\s+(?:and|to)\\s+${quote}$`, 'iu');
+  let out = text;
+  let unreadable = false;
+  for (const spoken of wordNumbersIn(text).reverse()) {
+    const before = out.slice(0, spoken.index);
+    const after = out.slice(spoken.index + spoken.length);
+    const left = opening.test(before) && new RegExp(`^["”]?\\s+(?:and|to)\\s+${quote}${digitEnd}(?![\\p{L}\\p{N}_-])`, 'u').test(after);
+    if (!left && !joining.test(before)) continue;
+    if (/^\d+$/u.test(spoken.value)) out = `${before}${spoken.value}${after}`;
+    else unreadable = true;
+  }
+  return { text: out, unreadable };
+}
+
 /**
  * A sentence that gives the range of a property over a set (`between A and B`, `from A to B`) is verified like a ranking: it names one orderable property of the cited elements, every element of the ranked type that was sent is cited with a
  * shown value of it, A is the least value among them and B the greatest. A figure is the value as the line writes it; a date or a time of an instant is an exact part of the instant the line holds for the least or the greatest, never a rounding; a
@@ -20,8 +39,11 @@ const instantOfLine = (line: string, dataClass: string, value: string): string |
  */
 export function rangeHolds(sentence: Sentence, assembled: CheckedText): boolean {
   const plain = sentence.text.normalize('NFC');
-  // the ends of a range are figures of one run of digits: a scale after an end is read into the figure, and an end written in words or in digits outside the first plane is a range the check cannot read, so that it is not verified
-  const text = foldScales(asciiDigitsInPlace(plain));
+  // the ends of a range are figures of one run of digits: a scale after an end (`5 thousand`) is read into the figure, an end in words beside an end in digits is read as the digits it states, and an end that is written in words
+  // beside another, or in digits outside the first plane, is a range the check cannot read, so that it is not verified
+  const mixed = mixedRangeEnds(foldScales(asciiDigitsInPlace(plain)));
+  if (mixed.unreadable) return false;
+  const text = mixed.text;
   const range = RANGE.exec(text);
   if (range === null) {
     const spoken = wordNumbersIn(plain);

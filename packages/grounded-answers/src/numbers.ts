@@ -12,13 +12,15 @@ const normalise = (token: string): string => token.replaceAll(',', '').replace(/
 /**
  * The standalone numbers of a text, with a sign or a leading point when they have one. A word or identifier (a token with a letter or an underscore, whatever digits it holds, such as `W-1` or `123ABC`) is not a
  * number; a token of digits, hyphens, points and commas (a date) is. Digits of any script are read as their ASCII digits. With `scales` a number followed by a scale word is the number it states (`12 thousand` is 12000,
- * `1.2 million` is 1200000, `5 hundred thousand` is 500000, `2 dozen` is 24): `true` for a sentence's own text, and `both` for a line of the text sent, which may hold a title (`12 Thousand Club`) as well as a number, so that
- * both the number and the scaled one are its numbers. A sentence's quoted texts can be left out of its count-label check, since the name check judges them.
+ * `1.2 million` is 1200000, `5 hundred thousand` is 500000, `2 dozen` is 24): `true` for a sentence's own text, and `both` for a line of the text sent, which may hold a title (`12 Thousand Club`) as well as a number: a figure in a
+ * quoted title is both the number and the scaled one, and a figure outside the quotes is the scaled one alone. A sentence's quoted texts can be left out of its count-label check, since the name check judges them.
  */
 export const numbersIn = (text: string, leaveQuotedOut = false, scales: boolean | 'both' = true): string[] => {
   const source = withAsciiDigits(text).text;
   const open = leaveQuotedOut ? source.replace(QUOTED, (quoted) => ' '.repeat(quoted.length)) : source;
   const plain = open.replace(TOKEN, (token) => (/[\p{L}_]/u.test(token) ? ' '.repeat(token.length) : token));
+  // in a line, the figure of a title (`"12 Thousand Club"`) is the number and the scaled one; a figure outside the quotes (`members: 5 million`) is the scaled one alone
+  const quoted = scales === 'both' ? [...source.matchAll(QUOTED)].map((found) => [found.index, found.index + found[0].length] as const) : [];
   const out: string[] = [];
   let until = 0;
   for (const found of plain.matchAll(NUMBER_TOKEN)) {
@@ -29,7 +31,7 @@ export const numbersIn = (text: string, leaveQuotedOut = false, scales: boolean 
     const scale = scales === false ? undefined : scaleAfter(open.slice(end));
     if (scale !== undefined) until = end + scale.length;
     if (scale === undefined) out.push(value);
-    else out.push(...(scales === 'both' ? [value, scaledValue(value, scale)] : [scaledValue(value, scale)]));
+    else out.push(...(scales === 'both' && quoted.some(([from, to]) => found.index >= from && found.index < to) ? [value, scaledValue(value, scale)] : [scaledValue(value, scale)]));
   }
   return out;
 };
@@ -112,8 +114,10 @@ function withoutTemporalParts(text: string, lines: readonly string[]): string {
  * Whether a sentence states the value of an inexact count outside the phrase that labels it: every standalone mention of the value, in digits or in words, must lie inside an occurrence of the phrase, by position. A copy of the phrase
  * elsewhere in the sentence does not excuse a bare `400` (`has 400 rows, at least 400 in all`). Quoted texts are left out, as in the other number checks.
  */
-function statesCountBare(text: string, counts: CheckedText['inexactCounts'], written: readonly { readonly index: number; readonly length: number; readonly value: string }[]): boolean {
-  const mentions = [...numberMentionsIn(text.replace(QUOTED, (quoted) => ' '.repeat(quoted.length))).map((found) => ({ value: found.value, start: found.index, end: found.end })), ...written.map((found) => ({ value: found.value, start: found.index, end: found.index + found.length }))];
+function statesCountBare(text: string, counts: CheckedText['inexactCounts'], written: readonly { readonly index: number; readonly length: number; readonly value: string }[], lines: readonly string[]): boolean {
+  // a quoted text that is only a number (`"400"`) is no title for the name check to judge but a bare value, unless a cited line holds that text as the value of a text property (`label: "48"`)
+  const bareValue = (quoted: string): boolean => /^"\s*[-+]?[\d,.]+\s*"$/u.test(quoted) && !lines.some((line) => line.includes(quoted));
+  const mentions = [...numberMentionsIn(text.replace(QUOTED, (quoted) => (bareValue(quoted) ? quoted : ' '.repeat(quoted.length)))).map((found) => ({ value: found.value, start: found.index, end: found.end })), ...written.map((found) => ({ value: found.value, start: found.index, end: found.index + found.length }))];
   return counts.some((count) => {
     const places: [number, number][] = [];
     for (let at = text.indexOf(count.phrase); count.phrase !== '' && at !== -1; at = text.indexOf(count.phrase, at + 1)) places.push([at, at + count.phrase.length]);
@@ -135,7 +139,7 @@ export function numbersHold(sentence: Sentence, assembled: CheckedText, countEle
   const numbers = countElements ? [...numberMentionsIn(scanned), ...written].filter((mention) => !countsCitedElements(mention.value, mention.after, sentence, assembled)).map((mention) => mention.value) : stated;
   const cited = new Set(numberCites.flatMap((cite) => [...numbersIn(assembled.lines.get(cite) ?? '', false, 'both'), ...writtenValuesOfLine(assembled.lines.get(cite) ?? '')]));
   if (!numbers.every((number) => cited.has(number))) return false;
-  return !statesCountBare(scanned, assembled.inexactCounts, written);
+  return !statesCountBare(scanned, assembled.inexactCounts, written, numberCites.map((cite) => assembled.lines.get(cite) ?? ''));
 }
 
 /** Whether a sentence states a number for a count that is not known, or the number of an estimated or lower-bound count without the phrase that labels it. */
@@ -143,5 +147,5 @@ export function breaksCountRule(sentence: Sentence, assembled: CheckedText): boo
   const written = writtenNumbersIn(sentence.text, assembled, sentence.cites);
   if (numbersIn(sentence.text).length === 0 && written.length === 0) return false;
   if (sentence.cites.some((cite) => assembled.unknownCountKeys.has(cite))) return true;
-  return statesCountBare(sentence.text, assembled.inexactCounts, written);
+  return statesCountBare(sentence.text, assembled.inexactCounts, written, sentence.cites.map((cite) => assembled.lines.get(cite) ?? ''));
 }

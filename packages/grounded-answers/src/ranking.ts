@@ -1,10 +1,10 @@
-import { ESCAPED, namesOfElements, namesOfKey } from './counts.ts';
+import { ESCAPED, elementTypeName, namesOfElements, namesOfKey, namesType } from './counts.ts';
 import { occursWhole, words } from './lines.ts';
 import { CARDINAL_WORDS, QUOTED } from './patterns.ts';
 import { ORDERED_CLASSES, TIME_CLASSES, compareValues, decimalKey, temporalKey } from './ordered.ts';
 import { type CheckedText, type RankedProperty, type Sentence } from './types.ts';
 import { numbersIn } from './numbers.ts';
-import { ASTRAL_DIGIT, SPOKEN_DETERMINED, SPOKEN_PARTITIVE, asciiDigitsInPlace, wordNumbersIn } from './number-forms.ts';
+import { ASTRAL_DIGIT, SPOKEN_BARE_GROUP, SPOKEN_FIGURE_IS, SPOKEN_FIGURE_VERB, SPOKEN_GROUP, SPOKEN_OTHER_ONE, SPOKEN_PARTITIVE, SPOKEN_SHARE_OF, asciiDigitsInPlace, foldScales, wordNumbersIn } from './number-forms.ts';
 import { NEGATION, citedElements, clauseAt } from './absence.ts';
 import { enumeratedScope, scopeOf } from './scope.ts';
 
@@ -206,6 +206,24 @@ function refusesToRank(sentence: Sentence, assembled: CheckedText, text: string,
 }
 
 /**
+ * The first number written in words in a text that states a figure: not a share of a group (`nine of the two`), not the group itself (`of the two`, `among the three`), not the size of a counted set (`the two widgets`, a type of
+ * an element follows it) and not the pronoun `one` (`the other one`).
+ */
+function spokenFiguresIn(text: string, assembled: CheckedText, standingApart = false): { readonly index: number; readonly length: number; readonly value: string }[] {
+  const types = [...new Set([...(assembled.elementTypes?.values() ?? [])].map(elementTypeName)), 'entity', 'relationship', 'element'];
+  return wordNumbersIn(text).filter((spoken) => {
+    const after = text.slice(spoken.index + spoken.length);
+    if (SPOKEN_PARTITIVE.test(after)) return false;
+    if (/^\s+\S/u.test(after) && types.some((name) => namesType(after.trimStart(), name))) return false;
+    const before = text.slice(0, spoken.index);
+    // a figure that stands apart before the ranking is one stated for it only: `of two`, `among two` name a group, and `one` is a pronoun or an idiom (`for one`, `the one`) unless a verb or `at`/`with` governs it
+    if (standingApart && (SPOKEN_BARE_GROUP.test(before) || (spoken.value === '1' && !SPOKEN_FIGURE_VERB.test(before)))) return false;
+    return !SPOKEN_GROUP.test(before) && !SPOKEN_SHARE_OF.test(before) && !(spoken.value === '1' && SPOKEN_OTHER_ONE.test(before));
+  });
+}
+const spokenFigureIn = (text: string, assembled: CheckedText): { readonly index: number; readonly length: number; readonly value: string } | undefined => spokenFiguresIn(text, assembled)[0];
+
+/**
  * A sentence that ranks (says the largest, smallest, latest, earliest, fewest, most or least) is verified against the values it rests on, or removed. It must name one property of the cited elements whose words follow the ranking word, in a data class
  * that can be ordered (a number, a date or an instant, compared exactly), and every element of the ranked type that was sent must be cited with a shown value of it: the element it names, or the figure it writes, must be the one extreme value, held by
  * exactly one element. A negated or conflicting ranking, a ranking of something that is no property (a count of related elements, a sum), a ranking over more than was read, a masked or missing value, an uncited element and a tie are not verified.
@@ -280,14 +298,18 @@ export function rankingHolds(sentence: Sentence, assembled: CheckedText): boolea
   const ordered = [...values].sort(([, first], [, second]) => sign * compareValues(dataClass, second.value, first.value));
   const [top, next] = ordered;
   if (top === undefined || (next !== undefined && compareValues(dataClass, top[1].value, next[1].value) === 0)) return false;
-  const asserted = writtenValueOf(text, property.end, dataClass);
+  // a scale after digits (`5 thousand`) is read into the figure, as for a range
+  const asserted = writtenValueOf(foldScales(text.slice(property.end)), 0, dataClass);
   if (asserted.invalid === true) return false;
   const clause = text.slice(property.end).split(/[.;!?](?:\s|$)/u)[0] ?? '';
   // a digit outside the first plane is not read in place: such a figure is not verified
   if (ASTRAL_DIGIT.test(blanked.slice(property.end).split(/[.;!?](?:\s|$)/u)[0] ?? '')) return false;
-  // a figure written in words that the check cannot read is no assertion that went unmade: the first number of the clause, straight after the property, and not after a determiner or before a partitive
-  const spoken = wordNumbersIn(clause)[0];
-  if (asserted.value === undefined && spoken !== undefined && !SPOKEN_DETERMINED.test(clause.slice(0, spoken.index)) && !SPOKEN_PARTITIVE.test(clause.slice(spoken.index + spoken.length))) return false;
+  // a figure written in words that the check cannot read is no assertion that went unmade: the first number of the clause, straight after the property (`, three`, `of nine`), and one that stands apart before the ranking (`has nine,
+  // the largest`, `With nine, ...`), make a ranking that is not verified; a share of a group (`nine of the two`), the group (`of the two`), the size of a counted set (`the two widgets`) and the pronoun `one` state no figure
+  if (asserted.value === undefined && spokenFigureIn(clause, assembled) !== undefined) return false;
+  const beforeText = text.slice(0, statement.index);
+  // a figure of the words before the ranking, ended by a mark or a dash, a bracket or `is`, or the last words before it (`has nine — the largest`, `Nine is the largest`, `has nine, the largest`)
+  if (spokenFiguresIn(beforeText, assembled, true).some((apart) => /^\s*(?:[,;:()\u2014\u2013]|-\s|$)/iu.test(beforeText.slice(apart.index + apart.length)) || SPOKEN_FIGURE_IS.test(beforeText.slice(apart.index + apart.length)))) return false;
   const [only] = candidates;
   if (only === undefined && asserted.value === undefined) return false;
   if (only !== undefined && only !== top[0]) return false;
