@@ -273,6 +273,9 @@ function standsWhole(line: string, phrase: string): boolean {
   return false;
 }
 
+/** What makes a phrase the label of an inexact count: a sign before the number, a plus after it, or a word of the language for an estimate or a bound. A number with a unit, a separator or a bracket is no label. */
+const LABEL = /[≥≤><~≈]|\d\+|(?<![\p{L}\p{N}_])(?:at least|at most|about|approximately|approx|around|over|under|more than|fewer than|less than|up to|estimated|estimate|lower bound|roughly|nearly|almost)(?![\p{L}\p{N}_])/iu;
+
 class CountBindings {
   readonly inexactCounts: { phrase: string; value: string }[] = [];
   readonly unknownCountKeys = new Set<string>();
@@ -285,10 +288,10 @@ class CountBindings {
       return;
     }
     if (phrase === undefined || phrase.trim() === '') refuse('missing-phrase', key, field);
-    const written = phrase ?? '';
-    if (!standsWhole(line, written)) refuse('phrase-not-on-line', key, field);
+    const written = (phrase ?? '').replace(/\p{Zs}/gu, ' ');
+    if (!standsWhole(line.replace(/\p{Zs}/gu, ' '), written)) refuse('phrase-not-on-line', key, field);
     if (!numbersIn(written).includes(String(label.value))) refuse('phrase-without-value', key, field);
-    if (written.replace(/[\d\s,.]/gu, '') === '') refuse('phrase-without-label', key, field);
+    if (!LABEL.test(written)) refuse('phrase-without-label', key, field);
     this.inexactCounts.push({ phrase: written, value: String(label.value) });
   }
 }

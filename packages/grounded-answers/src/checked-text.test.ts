@@ -232,6 +232,25 @@ describe('every surfaced count is bound to its contract label and the phrase its
     expect(built(readWith({ quality: 'estimated', value: 40, scope: 'page' }, exactNone, 's1: ~40 (estimated).', { retrieved: '~40 (estimated)' })).inexactCounts).toEqual([{ phrase: '~40 (estimated)', value: '40' }]);
   });
 
+  it.each(['400 rows', '400;', '(400)', '+400', '400'])('refuses %s as a label: it is a number with no sign or word of an estimate or a bound', (phrase) => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    expect(failure(readWith(lower400, exactNone, `s1: ${phrase} retrieved`, { retrieved: phrase }))).toMatchObject({ problem: 'phrase-without-label', key: 's1' });
+  });
+
+  it.each(['400+', '≥ 400', 'at least 400', '~400', 'about 400', 'over 400', '(estimated) 400'])('binds %s as a label, and a bare number is then removed as a count', (phrase) => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    const checked = built(readWith(lower400, exactNone, `n1 | title: "Alpha Crate" | rows: ${phrase}`, { retrieved: phrase }));
+    expect(checked.inexactCounts).toEqual([{ phrase, value: '400' }]);
+  });
+
+  it('binds a label written with a Unicode space as the ordinary space a sentence writes', () => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    const checked = built(readWith(lower400, exactNone, 's1: ≥\u00a0400 retrieved', { retrieved: '≥\u00a0400' }));
+    expect(checked.inexactCounts).toEqual([{ phrase: '≥ 400', value: '400' }]);
+    const thin = built(readWith(lower400, exactNone, 's1: at\u2009least\u2009400 retrieved', { retrieved: 'at least 400' }));
+    expect(thin.inexactCounts).toEqual([{ phrase: 'at least 400', value: '400' }]);
+  });
+
   it('reads the number of a phrase as the engine reads numbers: a thousands comma is the same number, a decimal is another', () => {
     const grouped: CountLabel = { quality: 'estimated', value: 1200, scope: 'page' };
     expect(built(readWith(grouped, exactNone, 's1: ~1,200 (estimated) retrieved', { retrieved: '~1,200 (estimated)' })).inexactCounts).toEqual([{ phrase: '~1,200 (estimated)', value: '1200' }]);
