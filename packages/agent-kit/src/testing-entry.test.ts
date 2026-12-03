@@ -7,8 +7,8 @@ const FORBIDDEN = /from\s+['"](?:node:(?:fs|fs\/promises|net|http|https|http2|tl
 const folder = fileURLToPath(new URL('./testing/', import.meta.url));
 
 describe('the testing entry', () => {
-  it('exports the allowlist helper, the known removed tools, the stub-model helpers, the no-egress turn with its reset and flush, the pure functions of the version record, the tool contract harness, the in-memory reader, the contract cases and behaviour suite of the expand tool and the `get_elements` contract cases', () => {
-    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'EXPAND_CONTRACT_CASES', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'awaitAllCallbacks', 'createMemoryReader', 'expandBehaviourFailures', 'fakeModel', 'getElementsContractCases', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'resetTracingGuardForTest', 'runNoTracingEgressTurn', 'toolContractFailures', 'toolListFailures', 'updateRecord']);
+  it('exports the allowlist helper, the known removed tools, the stub-model helpers, the no-egress turn with its reset and flush, the pure functions of the version record, the tool contract harness, the in-memory reader, the contract cases and behaviour suite of the expand tool the `get_elements` contract cases and the `find_cycles` contract cases', () => {
+    expect(Object.keys(testing).sort()).toEqual(['AIMessage', 'EXPAND_CONTRACT_CASES', 'GUARDED_PACKAGES', 'KNOWN_REMOVED_FRAMEWORK_TOOLS', 'awaitAllCallbacks', 'createMemoryReader', 'expandBehaviourFailures', 'fakeModel', 'findCyclesContractCases', 'getElementsContractCases', 'lockVersions', 'pinProblems', 'recordMismatches', 'recordProblems', 'resetTracingGuardForTest', 'runNoTracingEgressTurn', 'toolContractFailures', 'toolListFailures', 'updateRecord']);
   });
 
   it('is shipped code: no file under src/testing imports a network, file or process module or a test runner', () => {

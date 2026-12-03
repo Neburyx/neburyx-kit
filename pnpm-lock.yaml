@@ -193,6 +193,9 @@ importers:
       '@neburyx-kit/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@neburyx-kit/graph-analysis':
+        specifier: workspace:*
+        version: link:../graph-analysis
       '@neburyx-kit/llm-runtime':
         specifier: workspace:*
         version: link:../llm-runtime

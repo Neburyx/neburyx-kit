@@ -69,6 +69,17 @@ The skipped ledger holds, by code: `masked-value`, `unavailable-value`, `incompl
 
 The same projection, settings and limits give the same result, in place or in a worker. `serializeAnalysisResult(result)` writes it as canonical JSON (keys sorted, no whitespace), so equal results are equal bytes. Findings keep the order the algorithm gave them.
 
+## The cycle finder
+
+`findCycles` (registered as `find_cycles`, version `1.0.0`) is a cooperative algorithm that lists the cycles of a projection.
+
+- **What a cycle is.** A closed walk over the edges of the input with no node and no edge repeated, of one edge up to the bound. A directed edge is walked from its `from` to its `to`, an undirected edge either way. A self-edge is a cycle of length 1. A cycle is its sequence of edges, so each eligible pair of distinct edges between two nodes is one cycle of length 2 (three undirected parallel edges give three; two directed edges pointing the same way give none), and a single undirected edge is not a cycle of length 2. A folded edge is one edge of a cycle, cited by its aggregate reference; the algorithm claims nothing about its members and does not declare `needsMemberData`. A complete link projected as an edge is an edge like any other; an incomplete link is not an edge and is counted by the runner.
+- **Each cycle once, in a fixed order (without the time rule).** A cycle starts at its node with the smallest canonical key (a self-edge at its own node), and cycles come in the order of that key and then of the edge keys in walk order. A cycle of two or more edges whose edges are all undirected is reported in the direction whose first edge key is smaller than its last. The order the host listed the projection in changes nothing.
+- **Settings.** `maxLength` (a whole number of at least 1) and `increasingTime` (a boolean); nothing else. The requested length is `maxLength`, or `maxPathLength` of the run when absent. The search goes no deeper than `maxPathLength`; a `maxLength` above it is reported as `limit-path-length` (count `unknown`, result `partial`), and a `maxLength` at or below it is only a bound.
+- **The time rule (a separate search).** With `increasingTime: true` a cycle counts when some rotation of its edges has strictly increasing times: the last time of each edge is before the first time of the next (an aggregate's span is its first and last time; instants are compared as UTC instants, fractions of different lengths included). The search tries each timed edge as the earliest edge of a cycle, so a cycle is listed from its earliest edge, in the order of that starting edge's key and then of the edge keys in walk order; the node-key start and the first-edge/last-edge direction rule above do not apply. A cycle of two undirected edges is listed from the end with the smaller node key, and a self-edge is a cycle of length 1 listed once. A length of 1 searches self-edges only. An edge with no time is counted as skipped (`missing-time`, once per edge) and is in no cycle; with the rule off no time is read.
+- **Finding.** `payload` is `{ length, nodes, edges }`: the element reference of each node and the reference of each edge in walk order; `evidence` is the edge references in the same order; the count `length` is exact with scope `input`.
+- **Limits.** One step is counted for each edge looked at in the setup, in reading times (with the rule), as a starting edge and in the search; the run checkpoints in bounded batches throughout. One cycle is counted for each cycle listed (with the rule, each cycle that passes it). A run that lists exactly `maxCycles` cycles and meets no other stop is `complete`; the next cycle makes it `partial` with `limit-cycles` (count `lowerBound` 1). Past `maxSteps` it is `partial` with `limit-steps` (count `unknown`). When a length cut and another stop both apply, `notDone` lists both. A count of work left is never exact.
+
 ## Testing entry and the contract suite
 
 Import `@neburyx-kit/graph-analysis/testing`. `runAlgorithmContract(subject)` runs the assertions that hold for every algorithm against a `ContractSubject` (`{ algorithm, settings, valueKey?, readsTime?, needsMemberData?, usesPathLength?, usesCycles? }`) and throws a `ContractFailure` naming the case and what was found. A built-in algorithm or a fork runs it from its own test:
@@ -176,6 +187,10 @@ Two built-in cooperative algorithms find the nodes with many incoming or outgoin
 | `FanDirection` | One of those directions |
 | `FanSettings` | The settings the fan algorithms read |
 | `FanStatus` | `fan` or `undetermined` |
+| `findCycles` | The cycle finder: closed walks up to a length, each once, citing its edges |
+| `FIND_CYCLES_NAME` | The name `findCycles` is registered under |
+| `FIND_CYCLES_VERSION` | The version of `findCycles` |
+| `FindCyclesSettings` | Its settings: `maxLength` and `increasingTime` |
 
 ## Testing entry reference
 

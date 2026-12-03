@@ -25,3 +25,5 @@ export { FAN_IN_OUT_NAME, fanInOut, fanInOutSettingsSchema } from './algorithms/
 export { FAN_DIRECTIONS } from './algorithms/fan-core.ts';
 export type { FanDirection, FanSettings, FanStatus } from './algorithms/fan-core.ts';
 export { FAN_IN_OUT_WINDOWED_NAME, fanInOutWindowed, fanInOutWindowedSettingsSchema } from './algorithms/fan-in-out-windowed.ts';
+export { FIND_CYCLES_NAME, FIND_CYCLES_VERSION, findCycles } from './find-cycles.ts';
+export type { FindCyclesSettings } from './find-cycles.ts';

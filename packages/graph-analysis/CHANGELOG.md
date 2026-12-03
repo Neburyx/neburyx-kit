@@ -10,3 +10,4 @@
 - The shared result rules: skipped values and links counted, counts labelled exact, estimated, lower bound or unknown, cited evidence, deterministic results.
 - Two fan-in and fan-out algorithms, `fan_in_out` and `fan_in_out_windowed`: nodes with many incoming or outgoing links, folded edges counted with the quality of their counts, an optional time window, each finding citing every counted edge.
 - The `./testing` entry: a contract suite (`runAlgorithmContract`) for a built-in algorithm or a fork, the projections it runs on and a sample algorithm.
+- Added the cycle finder `findCycles` (`find_cycles` 1.0.0): cycles up to a length, each once, citing its edges, optionally only those whose edge times increase; stops at the cycle, step and length limits with a partial result that says what was not done.

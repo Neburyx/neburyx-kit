@@ -2,7 +2,7 @@
 
 The agent loop, for any host. It runs one tool-calling turn on deepagents in which the host owns tool dispatch, the budgets and the answer: the loop asks for a tool by name and arguments, the host answers, and a turn
 produces an answer only through one final tool that the host checks. Its own code opens no connection, reads no file and holds no key. The agent framework it builds on can send tracing data when the environment turns tracing on; this package's guard deletes every such variable from the process environment at load and at the start of each turn, unless the host opts in (see "The framework guard"). Runtime dependencies:
-`@neburyx-kit/contracts`, `@neburyx-kit/llm-runtime`, `deepagents`, `langchain`, `@langchain/core` and `zod`. Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
+`@neburyx-kit/contracts`, `@neburyx-kit/graph-analysis`, `@neburyx-kit/llm-runtime`, `deepagents`, `langchain`, `@langchain/core` and `zod`. Versions and the changelog follow [versioning and changelogs](../../docs/versioning.md).
 
 ## The loop
 
@@ -128,6 +128,12 @@ if (tool !== undefined) tools.addStarter(tool);
   `{ readKey, coverageKey }` the result cites, unique across the host's evidence set. A refused or failed result calls it not at all.
 - **Checking a replacement.** `getElementsContractCases` (from `@neburyx-kit/agent-kit/testing`) is the descriptor with the arguments that must be accepted and refused; run a tool through it with `toolContractFailures`.
 
+## The find_cycles tool
+
+`createFindCyclesTool({ runner, projection, signal? })` makes the `find_cycles` tool (version `1.0.0`, kind `analysis`, cost class `medium`) over the cycle finder of `@neburyx-kit/graph-analysis`. The host owns three things: a runner whose registry holds `findCycles`, a `projection` function that returns the subgraph to search (already retrieved, bounded and of one source, through the host's own gate), and an optional signal. The model supplies only two typed arguments, `maxLength` (a whole number from 1 to 8) and `increasingTime` (a boolean); anything else, a projection, a query or a limit included, is refused by the tool set as `invalid-arguments` before the projection function or the runner is called.
+
+The result is `ok` when the run finished, `partial` with `omitted` (each code and count the run gave) when a limit stopped it, and `refused` with only the run's code when it was refused; a request error of the runner (an unregistered algorithm, a projection that fails the contract) is `failed` with its code, and any other error is thrown. The output is `{ cycles, cycleCount }`: each cycle lists its `length`, its `nodes` in walk order and the `edges` it uses; `cycleCount` is `exact` with scope `input` when the run finished and `lowerBound` (the number listed) when it did not. On `ok` and `partial` results the citations are one `element` citation for each distinct edge reference of the cycles and always a `coverage` citation with the key `FIND_CYCLES_COVERAGE_KEY` (`analysis-input`), so a result with no cycle still names what it rests on; the result's `coverage` is the run's input coverage (a `refused` or `failed` result carries neither). The key is the tool's own. A host that checks answers against these citations remaps the coverage citation and its coverage record to one unique `c<number>` key (the form the checked-answer text accepts), built from the result's `coverage`, before it hands them over. `findCyclesContractCases` from `./testing` holds the descriptor and the arguments the tool must accept and refuse, for `toolContractFailures`.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -207,6 +213,11 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `GetElementsOptions` | The recorder the spec is built with |
 | `GetElementsRecorder` | Stores a read's records and returns the keys the result cites |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
+| `createFindCyclesTool` | Makes the `find_cycles` tool from the host's runner, projection function and optional signal |
+| `findCyclesDescriptor` | The descriptor of `find_cycles`: its name, version, kind, cost class and both schemas |
+| `FindCyclesToolOptions` | The runner, the projection function and the optional signal |
+| `FIND_CYCLES_COVERAGE_KEY` | The key of the coverage citation every `find_cycles` result carries |
+| `MAX_CYCLE_LENGTH` | The longest `maxLength` the tool accepts (8) |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
 | `CatalogueFailureCode` | `answer-tool`, `lookup-tool`, `duplicate-name`, `missing` or `unexpected` |
@@ -249,6 +260,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `MemoryOperation` | A function from parameters to an outcome |
 | `MemoryOutcome` | The pages an operation gives, or a refusal or failure to return as it is |
 | `MemoryPage` | One page: elements, coverage and optional data |
+| `findCyclesContractCases` | The contract of `find_cycles`: its descriptor and the arguments it must accept and refuse |
 | `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |
