@@ -198,6 +198,16 @@ importers:
         specifier: 8.20.0
         version: 8.20.0
 
+  packages/grounded-answers:
+    dependencies:
+      '@neburyx-kit/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@neburyx-kit/package-boundary':
+        specifier: workspace:*
+        version: link:../../tools/package-boundary
+
   packages/llm-runtime:
     dependencies:
       '@langchain/core':
