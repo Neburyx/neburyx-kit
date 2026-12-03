@@ -162,6 +162,18 @@ const behaviour = await pathBehaviourFailures({ toolFor: (testReader, limits) =>
 `PATH_CONTRACT_CASES` holds the arguments the schemas agree on; `pathBehaviourFailures` runs the known paths (requests sent, coverage), the hop and path limits and their labelled partial results, paging, the rules a schema cannot state, a result with no
 path, a path the reader made up and another source over a synthetic graph it builds, and lists each case that failed.
 
+## List screening
+
+`createScreenListTool({ lists, matchers?, maxComparisons? })` makes `screen_list`, a tool of kind `screening` for server-side use, over lists the host loaded and checked with `@neburyx-kit/screening` (`lists` may be a function that
+returns them each time). It reads no file and makes no call. The comparison budget of one run is the host's `maxComparisons`, never an argument of the model. Its input is a closed object: `names` and `identifiers` (at most 10 each), optional `listIds` (at most 20), `threshold` (0 to 1) and `limit` (1 to 100); an unknown
+property is refused with the set's `invalid-arguments` before the tool runs. A query the engine refuses (no term, a term with no letter or digit, a term over 256 characters) is refused with its code, such as `no-terms` or `empty-term`. With no list loaded it refuses with `no-list-loaded`, and with a named list that is
+not loaded, `list-not-loaded`; it never screens fewer lists than were asked for. The result is `ok` when the run was complete and every match fits the limit. Otherwise it is `partial`: `not-returned` counts the
+matches past the limit (`exact`, or `lowerBound` when the run stopped) and `not-compared` is an `unknown` count when the comparison budget stopped the run; both counts have the scope `not-retrieved`. Each match carries the list's `listId`, `version` and
+provenance, the entry, the matcher, the score and the reasons; a `screening` result needs no citations, the list's provenance and version are its source. The tool's contract cases are `SCREEN_LIST_CASES` in
+`./testing`; a replacement runs them through `toolContractFailures`. A host that loads no list drops the tool with the set's `drop`.
+
+The host decides what a model sees of the result. The set's `render` may return a fixed text while the host keeps the whole result; the model then reads only the fixed text.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -246,6 +258,15 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `FindCyclesToolOptions` | The runner, the projection function and the optional signal |
 | `FIND_CYCLES_COVERAGE_KEY` | The key of the coverage citation every `find_cycles` result carries |
 | `MAX_CYCLE_LENGTH` | The longest `maxLength` the tool accepts (8) |
+
+| `createScreenListTool` | Makes the `screen_list` tool over the lists the host loaded |
+| `ScreenListOptions` | The host's lists, or a function that returns them, and optional matchers and comparison budget |
+| `SCREEN_LIST_DESCRIPTOR` | The descriptor of `screen_list`: kind `screening`, cost class `medium`, version 1.0.0 |
+| `SCREEN_LIST_NAME` | The name of the tool: `screen_list` |
+| `NO_LIST_LOADED_CODE` | The code of the refusal when the host loaded no list |
+| `LIST_NOT_LOADED_CODE` | The code of the refusal when a named list is not loaded |
+| `NOT_RETURNED_CODE` | The code of the omitted matches past the limit |
+| `NOT_COMPARED_CODE` | The code of the omitted comparisons of a run the budget stopped |
 | `catalogueFailures` | What a tool catalogue must not hold, and the names it misses or adds |
 | `CatalogueFailure` | One failure of the catalogue check |
 | `CatalogueFailureCode` | `answer-tool`, `lookup-tool`, `duplicate-name`, `missing` or `unexpected` |
@@ -298,6 +319,9 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `MemoryOutcome` | The pages an operation gives, or a refusal or failure to return as it is |
 | `MemoryPage` | One page: elements, coverage and optional data |
 | `findCyclesContractCases` | The contract of `find_cycles`: its descriptor and the arguments it must accept and refuse |
+
+
+| `SCREEN_LIST_CASES` | The contract cases of `screen_list`: its descriptor and the arguments it must accept and refuse |
 | `toolContractFailures` | The failures of a tool against its contract: a changed descriptor, arguments wrongly refused or accepted, a disagreeing schema, a result that is not a contract result |
 | `ContractCases` | The contract descriptor and the valid and invalid arguments a tool must pass |
 | `ContractFailure` | One failure: a code and the case or issue it concerns |

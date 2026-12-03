@@ -199,6 +199,9 @@ importers:
       '@neburyx-kit/llm-runtime':
         specifier: workspace:*
         version: link:../llm-runtime
+      '@neburyx-kit/screening':
+        specifier: workspace:*
+        version: link:../screening
       deepagents:
         specifier: 1.17.0
         version: 1.17.0(@langchain/anthropic@1.6.6(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7))))(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7))))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7))))(@langchain/langgraph@1.7.6(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7)))(zod@4.6.7))(@langchain/openai@1.8.5(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7))))(langchain@1.6.7(@langchain/core@1.5.0(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7)))(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7)))(langsmith@0.14.2(@opentelemetry/api@1.10.0)(openai@7.68.0(zod@4.6.7)))
@@ -298,6 +301,19 @@ importers:
       '@neburyx-kit/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@neburyx-kit/package-boundary':
+        specifier: workspace:*
+        version: link:../../tools/package-boundary
+
+  packages/screening:
+    dependencies:
+      '@neburyx-kit/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@neburyx-kit/package-boundary':
         specifier: workspace:*

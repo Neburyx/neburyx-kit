@@ -59,7 +59,7 @@ describe('the package metadata and the repository documents', () => {
     expect(metadata['license']).toBe('Apache-2.0');
     expect(metadata['type']).toBe('module');
     expect(metadata['exports']).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
-    expect(Object.keys(metadata['dependencies'] as object).sort()).toEqual(['@langchain/core', '@neburyx-kit/contracts', '@neburyx-kit/graph-analysis', '@neburyx-kit/llm-runtime', 'deepagents', 'langchain', 'zod']);
+    expect(Object.keys(metadata['dependencies'] as object).sort()).toEqual(['@langchain/core', '@neburyx-kit/contracts', '@neburyx-kit/graph-analysis', '@neburyx-kit/llm-runtime', '@neburyx-kit/screening', 'deepagents', 'langchain', 'zod']);
   });
 
   it('pins the framework core at the version the model runtime pins, so the tree resolves one', () => {
