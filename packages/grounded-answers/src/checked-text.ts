@@ -275,11 +275,18 @@ function standsWhole(line: string, phrase: string): boolean {
 }
 
 const LABEL_SIGN = '[≥≤><~≈≳⩾⩽]';
-const LABEL_WORD = '(?:at least|at-least|at most|at-most|about|approximately|approx\\.?|around|over|under|more than|fewer than|less than|up to|upwards of|in excess of|minimum|maximum|circa|c\\.|est\\.|an estimated|estimated|estimate:?|roughly|nearly|almost|some|lower bound|lower-bound|upper bound|upper-bound)';
-const LABEL_AFTER = '(?:\\+|\\s\\((?:estimated|lower bound)\\)|\\s(?:or more|or fewer|or less|at minimum))';
-/** The one form of the phrase of an inexact count: a sign or a word of the lists directly before the number, or a plus, `(estimated)`, `(lower bound)`, `or more`, `or fewer`, `or less` or `at minimum` directly after it, or both, and nothing else. */
+const LABEL_WORD = '(?:at least|at-least|at most|at-most|about|approximately|approx\\.?|around|over|under|more than|fewer than|less than|up to|upwards of|in excess of|circa|c\\.|est\\.|an estimated|estimated|estimate:?|roughly|nearly|almost|some|lower bound|lower-bound|upper bound|upper-bound)';
+const LABEL_AFTER = '(?:\\+|\\s\\((?:estimated|lower bound)\\)|\\s(?:or more|or fewer|or less))';
+/** The one form of the phrase of an inexact count: a sign or a word of the lists directly before the number, or a plus, `(estimated)`, `(lower bound)`, `or more`, `or fewer` or `or less` directly after it, or both, and nothing else. */
 const LABELLED_COUNT = new RegExp(`^(${LABEL_SIGN}\\s?|${LABEL_WORD}\\s+)?(\\d[\\d,]*(?:\\.\\d+)?)(${LABEL_AFTER})?$`, 'iu');
-const NEGATION_BEFORE = /(?:^|[\s(,;:])(?:not|no|never|without|non|isn't|aren't)\s*[:-]?\s*$/iu;
+const NEGATION_BEFORE = /(?:^|[\s(,;:])(?:not|no|never|without|non|nor|isn['’]t|aren['’]t|cannot say)$/iu;
+const NEGATION_WINDOW = 40;
+
+/** Whether the line writes a negation just before the place: only the last characters before it are read, so the work does not grow with the length of the line. */
+function negatedBefore(line: string, at: number): boolean {
+  const tail = line.slice(Math.max(0, at - NEGATION_WINDOW), at).trimEnd().replace(/[:-]$/u, '').trimEnd();
+  return NEGATION_BEFORE.test(tail);
+}
 
 /** Whether the phrase, written whole on the line, is the label of the count: in the form of the list, carrying the value, and not negated where the line writes it. */
 function isCountLabel(line: string, phrase: string, value: number): 'ok' | 'without-value' | 'without-label' {
@@ -287,7 +294,7 @@ function isCountLabel(line: string, phrase: string, value: number): 'ok' | 'with
   const form = LABELLED_COUNT.exec(phrase);
   if (form === null || (form[1] === undefined && form[3] === undefined) || !numbersIn(form[2] ?? '').includes(String(value))) return 'without-label';
   for (let at = line.indexOf(phrase); at !== -1; at = line.indexOf(phrase, at + 1)) {
-    if (standsWholeAt(line, phrase, at) && !NEGATION_BEFORE.test(line.slice(0, at))) return 'ok';
+    if (standsWholeAt(line, phrase, at) && !negatedBefore(line, at)) return 'ok';
   }
   return 'without-label';
 }

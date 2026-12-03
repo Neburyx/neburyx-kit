@@ -234,10 +234,23 @@ describe('every surfaced count is bound to its contract label and the phrase its
 
   it.each([
     '400 rows', '400;', '(400)', '+400', '400', '400 rows over', '400 (not estimated)', 'no lower bound: 400', '400 under review', '400 up to date', '400 nearly done', '400 around the yard', '400 over 2 days',
-    '400, estimate pending', '400 rows, ~ none', 'overall 400', 'aboutness 400', 'a+400', '400 + 3', '约 400', 'ungefähr 400', '~400-500', '≥ 400 or', 'at least or 400', 'not at least 400',
+    '400, estimate pending', '400 rows, ~ none', 'overall 400', 'aboutness 400', 'a+400', '400 + 3', '约 400', 'ungefähr 400', '~400-500', 'minimum 400', 'maximum 400', '400 at minimum', '≥ 400 or', 'at least or 400', 'not at least 400',
   ])('refuses %s as a label: it is not a sign or a word of the list directly before the number, or a mark directly after it, and nothing else', (phrase) => {
     const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
     expect(failure(readWith(lower400, exactNone, `s1: ${phrase} retrieved`, { retrieved: phrase }))).toMatchObject({ key: 's1' });
+  });
+
+  it.each([['isn’t', 'isn’t at least 400'], ['nor', 'nor at least 400'], ['cannot say', 'cannot say at least 400'], ['not with a colon', 'not: at least 400']])('refuses a label written after %s', (_name, written) => {
+    const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
+    expect(failure(readWith(lower400, exactNone, `s1: ${written} retrieved`, { retrieved: 'at least 400' }))).toMatchObject({ problem: 'phrase-without-label' });
+  });
+
+  it('takes the same time for a line with a very long run of spaces before the phrase', () => {
+    const lower4: CountLabel = { quality: 'estimated', value: 4, scope: 'page' };
+    const line = `s1: v: no${' '.repeat(100_000)}x ~4`;
+    const started = performance.now();
+    expect(built(readWith(lower4, exactNone, line, { retrieved: '~4' })).inexactCounts).toEqual([{ phrase: '~4', value: '4' }]);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('refuses a label that the line writes after a negation', () => {
@@ -249,9 +262,9 @@ describe('every surfaced count is bound to its contract label and the phrase its
 
   it.each([
     '400+', '≥ 400', '≤ 400', '> 400', '< 400', '~400', '≈ 400', '≳ 400', '⩾ 400', 'at least 400', 'At Least 400', 'at-least 400', 'at most 400', 'about 400', 'approximately 400', 'approx. 400', 'around 400',
-    'over 400', 'under 400', 'more than 400', 'fewer than 400', 'less than 400', 'up to 400', 'upwards of 400', 'in excess of 400', 'minimum 400', 'maximum 400', 'circa 400', 'c. 400', 'est. 400',
+    'over 400', 'under 400', 'more than 400', 'fewer than 400', 'less than 400', 'up to 400', 'upwards of 400', 'in excess of 400', 'circa 400', 'c. 400', 'est. 400',
     'an estimated 400', 'estimated 400', 'estimate: 400', 'roughly 400', 'nearly 400', 'almost 400', 'some 400', 'lower bound 400', 'lower-bound 400', '400 (estimated)', '400 (lower bound)',
-    '400 or more', '400 or fewer', '400 or less', '400 at minimum', '≥ 400 (lower bound)', '~400 (estimated)',
+    '400 or more', '400 or fewer', '400 or less', '≥ 400 (lower bound)', '~400 (estimated)',
   ])('binds %s as a label of the count', (phrase) => {
     const lower400: CountLabel = { quality: 'lowerBound', value: 400, scope: 'page' };
     expect(built(readWith(lower400, exactNone, `n1 | title: "Alpha Crate" | rows: ${phrase}`, { retrieved: phrase })).inexactCounts).toEqual([{ phrase, value: '400' }]);

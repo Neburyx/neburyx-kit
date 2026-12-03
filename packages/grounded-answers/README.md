@@ -148,10 +148,10 @@ It does not read every way of writing a number. These are not judged for `number
 
 ## How a count is labelled
 
-A count that is estimated or a lower bound is given to `checkedTextOf` with the phrase the text wrote for it, and a sentence that states its number must copy the phrase. The phrase must be written on the line as it is, with the value of the count whole (not cut out of a longer number), and must be in one form: a sign or a word of the list directly before the number, or a mark directly after it, or both, and nothing else.
+A count that is estimated or a lower bound is given to `checkedTextOf` with the phrase the text wrote for it, and a sentence that states its number must copy the phrase. One copy of the phrase in a sentence excuses every occurrence of the value in it (`at least 400 rows, 400 in all` passes): the engine does not check each occurrence against the phrase. The phrase must be written on the line as it is, with the value of the count whole (not cut out of a longer number), and must be in one form: a sign or a word of the list directly before the number, or a mark directly after it, or both, and nothing else.
 
 - Signs before the number: `≥ ≤ > < ~ ≈ ≳ ⩾ ⩽`.
-- Words before the number: `at least`, `at-least`, `at most`, `at-most`, `about`, `approximately`, `approx.`, `around`, `over`, `under`, `more than`, `fewer than`, `less than`, `up to`, `upwards of`, `in excess of`, `minimum`, `maximum`, `circa`, `c.`, `est.`, `an estimated`, `estimated`, `estimate:`, `roughly`, `nearly`, `almost`, `some`, `lower bound`, `lower-bound`, `upper bound`, `upper-bound`.
-- Marks after the number: `+`, `(estimated)`, `(lower bound)`, `or more`, `or fewer`, `or less`, `at minimum`.
+- Words before the number: `at least`, `at-least`, `at most`, `at-most`, `about`, `approximately`, `approx.`, `around`, `over`, `under`, `more than`, `fewer than`, `less than`, `up to`, `upwards of`, `in excess of`, `circa`, `c.`, `est.`, `an estimated`, `estimated`, `estimate:`, `roughly`, `nearly`, `almost`, `some`, `lower bound`, `lower-bound`, `upper bound`, `upper-bound`.
+- Marks after the number: `+`, `(estimated)`, `(lower bound)`, `or more`, `or fewer`, `or less`.
 
-A phrase that is only the number, has a unit, a bracket or other words around it, is written in a range, or stands after a negation on the line (`not at least 400`, `no lower bound: 400`) is refused. Spaces of any Unicode kind are read as ordinary spaces. A count whose quality is unknown or exact takes no phrase.
+A phrase that is only the number, has a unit, a bracket or other words around it, is written in a range, or stands after a negation on the line (`not at least 400`, `no lower bound: 400`, `isn’t`, `nor`, `cannot say`) is refused. Spaces of any Unicode kind are read as ordinary spaces. A count whose quality is unknown or exact takes no phrase.
