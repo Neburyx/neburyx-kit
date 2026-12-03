@@ -1,7 +1,7 @@
 import { checkEmptyWorkspaceInstall, type InstallArtifact } from './install-check.ts';
 
 const USAGE = 'usage: install-main.ts --artifact <name>@<version>=<sha256>=<tarball> [--artifact ...] [--kit-lockfile <file>] [--suite <package name>] [--probe <file>]';
-const ARTIFACT = /^(@[^@=/\s]+\/[^@=\s]+)@([^@=\s]+)=([0-9a-f]{64})=(.+)$/;
+const ARTIFACT = /^(@neburyx-kit\/[a-z0-9][a-z0-9._-]*)@([0-9A-Za-z.+-]+)=([0-9a-f]{64})=(.+)$/;
 
 function values(args: readonly string[], flag: string): string[] {
   return args.flatMap((arg, index) => (arg === flag && args[index + 1] !== undefined ? [args[index + 1] ?? ''] : []));

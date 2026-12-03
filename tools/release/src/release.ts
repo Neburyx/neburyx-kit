@@ -10,7 +10,6 @@ export const EXIT_FAILED = 1;
 export const EXIT_COULD_NOT_RUN = 2;
 export const EXIT_AWAITING_REVIEW = 3;
 
-const DIGEST = /\b[0-9a-f]{64}\b/;
 const TAG_MESSAGE = 'disposable rehearsal tag';
 
 export interface ReleaseOptions {

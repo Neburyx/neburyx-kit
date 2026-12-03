@@ -12,6 +12,7 @@ export const KIT_SCOPE = '@neburyx-kit/';
 const PRODUCT_SCOPE = '@neburyx/';
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
 const EXIT_FAILED = 1;
+const KIT_NAME = /^@neburyx-kit\/[a-z0-9][a-z0-9._-]*$/;
 const EXIT_COULD_NOT_RUN = 2;
 
 export interface InstallArtifact {
@@ -259,7 +260,7 @@ function install(options: InstallOptions, scratch: string, lines: string[]): voi
   for (const name of options.suite ?? []) if (!names.includes(name)) throw new Failure(`the suite package ${name} is not among the given tarballs`);
   const declared: Declared[] = [];
   for (const artifact of options.artifacts) {
-    if (!artifact.name.startsWith(KIT_SCOPE) || !/^[0-9A-Za-z.+-]+$/.test(artifact.version)) throw new Failure(`${artifact.name} ${artifact.version} is not a kit package name and version`);
+    if (!KIT_NAME.test(artifact.name) || !/^[0-9A-Za-z.+-]+$/.test(artifact.version)) throw new Failure(`${artifact.name} ${artifact.version} is not a kit package name and version`);
     const copy = join(tarballs, `${artifact.name.slice(1).replace('/', '-')}-${artifact.version}.tgz`);
     if (statSync(artifact.tarball).size > MAX_TARBALL_BYTES) throw new Failure(`${artifact.name} is larger than the limit`);
     copyFileSync(artifact.tarball, copy);

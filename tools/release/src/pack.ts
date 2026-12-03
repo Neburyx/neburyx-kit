@@ -37,7 +37,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readManifest(packageDir: string): Manifest {
   const path = join(packageDir, 'package.json');
   if (!existsSync(path)) throw new PackError('manifest', 'the package has no package.json');
-  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (statSync(path).size > 1_048_576) throw new PackError('manifest', 'package.json is larger than the limit');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new PackError('manifest', 'package.json is not valid JSON');
+  }
   if (!isRecord(parsed)) throw new PackError('manifest', 'package.json is not an object');
   return parsed;
 }
@@ -153,6 +159,12 @@ function requireInside(repoRoot: string, path: string, what: string): void {
   if (!inside(realpathSync(repoRoot), realpathSync(path))) throw new PackError('inputs', `${what} is not inside the repository`);
 }
 
+function requireNoStrayFiles(repoRoot: string, packageDir: string): void {
+  const source = relative(realpathSync(repoRoot), realpathSync(packageDir));
+  const stray = run('inputs', 'git', ['ls-files', '-z', '--others', '--', `${source}/src`], repoRoot).split('\0').filter((path) => path !== '');
+  if (stray.length > 0) throw new PackError('inputs', `the package source holds ${stray.length} file(s) that git does not track, ignored or not`);
+}
+
 function requireExportTargets(stage: string, manifest: Manifest): void {
   const exportsMap = manifest.exports;
   if (!isRecord(exportsMap)) throw new PackError('verify', 'the staged manifest has no exports');
@@ -188,6 +200,7 @@ export function packPackage(options: PackOptions): PackResult {
   requireInside(repoRoot, packageDir, 'the package folder');
   if (options.schemasDir !== undefined && existsSync(resolve(repoRoot, options.schemasDir))) requireInside(repoRoot, resolve(repoRoot, options.schemasDir), 'the schemas folder');
   if (options.schemasDir !== undefined && isAbsolute(options.schemasDir)) throw new PackError('inputs', 'the schemas folder must be a path inside the repository');
+  requireNoStrayFiles(repoRoot, packageDir);
   const manifest = readManifest(packageDir);
   const { name, version } = validateManifest(manifest);
   const staged = stageManifest(manifest, options.schemasDir !== undefined);

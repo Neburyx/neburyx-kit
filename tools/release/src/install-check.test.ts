@@ -121,6 +121,17 @@ describe('what the check refuses about the artifacts it is given', () => {
     expect(scratchLeft()).toEqual([]);
   });
 
+  it('a package name that climbs out of the scratch folder, writing nothing outside it', () => {
+    const folder = makeFolder('kit-install-tgz-');
+    const a = makeTarball(folder, '@neburyx-kit/a', '1.0.0');
+    const before = readdirSync(scratchRoot);
+    const result = check([{ ...a, name: '@neburyx-kit/../../escape' }]);
+    expect(result.exitCode).toBe(1);
+    expect(result.lines.join('\n')).toContain('is not a kit package name');
+    expect(readdirSync(scratchRoot)).toEqual(before);
+    expect(readdirSync(scratchRoot)).toEqual([]);
+  });
+
   it('a suite package that was not given, and a name outside the kit scope', () => {
     const folder = makeFolder('kit-install-tgz-');
     const a = makeTarball(folder, '@neburyx-kit/a', '1.0.0');

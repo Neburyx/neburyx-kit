@@ -23,5 +23,7 @@ try {
     process.stderr.write(`pack: ${error.message}\n`);
     process.exit(1);
   }
-  throw error;
+  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? ` (${error.code})` : '';
+  process.stderr.write(`pack: an unexpected error stopped the pack${code}\n`);
+  process.exit(2);
 }

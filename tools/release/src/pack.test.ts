@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PackError } from './errors.ts';
 import { packPackage } from './pack.ts';
 import { listTarballMembers, sha256Of } from './tarball.ts';
-import { createRepo, git, makeFolder, removeFolders, readFolders, syntheticFiles } from './test-support.ts';
+import { createRepo, git, makeFolder, removeFolders, readFolders, syntheticFiles, writeFiles } from './test-support.ts';
 
 
 afterAll(removeFolders);
@@ -83,6 +83,19 @@ describe('refusing to pack', () => {
   it('refuses an export whose target was not built', () => {
     const files = { 'packages/sample/package.json': JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', exports: { '.': './src/index.ts', './extra': './src/missing.ts' } }) };
     expectRefusal(files, 'verify', /export \.\/extra points at a file that was not built/);
+  });
+
+  it.each([
+    ['an untracked file', {}, 'packages/sample/src/extra.ts'],
+    ['an ignored file', { '.gitignore': 'packages/sample/src/hidden.ts\n' }, 'packages/sample/src/hidden.ts'],
+  ])('refuses a package source that holds %s', (_label, files, stray) => {
+    const root = createRepo(syntheticFiles(files));
+    writeFiles(root, { [stray]: 'export const extra: number = 1;\n' });
+    expect(() => pack(root)).toThrow(/git does not track/);
+  });
+
+  it('refuses a malformed package.json by a named step', () => {
+    expectRefusal({ 'packages/sample/package.json': '{ not json' }, 'manifest', /not valid JSON/);
   });
 
   it('refuses an output folder that already holds a tarball', () => {
