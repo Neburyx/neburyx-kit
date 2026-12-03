@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT_AWAITING_REVIEW, EXIT_COULD_NOT_RUN, EXIT_FAILED, EXIT_PASSED, resumeRelease, startRelease, type ReleaseResult } from './release.ts';
 import { sha256Of } from './tarball.ts';
 import { commitAll, createRepo, createShims, git, makeFolder, removeFolders, syntheticFiles, type Shims } from './test-support.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const TAG = 'zz-test-term-rehearsal';
 const TARBALL = 'out/neburyx-kit-sample-1.2.3.tgz';

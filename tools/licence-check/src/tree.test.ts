@@ -1,11 +1,13 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from './cli.ts';
 import { storeFolderName } from './installed.ts';
 import { parseLockfile } from './lockfile.ts';
 import { classifyScopes } from './scope.ts';
 import { createFakeRepo, REAL_LICENSE, removeFakeRepos, type FakePackage } from './test-support.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterEach(removeFakeRepos);
 

@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfiguration, scanText } from '@neburyx-kit/vocabulary-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { serializeFixtureSet } from './index.ts';
 import { casesFor, PINNED_SEEDS } from './testing/support.ts';
 import { generate } from './generate.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const toolDir = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(toolDir, '../..');

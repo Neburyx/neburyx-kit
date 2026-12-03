@@ -7,6 +7,8 @@ import { checkPackageBoundary } from './check.ts';
 import { createTemporaryRepo, removeTemporaryRepos, type PackageSpec } from './test-support.ts';
 import type { PackageKind } from './rules.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 afterEach(removeTemporaryRepos);
 
 function messages(spec: PackageSpec, kind: PackageKind = 'core', folderName = 'sample'): string[] {

@@ -10,6 +10,8 @@ import { isInside } from './paths.ts';
 import { checkRepoStructure } from './structure.ts';
 import { createTemporaryRepo, removeTemporaryRepos, type PackageSpec } from './test-support.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 afterEach(() => {
   removeTemporaryRepos();
   vi.restoreAllMocks();

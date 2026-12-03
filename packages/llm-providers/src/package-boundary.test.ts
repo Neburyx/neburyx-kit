@@ -3,14 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPackageBoundary, checkPackageBoundary } from '@neburyx-kit/package-boundary';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-// The check type-checks the SDK declarations the package reaches, which takes longer than the default under a busy full run.
-const BOUNDARY_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 it('keeps the package inside the provider boundary', () => {
   assertPackageBoundary({ packageDir: fileURLToPath(new URL('..', import.meta.url)), kind: 'provider' });
-}, BOUNDARY_TIMEOUT_MS);
+});
 
 describe('the provider boundary check', () => {
   const bad: readonly (readonly [string, string])[] = [

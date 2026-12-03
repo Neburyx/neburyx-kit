@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync, symlinkSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCli } from './cli.ts';
 import { THIRD_PARTY_HEADING } from './notice.ts';
 import { createFakeRepo, NOTICE_HEADER, removeFakeRepos, type FakePackage } from './test-support.ts';
 import { parseRecords, runUpdate } from './update.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterEach(removeFakeRepos);
 

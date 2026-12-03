@@ -2,6 +2,8 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCheckRunner, createInlineCheckRunner, type HeavyCheck } from './check-runner.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const WORKER = new URL('./check-worker.ts', import.meta.url);
 const SLOW_MODULE = new URL('./testing/slow-check.ts', import.meta.url).href;
 

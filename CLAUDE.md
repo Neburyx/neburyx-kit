@@ -36,6 +36,8 @@ never edited from here.
 - **One file is exempt from the string-literal rule of the boundary check.** The check refuses a module reference that is not a string literal; `tools/package-boundary` exempts exactly `packages/grounded-answers/src/check-worker.ts`, for its one computed dynamic `import()` of the module the host names. No other file joins that list without a decision.
 - **One file may read and delete the process environment by a computed name.** `tools/package-boundary` exempts exactly `packages/agent-kit/src/framework-guard.ts` from the rule against a computed `process.env` key, because the guard deletes the tracing variables by name (and its test functions set and restore only names that match the rule); a credential-name read in that file is still refused, and so is every other check. No other file joins that list without a decision.
 
+- **A test file that may run a process or the TypeScript compiler sets its own generous timeout.** It calls `vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })` at the top (at least 30 s each); `test/process-timeouts.test.ts` finds those files by what they import (a process or worker module, a TypeScript program, or a helper that uses one) and fails when one has no such line or when any other test file sets a timeout. The default of 5 s stays everywhere else.
+
 ## Git
 
 - If a GitHub remote is created by the founder, it is private until the founder decides otherwise.

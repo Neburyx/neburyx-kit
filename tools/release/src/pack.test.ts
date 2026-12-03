@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { PackError } from './errors.ts';
 import { packPackage, stageManifest } from './pack.ts';
 import { listTarballMembers, sha256Of } from './tarball.ts';
 import { createRepo, git, makeFolder, removeFolders, readFolders, syntheticFiles, writeFiles } from './test-support.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterAll(removeFolders);
 

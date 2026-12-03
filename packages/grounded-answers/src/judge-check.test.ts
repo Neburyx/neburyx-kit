@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JUDGE_MODULE, createCheckRunner, judgeInput, judgeSentences, parseJudged, type HeavyCheck, type JudgeInput, type Judged, type Sentence } from './index.ts';
 import { neutralText, PARCELS } from './testing/neutral-text.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const SLOW_MODULE = new URL('./testing/slow-check.ts', import.meta.url).href;
 const WORKER = new URL('./check-worker.ts', import.meta.url);
 const { held, cites } = neutralText(PARCELS);

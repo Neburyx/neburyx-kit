@@ -1,7 +1,9 @@
 import { Worker } from 'node:worker_threads';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CheckedText, Judged } from './index.ts';
 import { neutralText, NEUTRAL_VOCABULARIES } from './testing/neutral-text.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /**
  * A check that never comes back cannot be stopped from inside its own thread, so every sentence here is judged in a worker that this test ends when one sentence takes longer than its bound. The worker loads the package entry.
@@ -58,7 +60,7 @@ describe.each(NEUTRAL_VOCABULARIES)('the sentence check comes back for any sente
     const opening = ['But', 'Although', 'And yet'].flatMap((word) => [`${word} they share the ${statusWords} north.`, `${word} both have the same ${statusWords}.`, `${word} the two are the same.`, `${word} they share a ${holder}.`, `Item A is listed. ${word} the two share the ${statusWords} north.`]);
     const judged = await judgeEach(held, [...opening, `Item A and Item B differ in amountDue but share the ${statusWords} north.`, 'But same', ', but same', 'but but but same'], cites, 2000);
     expect(judged).toHaveLength(opening.length + 4);
-  }, 60_000);
+  });
 
   const WORDS = ['But', 'but', 'Although', 'and yet', 'And yet', ',', '.', ';', ':', '!', '?', 'same', 'share', 'shared', 'differ', 'different', 'vary', 'alike', 'identical', 'in common', 'common to', 'top', 'at the top', 'on top', 'by far', 'much more', 'than', 'all', 'not all', 'cannot', 'be named', 'no', 'none', 'not', 'whether', 'if', 'the', 'a', 'these', 'two', 'Item A', 'Item B', 'Gamma', item, `${item}s`, holder, statusWords, 'amountDue', '10', '1,000', '(', ')', '"', '“', '”', "'s", 'in', 'of', 'is', 'are', 'for', 'and', 'or', 'sender', 'sending', 'relationships', 'links', 'each', 'only', 'in view', 'among those read', 'largest', 'shown'];
   // a fixed generator, so that a sentence that fails is the same on every run
@@ -87,7 +89,7 @@ describe.each(NEUTRAL_VOCABULARIES)('the sentence check comes back for any sente
     const long = ['these two share a thing ', 'no two ', 'two '].map((unit) => unit.repeat(Math.ceil(128_000 / unit.length)).slice(0, 128_000));
     const judged = await judgeEach(held, long, cites, 500);
     expect(judged.map(({ kept, reason }) => ({ kept, reason }))).toEqual(long.map(() => ({ kept: 0, reason: 'citation' })));
-  }, 60_000);
+  });
 
   it('judges a sentence over some thousands of elements within its bound, with and without a possessive', async () => {
     const keys = Array.from({ length: 4000 }, (_, index) => `n${index + 10}`);
@@ -107,10 +109,10 @@ describe.each(NEUTRAL_VOCABULARIES)('the sentence check comes back for any sente
     expect(judged.map((each) => each.reason)).toEqual(sentences.map((_, index) => (index % 2 === 0 ? undefined : 'citation')));
     // the first sentences warm the check up; after them a rule that reads every element for every name takes some seconds a sentence
     expect(Math.max(...judged.slice(2).map((each) => each.ms))).toBeLessThan(800);
-  }, 60_000);
+  });
 
   it('removes a sentence with dozens of comparison words, which it does not read one by one', async () => {
     const [judged] = await judgeEach(held, [`${`These share the ${statusWords}, `.repeat(30)}.`], cites, 2000);
     expect(judged).toMatchObject({ kept: 0 });
-  }, 60_000);
+  });
 });

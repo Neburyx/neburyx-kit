@@ -2,13 +2,15 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { chainsTo, closureEdges, graphDifferences } from './graph.ts';
 import { createHash } from 'node:crypto';
 import { checkEmptyWorkspaceInstall, isSupportedRange, satisfies, type InstallArtifact, type InstallOptions } from './install-check.ts';
 import { packPackage } from './pack.ts';
 import { makeFolder, removeFolders } from './test-support.ts';
 import { sha256Of } from './tarball.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const TIMEOUT = 120_000;
 const KIT_ROOT = fileURLToPath(new URL('../../../', import.meta.url));

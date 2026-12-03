@@ -3,11 +3,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpat
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { graphDifferences, closureEdges, identitiesIn, missingFromNotice } from './graph.ts';
 import { packPackage } from './pack.ts';
 import { listTarballMembers } from './tarball.ts';
 import { git, makeFolder, removeFolders } from './test-support.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const KIT_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const TIMEOUT = 240_000;

@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runArchiveCli } from './archive.ts';
 import { runCli } from './cli.ts';
 import { readArchive } from './tar.ts';
 import { createFakeRepo, makeTarball, removeFakeRepos, type FakeRepo, type TarOptions } from './test-support.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 afterEach(removeFakeRepos);
 
