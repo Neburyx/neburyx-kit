@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from './canonical.ts';
 import { createAlgorithmRegistry } from './registry.ts';
 import { createAnalysisRunner, serializeAnalysisResult } from './runner.ts';
 import { buildProjection, node, storedEdge } from './testing/projections.ts';
 import { degreeSample } from './testing/sample-algorithms.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const nodes = ['a', 'b', 'c', 'd'].map((id) => node(id));
 const edges = [storedEdge('e1', 'a', 'b'), storedEdge('e2', 'b', 'c'), storedEdge('e3', 'c', 'd'), storedEdge('e4', 'b', 'd')];

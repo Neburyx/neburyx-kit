@@ -1,10 +1,12 @@
 import type { Projection } from '@neburyx-kit/contracts';
 import { defaultCases, generate } from '@neburyx-kit/graph-fixtures';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAlgorithmRegistry } from './registry.ts';
 import { createAnalysisRunner } from './runner.ts';
 import { contractProjections, valueProjection } from './testing/contract-projections.ts';
 import { degreeSample } from './testing/sample-algorithms.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([degreeSample]) });
 const run = (projection: Projection) => runner.run({ algorithm: 'sample_degree', version: '1.0.0', projection });

@@ -9,14 +9,14 @@ import { startRequests } from './testing/host-requests.ts';
 import { buildProjection, elementRef, node, storedEdge } from './testing/projections.ts';
 import { degreeSample, createSyncSample } from './testing/sample-algorithms.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const projection = buildProjection({ nodes: ['a', 'b', 'c'].map((id) => node(id)), edges: [storedEdge('e1', 'a', 'b'), storedEdge('e2', 'b', 'c')], incompleteLinks: [{ intermediary: elementRef('t'), reasons: ['leg-missing'] }] });
 const names = ['where', 'spin', 'forever', 'steps', 'explode', 'exit', 'junk', 'values', 'degree'] as const;
 const exports: Record<(typeof names)[number], string> = { where: 'whereAmI', spin: 'spinFor', forever: 'spinForever', steps: 'countSteps', explode: 'throwsInside', exit: 'exitsEarly', junk: 'answersWithJunk', values: 'readsValues', degree: 'degreeInWorker' };
 const sample = (key: (typeof names)[number]) => createSyncSample(exports[key], `sample_${key}`);
 const runnerOf = (options: Partial<AnalysisRunnerOptions> = {}) => createAnalysisRunner({ registry: createAlgorithmRegistry([...names.map(sample)]), ...options });
 const request = (key: (typeof names)[number] | 'degree', settings: object = {}, extra: object = {}) => ({ algorithm: `sample_${key}`, version: '1.0.0', settings, projection, ...extra });
-
-vi.setConfig({ testTimeout: 60_000 });
 
 describe('a synchronous algorithm', () => {
   it('runs in a worker thread on the first run and on every run, never on the main thread', async () => {

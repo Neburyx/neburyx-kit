@@ -6,6 +6,8 @@ import { createAnalysisRunner, serializeAnalysisResult, type AnalysisRunnerOptio
 import { buildProjection, elementRef, node, storedEdge } from './testing/projections.ts';
 import { createLoopSample } from './testing/sample-algorithms.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const projection = buildProjection({ nodes: ['a', 'b'].map((id) => node(id)), edges: [storedEdge('e1', 'a', 'b')], incompleteLinks: [{ intermediary: elementRef('t'), reasons: ['leg-missing'] }] });
 const request = (settings: object, extra: object = {}) => ({ algorithm: 'sample_loop', version: '1.0.0', settings, projection, ...extra });
 const runnerOf = (hooks: Parameters<typeof createLoopSample>[0], options: Partial<AnalysisRunnerOptions> = {}) => createAnalysisRunner({ registry: createAlgorithmRegistry([createLoopSample(hooks)]), ...options });

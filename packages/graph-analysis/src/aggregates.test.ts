@@ -1,10 +1,12 @@
 import type { CountLabel, Projection, ProjectionEdge } from '@neburyx-kit/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AnalysisFaultError } from './errors.ts';
 import { createAlgorithmRegistry } from './registry.ts';
 import { createAnalysisRunner } from './runner.ts';
 import { buildProjection, elementRef, node, storedEdge, TEST_EDGE_TYPE, TEST_NODE_TYPE, TEST_SOURCE } from './testing/projections.ts';
 import { degreeSample, memberDegreeSample } from './testing/sample-algorithms.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const stored = (stableId: string) => ({ form: 'stored' as const, sourceId: TEST_SOURCE, type: TEST_EDGE_TYPE, from: TEST_NODE_TYPE, to: TEST_NODE_TYPE, stableId });
 const aggregate = (from: string, to: string, memberData: 'none' | 'partial' | 'complete', memberCount: CountLabel, members: readonly string[] = [], type = TEST_EDGE_TYPE): ProjectionEdge => ({

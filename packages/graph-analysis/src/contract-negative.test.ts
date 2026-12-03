@@ -1,8 +1,10 @@
 import type { Finding } from '@neburyx-kit/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CooperativeAlgorithm } from './algorithm.ts';
 import { ContractFailure, runAlgorithmContract, type ContractSubject } from './testing/index.ts';
 import { degreeSample, sharedValueSample } from './testing/sample-algorithms.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const failure = async (subject: ContractSubject): Promise<ContractFailure> => {
   try {

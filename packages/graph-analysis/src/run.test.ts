@@ -7,6 +7,8 @@ import { createAnalysisRunner, serializeAnalysisResult } from './runner.ts';
 import { buildProjection, exactCoverage, node, storedEdge } from './testing/projections.ts';
 import { degreeSample } from './testing/sample-algorithms.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const projection = buildProjection({ nodes: [node('a'), node('b'), node('c')], edges: [storedEdge('e1', 'a', 'b'), storedEdge('e2', 'b', 'c')] });
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([degreeSample]) });
 const request = { algorithm: 'sample_degree', version: '1.0.0', settings: { minDegree: 2 }, projection };

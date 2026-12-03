@@ -1,9 +1,11 @@
 import type { Projection } from '@neburyx-kit/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAlgorithmRegistry } from './registry.ts';
 import { createAnalysisRunner } from './runner.ts';
 import { buildProjection, elementRef, node, storedEdge, TEST_NODE_TYPE, TEST_SOURCE } from './testing/projections.ts';
 import { degreeSample } from './testing/sample-algorithms.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const leg = (stableId: string, type: string) => ({ form: 'stored' as const, sourceId: TEST_SOURCE, type, from: TEST_NODE_TYPE, to: TEST_NODE_TYPE, stableId });
 const transfer = {

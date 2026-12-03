@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createLoopSample, createSyncSample, degreeSample, memberDegreeSample, sharedValueSample } from './testing/sample-algorithms.ts';
 import { ContractFailure, algorithmContractCases, runAlgorithmContract, type ContractSubject } from './testing/index.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const subjects: readonly (readonly [string, ContractSubject])[] = [
   ['the cooperative degree sample', { algorithm: degreeSample, settings: { minDegree: 1 } }],
@@ -14,7 +16,7 @@ const subjects: readonly (readonly [string, ContractSubject])[] = [
 describe('the contract suite', () => {
   it.each(subjects)('is met by %s', async (_label, subject) => {
     await expect(runAlgorithmContract(subject)).resolves.toBeUndefined();
-  }, 60_000);
+  });
 
   it('runs the cases a subject declares and no others', () => {
     const names = (subject: ContractSubject): string[] => algorithmContractCases(subject).map((entry) => entry.name);

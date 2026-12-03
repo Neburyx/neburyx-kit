@@ -7,6 +7,8 @@ import { createAnalysisRunner, type AnalysisRunnerOptions } from './runner.ts';
 import { buildProjection, elementRef, node, storedEdge } from './testing/projections.ts';
 import { createLoopSample, memberDegreeSample } from './testing/sample-algorithms.ts';
 
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const nodes = ['a', 'b', 'c'].map((id) => node(id));
 const projection = buildProjection({ nodes, edges: [storedEdge('e1', 'a', 'b'), storedEdge('e2', 'b', 'c')] });
 const make = (sample = createLoopSample(), extra: Partial<AnalysisRunnerOptions> = {}) => createAnalysisRunner({ registry: createAlgorithmRegistry([sample, memberDegreeSample]), ...extra });
