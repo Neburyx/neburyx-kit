@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT_AWAITING_REVIEW, EXIT_COULD_NOT_RUN, EXIT_FAILED, EXIT_PASSED, resumeRelease, startRelease, type ReleaseResult } from './release.ts';
@@ -26,7 +26,7 @@ interface Rehearsal {
 function rehearsal(): Rehearsal {
   const repo = createRepo(syntheticFiles());
   commitAll(repo);
-  const state = makeFolder('kit-release-state-');
+  const state = realpathSync(makeFolder('kit-release-state-'));
   const shims = createShims();
   const output: string[] = [];
   const tarball = join(state, TARBALL);
@@ -276,5 +276,155 @@ describe('what the runner prints and records', () => {
     expect(everything).toContain('tag finding');
     expect(everything).not.toContain(TAG);
     expect(everything).not.toContain(run.shims.hooks);
+  });
+});
+
+describe('the state folder', () => {
+  const options = (run: Rehearsal, stateDir: string): Parameters<typeof startRelease>[0] => ({ repoRoot: run.repo, hooksDir: run.shims.hooks, packageDir: 'packages/sample', schemasDir: 'schemas', candidateRef: 'main', tagName: TAG, stateDir, env: run.environment(), write: () => undefined });
+
+  it.each([
+    ['inside the repository', (run: Rehearsal) => join(run.repo, 'state')],
+    ['a child whose name begins with two dots', (run: Rehearsal) => join(run.repo, '..cache')],
+    ['a symlink that points into the repository', (run: Rehearsal) => {
+      const link = join(makeFolder('kit-release-link-'), 'state');
+      mkdirSync(join(run.repo, 'real-state'));
+      symlinkSync(join(run.repo, 'real-state'), link);
+      return link;
+    }],
+  ])('is refused when it is %s, and nothing is written there', (_label, choose) => {
+    const run = rehearsal();
+    const result = startRelease(options(run, choose(run)));
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(git(run.repo, ['status', '--porcelain', '--untracked-files=all']).trim()).not.toMatch(/record\.json|state\.json|out\//);
+    expect(run.calls()).toEqual([]);
+  });
+
+  it('is refused when it already holds files, which stay as they were', () => {
+    const run = rehearsal();
+    writeFileSync(join(run.state, 'state.json'), 'earlier');
+    const result = startRelease(options(run, run.state));
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(readFileSync(join(run.state, 'state.json'), 'utf8')).toBe('earlier');
+    expect(readdirSync(run.state)).toEqual(['state.json']);
+  });
+});
+
+describe('a resume that does not match one verified run', () => {
+  it('is refused after the run was already resumed, and creates no second tag', () => {
+    const run = rehearsal();
+    run.start();
+    const review = cleanReview(run);
+    expect(run.resume(review).exitCode).toBe(EXIT_PASSED);
+    const result = run.resume(review);
+    expect(result.exitCode).toBe(EXIT_FAILED);
+    expect(run.calls().filter((call) => call.startsWith('git tag -a'))).toHaveLength(1);
+  });
+
+  it('is refused when the record and the state file describe different runs', () => {
+    const run = rehearsal();
+    run.start();
+    const review = cleanReview(run);
+    const saved = record(run);
+    saved.steps = saved.steps.map((step) => (step.name === 'pack' ? { ...step, sha256: '3'.repeat(64) } : step));
+    writeFileSync(join(run.state, 'record.json'), JSON.stringify(saved));
+    const result = run.resume(review);
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(created(run.calls())).toBe(false);
+  });
+
+  it.each([
+    ['a state file that is not JSON', 'not json'],
+    ['a state file with the wrong shape', '[]'],
+    ['an oversized state file', ' '.repeat(2_000_000)],
+  ])('is refused with a controlled exit for %s', (_label, text) => {
+    const run = rehearsal();
+    run.start();
+    const review = cleanReview(run);
+    writeFileSync(join(run.state, 'state.json'), text);
+    expect(run.resume(review).exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(created(run.calls())).toBe(false);
+  });
+
+  it('is refused with exit 1 for an oversized review file', () => {
+    const run = rehearsal();
+    run.start();
+    const review = writeReview(run.state, { padding: ' '.repeat(2_000_000) });
+    expect(run.resume(review).exitCode).toBe(EXIT_FAILED);
+    expect(created(run.calls())).toBe(false);
+  });
+});
+
+describe('the tag name', () => {
+  it.each(['--delete', 'bad name', 'a..b', 'wild*', ''])('is refused before anything runs when it is %j', (name) => {
+    const run = rehearsal();
+    const result = run.start({}, name);
+    expect(result.exitCode).toBe(EXIT_COULD_NOT_RUN);
+    expect(run.calls().some((call) => call.startsWith('pnpm') || call.startsWith('git tag -a'))).toBe(false);
+  });
+
+  it('is refused when a tag of exactly that name exists', () => {
+    const run = rehearsal();
+    git(run.repo, ['tag', TAG]);
+    expect(run.start().exitCode).toBe(EXIT_FAILED);
+  });
+
+  it('is accepted when only a longer tag name matches it as a pattern', () => {
+    const run = rehearsal();
+    git(run.repo, ['tag', `${TAG}-extra`]);
+    expect(run.start().exitCode).toBe(EXIT_AWAITING_REVIEW);
+  });
+
+  it('is removed even when the record cannot be written after the tag is created', () => {
+    const run = rehearsal();
+    run.start();
+    const review = cleanReview(run);
+    const file = join(run.state, 'record.json');
+    const result = run.resume(review, { STUB_LOCK_FILE: file });
+    chmodSync(file, 0o644);
+    expect(result.exitCode).not.toBe(EXIT_PASSED);
+    expect(tags(run.repo)).toBe('');
+  });
+
+  it('leaves a replacement tag alone and fails', () => {
+    const run = rehearsal();
+    run.start();
+    const result = run.resume(cleanReview(run), { STUB_REPLACE_TAG: '1' });
+    expect(result.exitCode).toBe(EXIT_FAILED);
+    expect(result.record.tagDeleted).toBe(false);
+    expect(tags(run.repo)).toBe(TAG);
+  });
+});
+
+describe('the scanned mirror', () => {
+  it('is refused and removed when it cannot be pruned to the candidate ref', () => {
+    const run = rehearsal();
+    git(run.repo, ['branch', 'extra']);
+    const result = run.start({ STUB_FAIL_MIRROR_PRUNE: '1' });
+    expect(result.exitCode).toBe(EXIT_FAILED);
+    expect(run.calls().some((call) => call.startsWith('history '))).toBe(false);
+    expect(existsSync(join(run.state, 'mirror.git'))).toBe(false);
+  });
+
+  it('is refused when the candidate ref in the mirror is not at the recorded commit', () => {
+    const run = rehearsal();
+    const result = run.start({ STUB_MOVE_MIRROR_REF: '1' });
+    expect(result.exitCode).toBe(EXIT_FAILED);
+    expect(run.calls().some((call) => call.startsWith('history '))).toBe(false);
+    expect(existsSync(join(run.state, 'mirror.git'))).toBe(false);
+  });
+});
+
+describe('the digest a check reports', () => {
+  it('is read from the labelled line, not from any 64-digit string', () => {
+    const run = rehearsal();
+    const result = run.start({ STUB_ARCHIVE_BARE: '1' });
+    expect(result.exitCode).toBe(EXIT_FAILED);
+    expect(result.record.failedStep).toBe('archive-scan-digest');
+  });
+
+  it('is refused when a second labelled digest differs', () => {
+    const run = rehearsal();
+    const result = run.start({ STUB_ARCHIVE_LINE: `SHA-256 ${'4'.repeat(64)}` });
+    expect(result.record.failedStep).toBe('archive-scan-digest');
   });
 });

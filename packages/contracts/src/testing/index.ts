@@ -4,8 +4,8 @@ import { defaultSchemasFolder, UnreadableJsonError } from './schema-files.ts';
 
 export { runHarness } from './harness.ts';
 export type { HarnessOptions, HarnessProblem } from './harness.ts';
-export { createAjv, compileShape, defaultSchemasFolder, listFixtures, listSchemaFiles } from './schema-files.ts';
-export type { Fixture, SchemaFile } from './schema-files.ts';
+export { listFixtures } from './schema-files.ts';
+export type { Fixture } from './schema-files.ts';
 
 /** Runs the contract suite on the shipped schemas and shapes unless the caller gives its own; it returns the problems and never a fixture value. */
 export function runContractSuite(options: Partial<HarnessOptions> = {}): HarnessProblem[] {

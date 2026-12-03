@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PackError } from './errors.ts';
 import { sha256Of } from './tarball.ts';
 
@@ -109,13 +109,13 @@ function copySchemas(repoRoot: string, folder: string, stage: string): void {
   }
 }
 
-const RELATIVE_TS_SPECIFIER = /(['"])(\.{1,2}\/[^'"]*)\.ts\1/g;
+const RELATIVE_TS_SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\.ts\2/g;
 
 function rewriteDeclarationSpecifiers(folder: string): void {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) rewriteDeclarationSpecifiers(path);
-    else if (entry.name.endsWith('.d.ts')) writeFileSync(path, readFileSync(path, 'utf8').replace(RELATIVE_TS_SPECIFIER, '$1$2.js$1'));
+    else if (entry.name.endsWith('.d.ts')) writeFileSync(path, readFileSync(path, 'utf8').replace(RELATIVE_TS_SPECIFIER, '$1$2$3.js$2'));
   }
 }
 
@@ -143,12 +143,55 @@ function copyInputs(repoRoot: string, packageDir: string, stage: string): void {
   }
 }
 
+function inside(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+function requireInside(repoRoot: string, path: string, what: string): void {
+  if (!existsSync(path)) throw new PackError('inputs', `${what} does not exist`);
+  if (!inside(realpathSync(repoRoot), realpathSync(path))) throw new PackError('inputs', `${what} is not inside the repository`);
+}
+
+function requireExportTargets(stage: string, manifest: Manifest): void {
+  const exportsMap = manifest.exports;
+  if (!isRecord(exportsMap)) throw new PackError('verify', 'the staged manifest has no exports');
+  for (const [subpath, target] of Object.entries(exportsMap)) {
+    if (!isRecord(target)) throw new PackError('verify', `the export ${subpath} is not a conditions object`);
+    for (const file of [target.types, target.import]) {
+      if (typeof file !== 'string' || !existsSync(join(stage, file)) || !statSync(join(stage, file)).isFile()) throw new PackError('verify', `the export ${subpath} points at a file that was not built`);
+    }
+  }
+}
+
+function publish(from: string, outDir: string, file: string): string {
+  mkdirSync(outDir, { recursive: true });
+  const staging = mkdtempSync(join(outDir, '.publish-'));
+  try {
+    copyFileSync(from, join(staging, file));
+    const tarball = join(outDir, file);
+    try {
+      linkSync(join(staging, file), tarball);
+    } catch {
+      throw new PackError('output', 'the tarball could not be published without replacing an existing file');
+    }
+    return tarball;
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 export function packPackage(options: PackOptions): PackResult {
   const repoRoot = resolve(options.repoRoot);
   const packageDir = isAbsolute(options.packageDir) ? options.packageDir : resolve(repoRoot, options.packageDir);
   const outDir = resolve(options.outDir);
+  requireInside(repoRoot, packageDir, 'the package folder');
+  if (options.schemasDir !== undefined && existsSync(resolve(repoRoot, options.schemasDir))) requireInside(repoRoot, resolve(repoRoot, options.schemasDir), 'the schemas folder');
+  if (options.schemasDir !== undefined && isAbsolute(options.schemasDir)) throw new PackError('inputs', 'the schemas folder must be a path inside the repository');
   const manifest = readManifest(packageDir);
   const { name, version } = validateManifest(manifest);
+  const staged = stageManifest(manifest, options.schemasDir !== undefined);
+  if (isRecord(staged.exports) && staged.exports['./testing'] !== undefined && options.schemasDir === undefined) throw new PackError('inputs', 'the package exports ./testing, which reads the shipped schemas: pass the schemas folder');
   if (existsSync(outDir) && readdirSync(outDir).some((file) => file.endsWith('.tgz'))) throw new PackError('output', 'the output folder already holds a tarball');
   const scratch = mkdtempSync(join(options.scratchRoot ?? tmpdir(), 'kit-pack-'));
   try {
@@ -157,16 +200,15 @@ export function packPackage(options: PackOptions): PackResult {
     build(repoRoot, packageDir, stage);
     if (options.schemasDir !== undefined) copySchemas(repoRoot, options.schemasDir, stage);
     copyInputs(repoRoot, packageDir, stage);
-    writeFileSync(join(stage, 'package.json'), `${JSON.stringify(stageManifest(manifest, options.schemasDir !== undefined), null, 2)}\n`);
+    requireExportTargets(stage, staged);
+    writeFileSync(join(stage, 'package.json'), `${JSON.stringify(staged, null, 2)}\n`);
     const destination = join(scratch, 'out');
     mkdirSync(destination);
     run('pack', 'pnpm', ['pack', '--pack-destination', destination], stage, options.env);
     const packed = readdirSync(destination).filter((file) => file.endsWith('.tgz'));
     const [file] = packed;
     if (packed.length !== 1 || file === undefined) throw new PackError('pack', `pnpm pack wrote ${packed.length} tarballs`);
-    mkdirSync(outDir, { recursive: true });
-    const tarball = join(outDir, file);
-    renameSync(join(destination, file), tarball);
+    const tarball = publish(join(destination, file), outDir, file);
     return { tarball, sha256: sha256Of(tarball), name, version };
   } finally {
     rmSync(scratch, { recursive: true, force: true });

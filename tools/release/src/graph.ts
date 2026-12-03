@@ -35,27 +35,36 @@ export function readSnapshots(lockfileText: string): Map<string, Snapshot> {
   return snapshots;
 }
 
-export function closureEdges(lockfileText: string, rootIdentities: readonly string[]): string[] {
+function traverse(lockfileText: string, rootIdentities: readonly string[], keyed: boolean): string[] {
   const snapshots = readSnapshots(lockfileText);
   const edges = new Set<string>();
   const seen = new Set<string>();
+  const label = (key: string): string => (keyed ? key : identityOf(key));
+  const missingRoots = rootIdentities.filter((root) => ![...snapshots.values()].some((snapshot) => snapshot.identity === root));
+  if (missingRoots.length > 0) throw new PackError('lockfile', `the lockfile holds no snapshot for ${missingRoots.join(', ')}`);
   const queue = [...snapshots.values()].filter((snapshot) => rootIdentities.includes(snapshot.identity));
-  for (const root of queue) edges.add(root.identity);
+  for (const root of queue) edges.add(label(root.key));
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
     if (seen.has(next.key)) continue;
     seen.add(next.key);
     for (const edge of next.edges) {
-      edges.add(`${next.identity}>${identityOf(edge)}`);
+      if (edge.includes('@link:')) continue;
       const child = snapshots.get(edge);
-      if (child !== undefined) queue.push(child);
+      if (child === undefined) throw new PackError('lockfile', `the lockfile holds no snapshot for ${identityOf(edge)}, a dependency of ${next.identity}`);
+      edges.add(`${label(next.key)}>${label(child.key)}`);
+      queue.push(child);
     }
   }
   return [...edges].sort();
 }
 
+export function closureEdges(lockfileText: string, rootIdentities: readonly string[]): string[] {
+  return traverse(lockfileText, rootIdentities, false);
+}
+
 export function graphDifferences(expected: string, actual: string, rootIdentities: readonly string[]): string[] {
-  const wanted = new Set(closureEdges(expected, rootIdentities));
-  const found = new Set(closureEdges(actual, rootIdentities));
+  const wanted = new Set(traverse(expected, rootIdentities, true));
+  const found = new Set(traverse(actual, rootIdentities, true));
   return [...[...wanted].filter((edge) => !found.has(edge)).map((edge) => `missing ${edge}`), ...[...found].filter((edge) => !wanted.has(edge)).map((edge) => `unexpected ${edge}`)];
 }
 

@@ -15,7 +15,7 @@ checks return, and the names of its `./testing` entry point. A name that no entr
 | A shipped fixture | A `valid` fixture becomes refused, or an `invalid` one becomes accepted | A fixture is added | A fixture is corrected to match its documented verdict |
 | A semantic code | A code is removed, renamed or returned for a document it accepted before | A code is added | The rule is unchanged and the path it reports is more precise |
 | A `./testing` name | The same as an exported name | The same as an exported name | The same as an exported name |
-| Dependencies | A runtime dependency is added or changes major version; a peer dependency range narrows | A development-only dependency changes | A development-only dependency changes |
+| Dependencies | A runtime dependency is added, or one changes major version, or a peer dependency range narrows | A runtime dependency moves within its compatible range, or a peer dependency range widens | A development-only dependency changes (no change to what the package ships) |
 
 Before `1.0.0` a minor version may carry what a major version would; the changelog says so under `Changed` or `Removed`.
 

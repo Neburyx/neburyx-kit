@@ -140,14 +140,9 @@ problems (a shape name and a message) and never prints a fixture value; a fixtur
 | `runContractSuite` | Runs the suite on the shipped schemas and shapes, or on the `folder` and `shapes` the caller gives, and returns the problems |
 | `runHarness` | The same suite with both options required |
 | `listFixtures` | The fixtures of one shape and kind in a schemas folder |
-| `listSchemaFiles` | The schema documents of a schemas folder |
-| `createAjv` | An Ajv instance configured as the suite configures it, with the given schemas added |
-| `compileShape` | The compiled validator of one shape |
-| `defaultSchemasFolder` | The `schemas/` folder inside the installed package, or the checkout's own folder when run from source |
 | `HarnessOptions` | The `folder` and `shapes` a suite run takes |
 | `HarnessProblem` | One problem: `shape` and `message` |
 | `Fixture` | One fixture: its shape, kind, name and value |
-| `SchemaFile` | One schema document and its name |
 
 The shipped script runs the suite from a shell and exits 0 when it finds no problem and 1 otherwise, printing each problem as `<shape>: <message>`:
 

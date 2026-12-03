@@ -116,21 +116,20 @@ export const label: CountLabel | undefined = result.ok ? result.value : undefine
 describe('the ./testing export of the installed package', () => {
   it('has typed declarations for the contract suite, and the main entry exports none of its names', () => {
     const outcome = typecheck(withAjv, 'testing-probe.ts', `import * as main from '@neburyx-kit/contracts';
-import { runContractSuite, runHarness, listFixtures, defaultSchemasFolder, type HarnessProblem } from '@neburyx-kit/contracts/testing';
+import { runContractSuite, runHarness, listFixtures, type HarnessProblem } from '@neburyx-kit/contracts/testing';
 export const problems: HarnessProblem[] = runContractSuite();
-export const folder: string = defaultSchemasFolder();
 export const names = [runHarness, listFixtures, Object.keys(main)];
 `);
     expect(outcome.status, outcome.output).toBe(0);
-    writeFileSync(join(withAjv, 'names.mjs'), "import * as main from '@neburyx-kit/contracts';\nconsole.log(['runContractSuite', 'runHarness', 'listFixtures', 'defaultSchemasFolder'].filter((name) => name in main).length);\n");
+    writeFileSync(join(withAjv, 'names.mjs'), "import * as main from '@neburyx-kit/contracts';\nconsole.log(['runContractSuite', 'runHarness', 'listFixtures'].filter((name) => name in main).length);\n");
     expect(run(process.execPath, ['names.mjs'], withAjv).output.trim()).toBe('0');
   });
 
   it('finds the shipped schemas and passes the whole suite from a folder outside the checkout', () => {
-    writeFileSync(join(withAjv, 'suite.mjs'), "import { runContractSuite, defaultSchemasFolder } from '@neburyx-kit/contracts/testing';\nconsole.log(JSON.stringify({ problems: runContractSuite(), folder: defaultSchemasFolder() }));\n");
+    writeFileSync(join(withAjv, 'suite.mjs'), "import * as testing from '@neburyx-kit/contracts/testing';\nconsole.log(JSON.stringify({ problems: testing.runContractSuite(), names: Object.keys(testing).sort() }));\n");
     const outcome = run(process.execPath, ['suite.mjs'], withAjv);
     expect(outcome.status, outcome.output).toBe(0);
-    expect(JSON.parse(outcome.output.trim())).toEqual({ problems: [], folder: realpathSync(join(installed(withAjv), 'schemas')) });
+    expect(JSON.parse(outcome.output.trim())).toEqual({ problems: [], names: ['listFixtures', 'runContractSuite', 'runHarness'] });
   });
 
   it('exits 0 from the shipped suite script on a clean install', () => {
@@ -139,20 +138,39 @@ export const names = [runHarness, listFixtures, Object.keys(main)];
     expect(outcome.output).toContain('no problems');
   });
 
-  it('exits non-zero naming the shape and fixture when a shipped fixture is broken, and never prints the fixture text', () => {
-    const shape = 'count-label';
-    const schemas = join(installed(withAjv), 'schemas');
+  function copiedSchemas(shape: string): { folder: string; shipped: string } {
+    const shipped = join(installed(withAjv), 'schemas');
     const folder = makeFolder('kit-release-schemas-');
-    for (const entry of readdirSync(schemas)) if (entry !== 'fixtures') copyFileSync(join(schemas, entry), join(folder, entry));
-    for (const kind of readdirSync(join(schemas, 'fixtures', shape))) {
+    for (const entry of readdirSync(shipped)) if (entry !== 'fixtures') copyFileSync(join(shipped, entry), join(folder, entry));
+    for (const kind of readdirSync(join(shipped, 'fixtures', shape))) {
       mkdirSync(join(folder, 'fixtures', shape, kind), { recursive: true });
-      for (const file of readdirSync(join(schemas, 'fixtures', shape, kind))) copyFileSync(join(schemas, 'fixtures', shape, kind, file), join(folder, 'fixtures', shape, kind, file));
+      for (const file of readdirSync(join(shipped, 'fixtures', shape, kind))) copyFileSync(join(shipped, 'fixtures', shape, kind, file), join(folder, 'fixtures', shape, kind, file));
     }
+    return { folder, shipped };
+  }
+
+  it('exits non-zero naming the shape and fixture when a shipped fixture is not valid JSON, and never prints the fixture text', () => {
+    const shape = 'count-label';
+    const { folder } = copiedSchemas(shape);
     writeFileSync(join(folder, 'fixtures', shape, 'valid', 'zz-broken.json'), `{"scope": "${MARKER}", `);
     const outcome = run(process.execPath, [join(installed(withAjv), 'dist', 'testing', 'run.js'), '--schemas', folder], withAjv);
     expect(outcome.status).toBe(1);
     expect(outcome.stderr).toContain(`${shape}: zz-broken.json is not valid JSON`);
     expect(outcome.output).not.toContain(MARKER);
+  });
+
+  it('exits non-zero naming the shape and fixture when valid JSON breaks a semantic rule, and never prints the fixture value', () => {
+    const shape = 'analysis-result';
+    const { folder, shipped } = copiedSchemas(shape);
+    const text = readFileSync(join(shipped, 'fixtures', shape, 'semantic-invalid', 'duplicate-count-name__hops.json'), 'utf8');
+    writeFileSync(join(folder, 'fixtures', shape, 'valid', 'zz-semantic.json'), text);
+    const outcome = run(process.execPath, [join(installed(withAjv), 'dist', 'testing', 'run.js'), '--schemas', folder], withAjv);
+    expect(outcome.status).toBe(1);
+    expect(outcome.stderr).toContain(`${shape}: the valid fixture zz-semantic breaks the semantic rule`);
+    expect(outcome.output).not.toContain(JSON.stringify(JSON.parse(text)));
+    expect(outcome.output).not.toContain(text.trim());
+    const library = run(process.execPath, ['--input-type=module', '-e', `import { runContractSuite } from '@neburyx-kit/contracts/testing'; console.log(JSON.stringify(runContractSuite({ folder: ${JSON.stringify(folder)} })));`], withAjv);
+    expect(JSON.parse(library.output.trim())).toContainEqual({ shape, message: expect.stringContaining('zz-semantic') });
   });
 
   it('resolves the Ajv graph and the zod graph exactly as the kit lockfile records them, with every package in NOTICE', () => {

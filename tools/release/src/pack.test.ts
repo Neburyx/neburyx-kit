@@ -59,6 +59,32 @@ describe('refusing to pack', () => {
     expectRefusal({ 'packages/sample/CHANGELOG.md': null }, 'copy files', /CHANGELOG\.md is missing/);
   });
 
+  it('refuses a package folder outside the repository', () => {
+    const root = createRepo(syntheticFiles());
+    const other = createRepo(syntheticFiles());
+    const options = { repoRoot: root, packageDir: join(other, 'packages/sample'), outDir: makeFolder('kit-release-out-'), schemasDir: 'schemas', scratchRoot: scratch };
+    expect(() => packPackage(options)).toThrow(/not inside the repository/);
+  });
+
+  it('refuses an absolute or escaping schemas folder', () => {
+    const root = createRepo(syntheticFiles());
+    const other = createRepo(syntheticFiles());
+    for (const schemasDir of [join(other, 'schemas'), '../schemas']) {
+      expect(() => packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), schemasDir, scratchRoot: scratch })).toThrow(PackError);
+    }
+  });
+
+  it('refuses a package that exports ./testing when no schemas folder is given', () => {
+    const files = { 'packages/sample/package.json': JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', exports: { '.': './src/index.ts', './testing': './src/index.ts' } }) };
+    const root = createRepo(syntheticFiles(files));
+    expect(() => packPackage({ repoRoot: root, packageDir: 'packages/sample', outDir: makeFolder('kit-release-out-'), scratchRoot: scratch })).toThrow(/pass the schemas folder/);
+  });
+
+  it('refuses an export whose target was not built', () => {
+    const files = { 'packages/sample/package.json': JSON.stringify({ name: '@neburyx-kit/sample', version: '1.2.3', exports: { '.': './src/index.ts', './extra': './src/missing.ts' } }) };
+    expectRefusal(files, 'verify', /export \.\/extra points at a file that was not built/);
+  });
+
   it('refuses an output folder that already holds a tarball', () => {
     const root = createRepo(syntheticFiles());
     const out = makeFolder('kit-release-out-');
@@ -99,6 +125,19 @@ describe('packing a package', () => {
     const declaration = spawnSync('tar', ['-xOzf', result.tarball, 'package/dist/index.d.ts'], { encoding: 'utf8' }).stdout;
     expect(declaration).toContain("'./answer.js'");
     expect(declaration).not.toContain('.ts\'');
+  });
+
+  it('rewrites module specifiers in declarations but not string literal types', () => {
+    const root = createRepo(syntheticFiles({ 'packages/sample/src/answer.ts': "export const answer: number = 42;\nexport type Path = './x.ts';\n" }));
+    const declaration = spawnSync('tar', ['-xOzf', pack(root).tarball, 'package/dist/answer.d.ts'], { encoding: 'utf8' }).stdout;
+    expect(declaration).toContain("'./x.ts'");
+  });
+
+  it('leaves only the tarball in the output folder and keeps the staging folder out of it', () => {
+    const root = createRepo(syntheticFiles());
+    const out = makeFolder('kit-release-out-');
+    pack(root, out);
+    expect(readdirSync(out)).toEqual(['neburyx-kit-sample-1.2.3.tgz']);
   });
 
   it('prints a digest that equals a fresh hash of the file it wrote', () => {

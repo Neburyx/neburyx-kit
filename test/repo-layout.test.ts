@@ -35,18 +35,25 @@ describe('the root package', () => {
   });
 });
 
+const isRealDate = (date: string): boolean => {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+};
+
 const sections = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed'];
 
-/** The rules a package changelog breaks, each naming the package. */
 const changelogProblems = (name: string, text: string | undefined): string[] => {
   if (text === undefined) return [`${name}: a package needs a CHANGELOG.md beside its package.json`];
   const headings = text.split('\n').filter((line) => line.startsWith('#'));
   const problems: string[] = [];
   if (headings[0] !== '# Changelog') problems.push(`${name}: the first heading must be "# Changelog"`);
   if (headings[1] !== '## Unreleased') problems.push(`${name}: the second heading must be "## Unreleased"`);
+  const releases = headings.filter((heading) => heading.startsWith('## ')).slice(1).map((heading) => heading.split(' - ')[0]);
+  if (new Set(releases).size !== releases.length) problems.push(`${name}: a release heading appears twice`);
   for (const heading of headings.slice(2)) {
     const release = /^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) - (\d{4}-\d{2}-\d{2})$/.exec(heading);
     const section = /^### (.+)$/.exec(heading);
+    if (release !== null && !isRealDate(release[2] ?? '')) problems.push(`${name}: the date in "${heading}" is not a real date`);
     if (heading.startsWith('## ') && release === null) problems.push(`${name}: a release heading must be "## <version> - <date>", not "${heading}"`);
     else if (heading.startsWith('### ') && !sections.includes(section?.[1] ?? '')) problems.push(`${name}: a section must be one of ${sections.join(', ')}, not "${heading}"`);
     else if (!heading.startsWith('## ') && !heading.startsWith('### ')) problems.push(`${name}: unexpected heading "${heading}"`);
@@ -54,7 +61,6 @@ const changelogProblems = (name: string, text: string | undefined): string[] => 
   return problems;
 };
 
-/** The reason a README does not link to the kit's versioning document, if it does not. */
 const versioningLinkProblem = (readmePath: string, text: string): string | undefined => {
   const target = resolve(root, 'docs/versioning.md');
   const links = [...text.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)].map((match) => match[1] ?? '');
@@ -80,8 +86,21 @@ describe('the changelog rule', () => {
     expect(problems[3]).toContain('a section must be one of');
   });
 
+  it('refuses a repeated release heading and a date that does not exist', () => {
+    const repeated = changelogProblems('demo', '# Changelog\n## Unreleased\n## 0.1.0 - 2026-01-31\n## 0.1.0 - 2026-01-30\n');
+    expect(repeated).toEqual(['demo: a release heading appears twice']);
+    const impossible = changelogProblems('demo', '# Changelog\n## Unreleased\n## 0.1.0 - 2026-02-31\n');
+    expect(impossible).toEqual(['demo: the date in "## 0.1.0 - 2026-02-31" is not a real date']);
+  });
+
   it('accepts a released entry with listed sections', () => {
     expect(changelogProblems('demo', '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-01-31\n\n### Added\n- x\n')).toEqual([]);
+  });
+});
+
+describe('the contracts changelog during the rehearsal', () => {
+  it('has the Unreleased section and no release entry', () => {
+    expect(read('packages/contracts/CHANGELOG.md').split('\n').filter((line) => line.startsWith('#'))).toEqual(['# Changelog', '## Unreleased']);
   });
 });
 

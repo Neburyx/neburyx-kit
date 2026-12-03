@@ -97,7 +97,21 @@ exec ${realPnpm} "$@"
 
 const GIT_SHIM = (realGit: string): string => `#!/bin/sh
 echo "git $*" >> "$STUB_LOG"
-if [ "$1" = "tag" ] && [ "$2" = "-d" ] && [ -n "\${STUB_FAIL_TAG_DELETE:-}" ]; then exit 1; fi
+if [ "$1" = "update-ref" ] && [ "$2" = "-d" ] && [ -n "\${STUB_FAIL_TAG_DELETE:-}" ] && [ "\${3#refs/tags/}" != "$3" ]; then exit 1; fi
+if [ "$1" = "update-ref" ] && [ "$2" = "-d" ] && [ -n "\${STUB_FAIL_MIRROR_PRUNE:-}" ]; then case "$PWD" in *mirror.git) exit 1 ;; esac; fi
+if [ "$1" = "clone" ] && [ -n "\${STUB_MOVE_MIRROR_REF:-}" ]; then
+  ${realGit} "$@" || exit $?
+  for mirror; do :; done
+  tree=$(${realGit} -C "$mirror" rev-parse 'refs/heads/main^{tree}')
+  moved=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid ${realGit} -C "$mirror" commit-tree -m moved "$tree")
+  ${realGit} -C "$mirror" update-ref refs/heads/main "$moved"
+  exit 0
+fi
+if [ "$1" = "tag" ] && [ "$2" = "-a" ] && [ -n "\${STUB_LOCK_FILE:-}" ]; then
+  ${realGit} "$@" || exit $?
+  chmod 444 "$STUB_LOCK_FILE"
+  exit 0
+fi
 exec ${realGit} "$@"
 `;
 
@@ -108,10 +122,12 @@ exit \${STUB_EXIT_HISTORY:-0}
 `,
   'scan-archive.sh': `echo "archive $*" >> "$STUB_LOG"
 if [ "\${STUB_SWAP_AT:-}" = "archive" ]; then echo x >> "$STUB_SWAP_FILE"; fi
-echo "archive check: no findings, SHA-256 \${STUB_ARCHIVE_DIGEST:-$2}"
+if [ -n "\${STUB_ARCHIVE_BARE:-}" ]; then echo "archive check: no findings, \${STUB_ARCHIVE_DIGEST:-$2}"; else echo "archive check: no findings, SHA-256 \${STUB_ARCHIVE_DIGEST:-$2}"; fi
+if [ -n "\${STUB_ARCHIVE_LINE:-}" ]; then echo "$STUB_ARCHIVE_LINE"; fi
 exit \${STUB_EXIT_ARCHIVE:-0}
 `,
   'scan-tag.sh': `echo "tag-scan $*" >> "$STUB_LOG"
+if [ -n "\${STUB_REPLACE_TAG:-}" ]; then GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid git -C "$2" tag -f -a -m other "$3" >/dev/null; fi
 if [ "\${STUB_EXIT_TAG:-0}" != "0" ]; then echo "tag finding: message line 1"; fi
 exit \${STUB_EXIT_TAG:-0}
 `,

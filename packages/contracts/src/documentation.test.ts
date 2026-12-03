@@ -86,14 +86,16 @@ describe('the fixtures under version control', () => {
 });
 
 describe('the package metadata and the repository documents', () => {
-  const metadata = JSON.parse(read(join(packageFolder, 'package.json'))) as Record<string, unknown>;
+  const parsedMetadata: unknown = JSON.parse(read(join(packageFolder, 'package.json')));
+  const metadata: Record<string, unknown> = typeof parsedMetadata === 'object' && parsedMetadata !== null && !Array.isArray(parsedMetadata) ? { ...parsedMetadata } : {};
+  const developmentPins: Record<string, unknown> = typeof metadata.devDependencies === 'object' && metadata.devDependencies !== null ? { ...metadata.devDependencies } : {};
 
   it('is Apache-2.0, a module, exports its entry point and ./testing only, depends on zod only and takes Ajv as an optional peer', () => {
     expect(metadata.license).toBe('Apache-2.0');
     expect(metadata.type).toBe('module');
     expect(metadata.exports).toEqual({ '.': './src/index.ts', './testing': './src/testing/index.ts' });
-    expect(Object.keys(metadata.dependencies as object)).toEqual(['zod']);
-    expect(metadata.peerDependencies).toEqual({ ajv: (metadata.devDependencies as Record<string, string>).ajv });
+    expect(Object.keys(typeof metadata.dependencies === 'object' && metadata.dependencies !== null ? metadata.dependencies : {})).toEqual(['zod']);
+    expect(metadata.peerDependencies).toEqual({ ajv: developmentPins.ajv });
     expect(metadata.peerDependenciesMeta).toEqual({ ajv: { optional: true } });
   });
 
