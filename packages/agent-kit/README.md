@@ -174,6 +174,31 @@ provenance, the entry, the matcher, the score and the reasons; a `screening` res
 
 The host decides what a model sees of the result. The set's `render` may return a fixed text while the host keeps the whole result; the model then reads only the fixed text.
 
+## The entity search tool
+
+`search_entities` finds entities by the value of a searchable property. The library ships `searchEntitiesDescriptor(searchable)` (name `search_entities`, version `1.0.0`, kind `read`, cost class `low`; `property` is an `enum` of the host's list), the operation a host registers
+(`SEARCH_ENTITIES_OPERATION`) and `createSearchEntitiesSpec({ searchable, recordCoverage, pageSize, maxPages })`, the `ReadToolSpec` of the tool. The host gives the dispatch and the spec the same `pageSize` and `maxPages`:
+
+```ts
+const options = { pageSize: 5, maxPages: 5 };
+const dispatch = createReadDispatch({ operations: [SEARCH_ENTITIES_OPERATION], reader, budget, signal, bindings: { search_entities: { operation: 'search_entities' } }, ...options });
+const tool = dispatch.tool(createSearchEntitiesSpec({ searchable: ['alpha', 'beta'], recordCoverage: evidence.recordCoverage, ...options }));
+if (tool !== undefined) tools.addStarter(tool);
+```
+
+- **Arguments.** `property` (one of the host's searchable names), `value` (a non-empty string of at most `MAX_VALUE_LENGTH` code points, 256, a starting figure) and an optional `continuation` that only a reader issued. The operation's parameters are `property` and `value`; the
+  continuation travels as the request's continuation. A model's text never becomes query text: `x' OR 1=1` is only a value. How a value matches (exact or normalized) is the host operation's rule.
+- **The cap.** One call returns at most `MAX_NODES` nodes (25, a starting figure). The spec refuses at construction, with `SearchConfigError`, a `pageSize` times `maxPages` above it, an empty, blank or repeated list, and a page setting that is not a whole number of at least 1, so a read cannot hold more nodes than the cap.
+  If the dispatch is built with other limits and a reader returns more, the result is `failed` with `over-cap` and no node. A read that ends with a continuation left (the page limit, or a page with uncounted elements) is `partial` with `more-available` and `output.continuation`;
+  give it back with the same property and value to read the next batch, which loses no node and repeats none.
+- **The reader is the gate.** It reads only inside the investigation's one source and read-only, validates and authorizes the property and every element it returns, refuses a continuation it did not issue for that operation and those parameters, and keeps the pages of one chain disjoint.
+  A masked or unavailable value never matches: a masked field is never an oracle. A match the reader may not show and one that does not exist must give the same outcome and the same counts, so searching reveals nothing about what is hidden; the tool adds no per-element status, counts no hidden match and never echoes the value searched.
+- **Result.** `output` is `{ nodes, continuation?, coverageKey? }`, nodes as the reader gave them (roles and values from the host's mapping, masked or unavailable values kept as such), each cited by an `element` citation. A read that returns a relationship is `failed` with `unexpected-element` (checked before `over-cap`).
+- **Coverage.** The result's coverage is the read's, unchanged. A search reader puts in it what the contract defines: `retrieved` and `notRetrieved` count relationships loaded, so a page of nodes only may carry `retrieved` exact 0 and `notRetrieved` `unknown`. The only measure of how many matches were seen and how many may remain
+  is the `more-available` signal and the continuation; no match total is invented. A `partial` read keeps every `notRead` entry as `omitted`, with its continuation and no `more-available` added.
+- **Citations.** A result with no node cites one coverage record: `recordCoverage(coverage)` is a synchronous function that stores it and returns its key (`c` and digits; another form makes the result `failed` with `invalid-coverage-key`), also in `output.coverageKey`. It is called once for each such result.
+- **Checking a replacement.** `searchEntitiesContractCases(searchable)` (from `@neburyx-kit/agent-kit/testing`) is the descriptor for a list with the arguments that must be accepted and refused; run a tool through it with `toolContractFailures`. The descriptor's version covers its shape; the `enum` is the host's data, so a replacement is built and checked with the same list.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -250,6 +275,14 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `GET_ELEMENTS_OPERATION` | The operation a host registers for the tool, with closed parameters |
 | `MAX_REFERENCES` | The most references one call may name (25, a starting figure) |
 | `createGetElementsSpec` | The `ReadToolSpec` of the tool, built with the host's recorder of the evidence a result cites |
+| `SEARCH_ENTITIES` | The name of the entity search tool and of its operation |
+| `SEARCH_ENTITIES_OPERATION` | The operation a host registers for the tool: closed parameters `property` and `value` |
+| `searchEntitiesDescriptor` | The tool's descriptor for a list of searchable properties; throws `SearchConfigError` for an empty, blank or repeated list |
+| `createSearchEntitiesSpec` | The `ReadToolSpec` of the tool, built with the searchable list, the host's coverage recorder and the page settings of its dispatch |
+| `SearchEntitiesOptions` | The options of `createSearchEntitiesSpec` |
+| `SearchConfigError` | Thrown for a searchable list or page setting that cannot build the tool |
+| `MAX_VALUE_LENGTH` | The longest value one search may carry, in code points (256, a starting figure) |
+| `MAX_NODES` | The most nodes one search call may return (25, a starting figure) |
 | `GetElementsOptions` | The recorder the spec is built with |
 | `GetElementsRecorder` | Stores a read's records and returns the keys the result cites |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
@@ -313,6 +346,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `lockVersions` | The resolved versions of each package in the packages block of a lockfile |
 | `updateRecord` | Writes the record from the lockfile only when each guarded package resolves to one version and the guarded suites passed |
 | `getElementsContractCases` | The descriptor of `get_elements` with the arguments a tool must accept and refuse, for `toolContractFailures` |
+| `searchEntitiesContractCases` | The descriptor of `search_entities` for a searchable list, with the arguments a tool must accept and refuse, for `toolContractFailures` |
 | `createMemoryReader` | A `Reader` that serves named operations from pages a test gives it, with continuations and a log of the requests |
 | `MemoryReader` | The in-memory reader: a `Reader` with the `log` of requests served |
 | `MemoryOperation` | A function from parameters to an outcome |

@@ -21,3 +21,4 @@ export { pathBehaviourFailures } from './path-behaviour.ts';
 export type { PathBehaviourCode, PathBehaviourFailure, PathBehaviourFixture } from './path-behaviour.ts';
 export { PATH_CONTRACT_CASES } from '../path-tool.ts';
 export { SCREEN_LIST_CASES } from './screen-list-cases.ts';
+export { searchEntitiesContractCases } from './search-entities-cases.ts';

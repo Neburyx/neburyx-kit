@@ -29,3 +29,5 @@ export { PATHS_DEFAULT_MAX_HOPS, PATHS_DEFAULT_MAX_PATHS, PATHS_MAX_HOPS_CEILING
 export type { PathToolOptions } from './path-tool.ts';
 export { LIST_NOT_LOADED_CODE, NOT_COMPARED_CODE, NOT_RETURNED_CODE, NO_LIST_LOADED_CODE, SCREEN_LIST_DESCRIPTOR, SCREEN_LIST_NAME, createScreenListTool } from './screen-list.ts';
 export type { ScreenListOptions } from './screen-list.ts';
+export { MAX_NODES, MAX_VALUE_LENGTH, SEARCH_ENTITIES, SEARCH_ENTITIES_OPERATION, SearchConfigError, createSearchEntitiesSpec, searchEntitiesDescriptor } from './search-entities.ts';
+export type { SearchEntitiesOptions } from './search-entities.ts';
