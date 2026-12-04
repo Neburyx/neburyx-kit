@@ -1,0 +1,9 @@
+{
+  "key": "k",
+  "state": "present",
+  "dataClass": "other",
+  "text": "some",
+  "truncated": {
+    "limit": 4
+  }
+}

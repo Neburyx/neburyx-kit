@@ -18,7 +18,7 @@ Versions and the changelog follow [versioning and changelogs](../../docs/version
 | A stock JSON Schema validator performs | Needs the semantic functions (code) |
 |---|---|
 | Shapes, required and unknown fields, enums, patterns, bounds, `oneOf` branches | Calendar validity of a date or instant (`invalid-instant`) |
-| The canonical text of a value, an instant, an amount, a version, a name | A repeated value key (`duplicate-value-key`) |
+| The canonical text of a value, an instant, an amount, a version, a name | A repeated value key (`duplicate-value-key`); a cut text longer than its limit (`truncated-over-limit`) |
 | A count label's quality and value | A coverage whose scopes do not match (`retrieved-scope-mismatch`, `not-retrieved-scope-mismatch`) |
 | A non-empty evidence list, closed code lists | Edge and projection consistency (`validity-order`, `observed-order`, `members-with-none`, `partial-is-complete`, `complete-count-mismatch`, `duplicate-member`, `member-count-scope-mismatch`, `repeated-leg`, `leg-mismatch`, `leg-source-mismatch`, `leg-also-edge`, `dangling-end`, `duplicate-node`, `duplicate-edge`, `duplicate-incomplete`, `incomplete-and-linked`, `intermediary-as-node`, `duplicate-reason`) |
 | | Citation rules (`unknown-read`, `unknown-coverage`, `unlisted-element`) |
@@ -59,7 +59,12 @@ to `directed` and any other to `undirected`, always with `from` and `to` as stor
 ## Values, roles, instants and amounts
 
 A property value is `present` (with `dataClass` and the canonical `text` of that class), `masked` or `unavailable`; the last two carry nothing, so they cannot be
-read or compared as a value. An absent key means the host did not project that property; `unavailable` means it could not be read. Canonical forms: a number is
+read or compared as a value. An absent key means the host did not project that property; `unavailable` means it could not be read. A host that bounds the
+size of a value labels what the bound changed with `truncated: { limit }`, the limit in UTF-8 bytes (a positive whole number): a `text` value cut to the limit
+carries the start of its text, no longer than the limit, and the label; a value of any class left out whole because it was over the limit is `unavailable` with
+the label, since part of a number, a date or a list would read as another value. No other value carries it: a `masked` value never does, and a cut text is never
+a ranked value. A label with no `limit`, a limit that is not a positive whole number, or an extra key is refused, and `parseReadResult`, `parseNode` and every
+shape holding values keep the label as given. A cut text is only the start of a value: two cut texts that read the same may be different values. Canonical forms: a number is
 a decimal with no leading zeros, no plus sign and no trailing fractional zeros; a date is `YYYY-MM-DD`; an instant is UTC with a trailing `Z` and an optional
 fraction of up to nine digits; a local date-time has no zone. An amount is a non-negative canonical decimal and a unit label. `compareNumbers` orders decimals
 exactly with no rounding, and `compareDates`, `compareDateTimes` and `compareLocalDateTimes` order times. A `role` is an optional non-empty text the host gives
@@ -196,8 +201,8 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `CheckResult` | Result of a registry check. |
 | `checkSentenceCitations` | Semantic rules of one sentence's citations: `unknown-read`, `unknown-coverage`, `unlisted-element`. |
 | `checkToolResult` | Checks a tool result against its descriptor: output against the output schema, citations for `read` and `analysis`. |
-| `checkValue` | Semantic rule of one value: a date or instant names a day that exists (`invalid-instant`). |
-| `checkValues` | Semantic rules of a list of values: a key may appear once (`duplicate-value-key`) and a date or instant must exist (`invalid-instant`). |
+| `checkValue` | Semantic rules of one value: a date or instant names a day that exists (`invalid-instant`), and a cut text is no longer than its limit in UTF-8 bytes (`truncated-over-limit`). |
+| `checkValues` | Semantic rules of a list of values: a key may appear once (`duplicate-value-key`), a date or instant must exist (`invalid-instant`) and a cut text keeps to its limit (`truncated-over-limit`). |
 | `Citation` | Type of a citation. |
 | `citationSchema` | Binding for a citation: element, read, coverage or description. |
 | `compareDates` | Orders two dates. |
@@ -301,10 +306,10 @@ Every export of `src/index.ts`. A test fails when this table and the exports dis
 | `ProjectionNode` | Type of a node. |
 | `projectionSchema` | Binding for a bounded projection: nodes, edges, incomplete links and coverage. |
 | `PropertyValue` | Type of a property value. |
-| `propertyValueSchema` | Binding for a property value: present (canonical text per class), masked or unavailable. |
+| `propertyValueSchema` | Binding for a property value: present (canonical text per class), masked or unavailable; a text cut to a limit and a value left out over one carry `truncated: { limit }`. |
 | `RankedValue` | Type of a rankable value. |
 | `RankedValues` | Type of ranked values. |
-| `rankedValueSchema` | Binding for a value a ranking may compare. |
+| `rankedValueSchema` | Binding for a value a ranking may compare (never one carrying `truncated`). |
 | `rankedValuesSchema` | Binding for the values of one element a ranking may compare. |
 | `Reader` | The port a source adapter implements. |
 | `ReadRecord` | Type of a read record. |

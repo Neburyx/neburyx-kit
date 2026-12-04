@@ -23,12 +23,17 @@ export type Amount = z.infer<typeof amountSchema>;
 
 const key = z.string().min(1);
 
+/** The label of a value cut to a limit: the limit, in UTF-8 bytes, a positive whole number. */
+const truncation = z.strictObject({ limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) });
+
 /**
  * A value of a property of an element. A `present` value carries its text in the canonical form of its class; a `masked` or `unavailable` value
- * carries nothing, so it can never be read or compared as a value.
+ * carries nothing, so it can never be read or compared as a value. A `text` value cut to a limit carries the start of its text and `truncated`; a value
+ * left out because it was over a limit is `unavailable` with `truncated`. No other value carries the label.
  */
 const maskedValue = z.strictObject({ key, state: z.literal('masked') });
 const unavailableValue = z.strictObject({ key, state: z.literal('unavailable') });
+const unavailableOrLeftOutValue = z.strictObject({ key, state: z.literal('unavailable'), truncated: truncation.optional() });
 const numberValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('number'), text: z.string().regex(new RegExp(NUMBER_PATTERN)) });
 const booleanValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('boolean'), text: z.enum(['true', 'false']) });
 const dateValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('date'), text: z.string().regex(new RegExp(DATE_PATTERN)) });
@@ -36,8 +41,9 @@ const dateTimeValue = z.strictObject({ key, state: z.literal('present'), dataCla
 const localDateTimeValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('localDateTime'), text: z.string().regex(new RegExp(LOCAL_DATE_TIME_PATTERN)) });
 const freeTextValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['text', 'other']), text: z.string() });
 const otherClassValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.enum(['time', 'localTime', 'duration', 'point', 'list']), text: z.string().min(1) });
+const cutTextValue = z.strictObject({ key, state: z.literal('present'), dataClass: z.literal('text'), text: z.string(), truncated: truncation });
 
-export const propertyValueSchema = z.union([maskedValue, unavailableValue, numberValue, booleanValue, dateValue, dateTimeValue, localDateTimeValue, freeTextValue, otherClassValue]);
+export const propertyValueSchema = z.union([maskedValue, unavailableOrLeftOutValue, numberValue, booleanValue, dateValue, dateTimeValue, localDateTimeValue, freeTextValue, otherClassValue, cutTextValue]);
 
 /** A value a ranking statement can rest on: the classes that have an order (`text` and `other` are carried for display and equality and are never ordered). */
 export const rankedValueSchema = z.union([maskedValue, unavailableValue, numberValue, dateValue, dateTimeValue, localDateTimeValue, freeTextValue]);
@@ -51,9 +57,15 @@ export type ProjectionNode = z.infer<typeof nodeSchema>;
 const hasCalendarText = (value: PropertyValue): value is PropertyValue & { state: 'present'; dataClass: 'date' | 'dateTime' | 'localDateTime' } =>
   value.state === 'present' && (value.dataClass === 'date' || value.dataClass === 'dateTime' || value.dataClass === 'localDateTime');
 
-/** The rule on one value: a date or instant names a day that exists. */
+const utf8 = new TextEncoder();
+type CutText = z.infer<typeof cutTextValue>;
+const isCutText = (value: PropertyValue): value is CutText => cutTextValue.safeParse(value).success;
+
+/** The rules on one value: a date or instant names a day that exists, and a cut text is no longer than its limit in UTF-8 bytes. */
 export function checkValue(value: PropertyValue): SemanticIssue[] {
-  return hasCalendarText(value) && !isValidDate(value.text) ? [{ code: 'invalid-instant', path: 'text' }] : [];
+  if (hasCalendarText(value) && !isValidDate(value.text)) return [{ code: 'invalid-instant', path: 'text' }];
+  if (isCutText(value) && utf8.encode(value.text).length > value.truncated.limit) return [{ code: 'truncated-over-limit', path: 'text' }];
+  return [];
 }
 
 /** The rules on a list of values that a schema cannot state: one value per key, and every date names a day that exists. */

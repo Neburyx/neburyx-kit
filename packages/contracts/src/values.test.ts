@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compareDateTimes, compareDates, compareLocalDateTimes, compareNumbers, isValidDate, isValidInstant } from './temporal.ts';
-import { parseAmount, parseInstant, parseNode } from './values.ts';
+import { checkValue, parseAmount, parseInstant, parseNode, propertyValueSchema, rankedValueSchema } from './values.ts';
 
 const sign = (value: number): number => Math.sign(value);
 
@@ -48,5 +48,58 @@ describe('parsers', () => {
   it('parses an amount', () => {
     expect(parseAmount({ value: '12.5', unit: 'unit-a' }).ok).toBe(true);
     expect(parseAmount({ value: '12.50', unit: 'unit-a' }).ok).toBe(false);
+  });
+});
+
+describe('a value cut to a limit', () => {
+  const ref = { sourceId: 's', entityType: 't', stableId: 'i' };
+  const text = { key: 'note', state: 'present', dataClass: 'text', text: 'abc' };
+  const leftOut = { key: 'size', state: 'unavailable' };
+  const refused = (value: unknown): boolean => !propertyValueSchema.safeParse(value).success;
+
+  it('refuses a label with no limit, a limit that is not a positive whole number, or an extra key', () => {
+    for (const truncated of [{}, { limit: 0 }, { limit: -4 }, { limit: 1.5 }, { limit: '4' }, { limit: Number.MAX_SAFE_INTEGER + 1 }, { limit: 4, bytes: 9 }, true, 4, null]) {
+      expect(refused({ ...text, truncated })).toBe(true);
+      expect(refused({ ...leftOut, truncated })).toBe(true);
+    }
+  });
+
+  it('refuses the label on a value that is masked, or present in a class other than text', () => {
+    const label = { truncated: { limit: 8 } };
+    expect(refused({ key: 'k', state: 'masked', ...label })).toBe(true);
+    for (const value of [
+      { key: 'k', state: 'present', dataClass: 'other', text: 'abc' },
+      { key: 'k', state: 'present', dataClass: 'number', text: '12' },
+      { key: 'k', state: 'present', dataClass: 'boolean', text: 'true' },
+      { key: 'k', state: 'present', dataClass: 'date', text: '2026-01-02' },
+      { key: 'k', state: 'present', dataClass: 'dateTime', text: '2026-01-02T03:04:05Z' },
+      { key: 'k', state: 'present', dataClass: 'localDateTime', text: '2026-01-02T03:04:05' },
+      { key: 'k', state: 'present', dataClass: 'list', text: '[1, 2]' },
+    ]) expect(refused({ ...value, ...label })).toBe(true);
+  });
+
+  it('refuses a cut text longer than its limit in UTF-8 bytes, with its code and no value', () => {
+    expect(parseNode({ ref, values: [{ ...text, text: 'abcde', truncated: { limit: 4 } }] })).toEqual({ ok: false, issues: [{ path: 'values.0.text', code: 'truncated-over-limit' }] });
+    expect(parseNode({ ref, values: [{ ...text, text: 'üü', truncated: { limit: 3 } }] })).toEqual({ ok: false, issues: [{ path: 'values.0.text', code: 'truncated-over-limit' }] });
+  });
+
+  it('keeps the label of a cut text and of a value left out, as given', () => {
+    const values = [{ ...text, text: 'üü', truncated: { limit: 4 } }, { ...text, key: 'empty', text: '', truncated: { limit: 1 } }, { ...leftOut, truncated: { limit: 4 } }];
+    const parsed = parseNode({ ref, values });
+    expect(parsed).toEqual({ ok: true, value: { ref, values } });
+    expect(JSON.stringify(parsed.ok ? parsed.value : undefined)).toBe(JSON.stringify({ ref, values }));
+  });
+
+  it('leaves a value with no label exactly as before', () => {
+    for (const value of [text, leftOut, { key: 'k', state: 'masked' }, { key: 'k', state: 'present', dataClass: 'other', text: '' }]) {
+      const parsed = propertyValueSchema.safeParse(value);
+      expect(parsed.success && JSON.stringify(parsed.data)).toBe(JSON.stringify(value));
+      expect(parsed.success && checkValue(parsed.data)).toEqual([]);
+    }
+  });
+
+  it('is not a value a ranking rests on', () => {
+    expect(rankedValueSchema.safeParse({ ...text, truncated: { limit: 8 } }).success).toBe(false);
+    expect(rankedValueSchema.safeParse({ ...leftOut, truncated: { limit: 8 } }).success).toBe(false);
   });
 });

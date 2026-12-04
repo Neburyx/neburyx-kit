@@ -167,6 +167,41 @@ describe('read result', () => {
   });
 });
 
+describe('a read result with values cut to a limit', () => {
+  const coverage = { scope: 'page', retrieved: { quality: 'exact', value: 2, scope: 'page' }, notRetrieved: { quality: 'exact', value: 0, scope: 'not-retrieved' }, uncounted: 0 };
+  const end = (id: string) => ({ sourceId: 's1', entityType: 'node-a', stableId: id });
+  const cut = { key: 'note', state: 'present', dataClass: 'text', text: 'abcd', truncated: { limit: 4 } };
+  const leftOut = { key: 'size', state: 'unavailable', truncated: { limit: 4 } };
+  const page = (values: readonly unknown[]) => ({
+    status: 'ok',
+    elements: [
+      { ref: end('n1'), values },
+      { ref: { form: 'stored', sourceId: 's1', type: 'rel-a', from: 'node-a', to: 'node-a', stableId: 'r1' }, from: end('n1'), to: end('n2'), direction: 'directed', values },
+    ],
+    coverage,
+  });
+
+  it('refuses a label with a missing or invalid limit or an extra key', () => {
+    for (const truncated of [{}, { limit: 0 }, { limit: -1 }, { limit: 2.5 }, { limit: 4, unit: 'bytes' }]) {
+      expect(parseReadResult(page([{ ...cut, truncated }])).ok).toBe(false);
+      expect(parseReadResult(page([{ ...leftOut, truncated }])).ok).toBe(false);
+    }
+  });
+
+  it('keeps the label on node and edge values, byte for byte', () => {
+    const input = page([cut, leftOut]);
+    const parsed = parseReadResult(input);
+    expect(parsed).toEqual({ ok: true, value: input });
+    expect(JSON.stringify(parsed.ok ? parsed.value : undefined)).toBe(JSON.stringify(input));
+  });
+
+  it('reads a page with no label exactly as before', () => {
+    const input = page([{ key: 'note', state: 'present', dataClass: 'text', text: 'abcd' }, { key: 'size', state: 'unavailable' }]);
+    const parsed = parseReadResult(input);
+    expect(JSON.stringify(parsed.ok ? parsed.value : undefined)).toBe(JSON.stringify(input));
+  });
+});
+
 describe('the Reader port', () => {
   const fake: Reader = {
     read(_request: ReadRequest, signal: AbortSignal): Promise<ReadResult> {
