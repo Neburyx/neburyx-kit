@@ -13,7 +13,7 @@ a `ToolDispatch`, a host-owned `AgentControl`, the call ceiling `maxCalls` and t
   request. A call to any other name is refused before the host is asked, and the model reads "This tool is not available now."
 - **The host dispatches.** For an offered tool whose arguments fit its schema the loop calls `dispatch({ callId, name, args }, control)`; the text returned is what the model reads. Arguments that do not fit are not
   dispatched: the model reads a fixed sentence with nothing of the framework's error. Calls of one response run one after another. An error the dispatch throws ends the turn and is thrown from `runAgent` as it was.
-- **Refused calls are reported.** With the optional `onRefused` hook the host hears of every call the loop refuses without asking `dispatch`, one after another in the order of the response and before the model reads the
+- **Refused calls are reported.** With the optional `onRefused` hook the host hears of every call the loop refuses without asking `dispatch`, one after another in the order of the response, between the dispatches of the calls before and after it, and before the model reads the
   refusal. A report is `{ callId, reason, name? }`: `reason` is `unknown-tool`, `invalid-arguments`, `reserved-for-answer`, `tool-limit` or `turn-stopped`, and `name` is there only when it is a name that was offered
   (a made-up name is never passed on). No argument, value or error text is carried. A hook that throws or rejects ends the turn like a dispatch that throws: `control.stop` is set, no further model call is made, no later
   call is reported and the error is thrown from `runAgent`. The fixed sentence the loop returns for a call after a dispatch failed is not itself a report. Without the hook nothing changes.

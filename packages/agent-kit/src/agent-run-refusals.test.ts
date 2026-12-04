@@ -85,7 +85,6 @@ describe('a hook that fails', () => {
   });
 });
 
-
 describe('a read asked for in the same response as the final tool', () => {
   it('is reported as reserved-for-answer with its offered name', async () => {
     const refusals: ToolRefusal[] = [];
@@ -158,13 +157,156 @@ describe('a response with several refusals', () => {
 });
 
 describe('a host dispatch that throws', () => {
-  it('stops the turn, rethrows, reports later calls as turn-stopped and nothing after a hook failure', async () => {
+  const throwing: ToolDispatch = () => {
+    throw new Error('dispatch-broke');
+  };
+
+  it('stops the turn, rethrows, and reports a later call of the response as turn-stopped', async () => {
     const refusals: ToolRefusal[] = [];
-    const dispatch: ToolDispatch = () => { throw new Error('dispatch-broke'); };
     const model = fakeModel()
       .respondWithTools([{ name: 'read_items', args: {} }, { name: 'read_items', args: {} }])
       .respond(new AIMessage('Done.'));
-    await expect(runAgent({ ...baseOptions(controlOf()), model, tools: [readOffer, answerOffer], dispatch, onRefused: (refusal) => void refusals.push(refusal) })).rejects.toThrow('dispatch-broke');
+    await expect(runAgent({ ...baseOptions(controlOf()), model, tools: [readOffer, answerOffer], dispatch: throwing, onRefused: (refusal) => void refusals.push(refusal) })).rejects.toThrow('dispatch-broke');
     expect(refusals.map((refusal) => refusal.reason)).toEqual(['turn-stopped']);
+  });
+
+  it('reports a later unknown, over-reserved or badly-argued call as turn-stopped, not for its own reason', async () => {
+    const refusals: ToolRefusal[] = [];
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'ghost_tool', args: {} }, { name: 'answer', args: { text: { bad: 1 } } }])
+      .respond(new AIMessage('Done.'));
+    await expect(runAgent({ ...baseOptions(controlOf()), model, tools: [readOffer, answerOffer], dispatch: throwing, onRefused: (refusal) => void refusals.push(refusal) })).rejects.toThrow('dispatch-broke');
+    expect(refusals.map((refusal) => `${refusal.reason}:${refusal.name ?? '-'}`)).toEqual(['turn-stopped:-', 'turn-stopped:answer']);
+  });
+
+  it('reports nothing after a hook that failed on the first of them', async () => {
+    const seen: ToolRefusal[] = [];
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'read_items', args: {} }, { name: 'ghost_tool', args: {} }])
+      .respond(new AIMessage('Done.'));
+    await expect(
+      runAgent({
+        ...baseOptions(controlOf()),
+        model,
+        tools: [readOffer, answerOffer],
+        dispatch: throwing,
+        onRefused: (refusal) => {
+          seen.push(refusal);
+          throw new Error('hook-broke');
+        },
+      }),
+    ).rejects.toThrow('dispatch-broke');
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe('a response of dispatched and refused calls', () => {
+  it('reports each refusal between the dispatches of the calls before and after it, whatever the hook costs', async () => {
+    const order: string[] = [];
+    const dispatch: ToolDispatch = (request) => {
+      order.push(`dispatch:${request.name}`);
+      return Promise.resolve('1 item');
+    };
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'ghost_tool', args: {} }, { name: 'read_items', args: {} }, { name: 'answer', args: { text: { bad: 1 } } }])
+      .respond(new AIMessage('Done.'));
+    await runAgent({
+      ...baseOptions(controlOf()),
+      model,
+      tools: [readOffer, answerOffer],
+      dispatch,
+      onRefused: async (refusal) => {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        order.push(`report:${refusal.reason}`);
+      },
+    });
+    expect(order).toEqual(['dispatch:read_items', 'report:unknown-tool', 'dispatch:read_items', 'report:invalid-arguments']);
+  });
+
+  it('a hook that rejects on the second call leaves the first call dispatched and the third not dispatched', async () => {
+    const dispatched: string[] = [];
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'ghost_tool', args: {} }, { name: 'read_items', args: {} }])
+      .respond(new AIMessage('Done.'));
+    await expect(
+      runAgent({
+        ...baseOptions(controlOf()),
+        model,
+        tools: [readOffer, answerOffer],
+        dispatch: (request) => {
+          dispatched.push(request.name);
+          return Promise.resolve('1 item');
+        },
+        onRefused: () => Promise.reject(new Error('hook-broke')),
+      }),
+    ).rejects.toThrow('hook-broke');
+    expect(dispatched).toEqual(['read_items']);
+  });
+});
+
+describe('a hook that fails on each of the other reasons', () => {
+  const failing = (): never => {
+    throw new Error('hook-broke');
+  };
+
+  it('on reserved-for-answer ends the turn with that error and no further model call', async () => {
+    let later = 0;
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }])
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'answer', args: { text: 'x' } }])
+      .respond(() => ((later += 1), new AIMessage('Done.')));
+    await expect(runAgent({ ...baseOptions(controlOf()), maxCalls: 2, model, tools: [readOffer, answerOffer], dispatch: loggingDispatch([]), onRefused: failing })).rejects.toThrow('hook-broke');
+    expect(later).toBe(0);
+  });
+
+  it('on tool-limit ends the turn with that error and no further model call', async () => {
+    let later = 0;
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }])
+      .respond(() => ((later += 1), new AIMessage('Done.')));
+    await expect(runAgent({ ...baseOptions(controlOf()), model, tools: [readOffer, answerOffer], dispatch: loggingDispatch([]), budget: createTurnBudget({ toolCalls: 0 }), onRefused: failing })).rejects.toThrow('hook-broke');
+    expect(later).toBe(0);
+  });
+
+  it('on turn-stopped ends the turn with that error', async () => {
+    const control = controlOf();
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'read_items', args: {} }])
+      .respond(new AIMessage('Done.'));
+    await expect(
+      runAgent({
+        ...baseOptions(control),
+        model,
+        tools: [readOffer, answerOffer],
+        dispatch: () => {
+          control.stop = true;
+          return Promise.resolve('stopped');
+        },
+        onRefused: failing,
+      }),
+    ).rejects.toThrow('hook-broke');
+  });
+});
+
+describe('an error that is not the framework\'s own input error', () => {
+  it('is not reported as invalid-arguments', async () => {
+    const refusals: ToolRefusal[] = [];
+    const control = new AbortController();
+    const model = fakeModel()
+      .respondWithTools([{ name: 'read_items', args: {} }, { name: 'read_items', args: {} }])
+      .respond(new AIMessage('Done.'));
+    const run = runAgent({
+      ...baseOptions(controlOf()),
+      signal: control.signal,
+      model,
+      tools: [readOffer, answerOffer],
+      dispatch: () => {
+        control.abort();
+        return Promise.resolve('1 item');
+      },
+      onRefused: (refusal) => void refusals.push(refusal),
+    });
+    await run.catch(() => undefined);
+    expect(refusals.filter((refusal) => refusal.reason === 'invalid-arguments')).toEqual([]);
   });
 });
