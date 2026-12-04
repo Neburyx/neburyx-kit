@@ -21,10 +21,19 @@ const FAN = 'fan_in_out_windowed';
 const MOVEMENT = 'rapid_movement';
 const real = (limits?: { defaults: Record<string, number> }): AnalysisRunner => createAnalysisRunner({ registry: createAlgorithmRegistry([fanInOutWindowed, rapidMovement]), ...(limits === undefined ? {} : { limits }) });
 
-/** The real runner, with the result of each algorithm changed on its way out, and a record of the requests it got. */
-function stubbed(change: Change, before: (name: string) => void = () => undefined, inner = real()) {
+const withoutDeadline = (given: AnalysisRequest): AnalysisRequest => {
+  if (typeof given.limits !== 'object' || given.limits === null || !('deadlineMs' in given.limits)) return given;
+  const { deadlineMs: _deadline, ...rest } = given.limits;
+  return { ...given, limits: rest };
+};
+
+/**
+ * The real runner, with the result of each algorithm changed on its way out, and a record of the requests it got. With `unbounded` the record keeps the deadline the tool asked for, but the real run is
+ * given none: the runner times a run by the system clock, and a run that was given the tool's few remaining milliseconds could be cut off by the load of the machine the test runs on.
+ */
+function stubbed(change: Change, before: (name: string) => void = () => undefined, inner = real(), unbounded = false) {
   const requests: AnalysisRequest[] = [];
-  const runner: AnalysisRunner = { run: async (given) => { requests.push(given); before(given.algorithm); return change(given.algorithm, await inner.run(given)); } };
+  const runner: AnalysisRunner = { run: async (given) => { requests.push(given); before(given.algorithm); return change(given.algorithm, await inner.run(unbounded ? withoutDeadline(given) : given)); } };
   return { runner, requests, names: () => requests.map((one) => one.algorithm) };
 }
 const only = (target: string, change: (result: AnalysisResult) => AnalysisResult): Change => (name, result) => (name === target ? change(result) : result);
@@ -98,7 +107,7 @@ describe('a partial flow summary', () => {
 describe('the deadline of a flow summary', () => {
   const clockRun = (advance: number, overrides: Partial<FlowSummaryToolOptions> = {}, change: Change = (_, result) => result) => {
     let now = 100;
-    const stub = stubbed(change, (name) => { if (name === FAN) now += advance; });
+    const stub = stubbed(change, (name) => { if (name === FAN) now += advance; }, real(), true);
     return { stub, result: resultOf({ runner: stub.runner, projection: () => flows, clock: () => now, ...overrides }) };
   };
   const deadlineOf = (request: AnalysisRequest | undefined): unknown => (typeof request?.limits === 'object' && request.limits !== null && 'deadlineMs' in request.limits ? request.limits.deadlineMs : undefined);
@@ -128,7 +137,7 @@ describe('the deadline of a flow summary', () => {
 
   it('takes the deadline from the fan result, so a lower deadline of the runner is the tool\'s', async () => {
     let now = 0;
-    const stub = stubbed((_, result) => result, (name) => { if (name === FAN) now += 700.25; }, real({ defaults: { deadlineMs: 1_000 } }));
+    const stub = stubbed((_, result) => result, (name) => { if (name === FAN) now += 700.25; }, real({ defaults: { deadlineMs: 1_000 } }), true);
     const result = await resultOf({ runner: stub.runner, projection: () => flows, clock: () => now });
     expect(result.status).toBe('ok');
     expect(deadlineOf(stub.requests[1])).toBe(299);
