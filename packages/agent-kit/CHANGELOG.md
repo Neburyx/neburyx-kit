@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-04
+
 ### Fixed
 
 - A refused call is now reported in its place in the order of the response, between the dispatches of the calls before and after it, and decided after the calls before it have run. Before, a refusal could be reported ahead of an earlier call's dispatch, and a hook that failed on it could stop an earlier call from running.
