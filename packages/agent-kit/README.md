@@ -13,6 +13,10 @@ a `ToolDispatch`, a host-owned `AgentControl`, the call ceiling `maxCalls` and t
   request. A call to any other name is refused before the host is asked, and the model reads "This tool is not available now."
 - **The host dispatches.** For an offered tool whose arguments fit its schema the loop calls `dispatch({ callId, name, args }, control)`; the text returned is what the model reads. Arguments that do not fit are not
   dispatched: the model reads a fixed sentence with nothing of the framework's error. Calls of one response run one after another. An error the dispatch throws ends the turn and is thrown from `runAgent` as it was.
+- **Refused calls are reported.** With the optional `onRefused` hook the host hears of every call the loop refuses without asking `dispatch`, one after another in the order of the response and before the model reads the
+  refusal. A report is `{ callId, reason, name? }`: `reason` is `unknown-tool`, `invalid-arguments`, `reserved-for-answer`, `tool-limit` or `turn-stopped`, and `name` is there only when it is a name that was offered
+  (a made-up name is never passed on). No argument, value or error text is carried. A hook that throws or rejects ends the turn like a dispatch that throws: `control.stop` is set, no further model call is made, no later
+  call is reported and the error is thrown from `runAgent`. The fixed sentence the loop returns for a call after a dispatch failed is not itself a report. Without the hook nothing changes.
 - **The last call is kept for the final tool.** On the last call `maxCalls` allows, or once a dispatch sets `control.answerOnly`, only the final tool is offered and run. A dispatch sets `control.stop` to end the turn.
 - **A request that does not fit.** With `beforeCall` the host sees the text of each request before it counts as a call and can refuse it. The loop then first replaces earlier read results that the newest one repeats
   line for line by `SUPERSEDED_TEXT`, then offers the final tool only, then leaves out the newest reads one at a time (telling the host through `onTrim` how many reads stay) and refuses the request when nothing more can be
@@ -260,11 +264,13 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 |---|---|
 | `runAgent` | Runs one deepagents turn over exactly the tools given, asking the host for each tool |
 | `AgentRun` | What a turn reports: the end, the tools offered and assembled per request, the calls, and the counts of refused, trimmed, reserve-refused and stubbed |
-| `AgentRunOptions` | The model, the texts, the offers, the dispatch, the control, the limits and the optional `budget`, `beforeCall` and `onTrim` |
+| `AgentRunOptions` | The model, the texts, the offers, the dispatch, the control, the limits and the optional `budget`, `beforeCall`, `onTrim` and `onRefused` |
 | `AgentEnd` | How a turn ended: `answered`, `refused`, `budget`, `stopped`, `call-limit` or `no-tool-call` |
 | `AgentControl` | The host-owned object a dispatch and the loop share: `stop`, `answerOnly`, `answered`, `calls` and `extra` |
 | `ToolOffer` | A tool the model is offered: name, description and the Zod schema of its arguments |
 | `ToolRequest` | What the model asked for: the call's ID, the offered name and arguments that fit the schema |
+| `ToolRefusal` | What `onRefused` is given for a refused call: `callId`, `reason` and, for an offered name, `name` |
+| `RefusalReason` | Why a call was refused: `unknown-tool`, `invalid-arguments`, `reserved-for-answer`, `tool-limit` or `turn-stopped` |
 | `ToolDispatch` | The host's answer to a request: `(request, control) => Promise<string>`, the text the model reads |
 | `registerProfiles` | Registers, once, the profile that removes deepagents' own tools, for the audited model and a bare model of each provider |
 | `AUDITED_PROFILE_KEY` | The profile key of the audited model: the prefix of `AUDITED_MODEL_NAME`, so the pair cannot drift |

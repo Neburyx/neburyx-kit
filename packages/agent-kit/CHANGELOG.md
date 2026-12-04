@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `runAgent` takes an optional `onRefused` hook, called and awaited for every call the loop refuses before it asks the host's dispatch: a name that is not offered, arguments that do not fit, a read asked for after the calls were kept for the answer, a call over the tool-call limit and a call after the turn was stopped. It is given `ToolRefusal` (`callId`, `reason` and `name` only for an offered name, never an argument or an error text); `RefusalReason` names the five reasons. A hook that throws or rejects ends the turn like a dispatch that throws.
+
+### Changed
+
+- A call whose arguments do not fit its tool is now recognised before the framework runs the tool; the model still reads the same fixed sentence, and nothing else about a turn changes for a host that gives no hook.
+
 ## 0.2.0 - 2026-12-03
 
 ### Changed

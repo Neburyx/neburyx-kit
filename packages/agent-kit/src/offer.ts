@@ -32,3 +32,16 @@ export interface AgentControl {
  * The host's answer to a tool request: the text the model reads. An error it throws ends the turn and is thrown from `runAgent` as it was; the model never reads it.
  */
 export type ToolDispatch = (request: ToolRequest, control: AgentControl) => Promise<string>;
+
+/** Why the loop refused a call without asking the host's dispatch. */
+export type RefusalReason = 'unknown-tool' | 'invalid-arguments' | 'reserved-for-answer' | 'tool-limit' | 'turn-stopped';
+
+/**
+ * A call the loop refused before the host's dispatch: the call's ID (the framework's, or one the loop makes when it gave none, never the name), why, and the name only when it is one of the offered names.
+ * It carries no argument, no value and no error text, and a name the model made up is never passed on.
+ */
+export interface ToolRefusal {
+  readonly callId: string;
+  readonly reason: RefusalReason;
+  readonly name?: string;
+}

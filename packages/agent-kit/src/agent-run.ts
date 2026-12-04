@@ -1,13 +1,14 @@
 import './framework-guard-load.ts';
 import { createDeepAgent } from 'deepagents';
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
-import { createMiddleware, tool } from 'langchain';
+import { ToolInvocationError, createMiddleware, tool } from 'langchain';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { withoutEarlierThinking, withoutThinking, type ToolChatModel } from '@neburyx-kit/llm-runtime';
 import { MODEL_CALLS, TOOL_CALLS, type Budget } from './budget.ts';
 import { clearTracingVariables } from './framework-guard.ts';
-import type { AgentControl, ToolDispatch, ToolOffer } from './offer.ts';
+import { ToolInputParsingException } from '@langchain/core/tools';
+import type { AgentControl, RefusalReason, ToolDispatch, ToolOffer, ToolRefusal } from './offer.ts';
 import { registerProfiles } from './profiles.ts';
 import { fitRequest, nameOf, textOf, toolText } from './request-fit.ts';
 
@@ -24,6 +25,11 @@ export interface AgentRunOptions {
   readonly maxCalls: number;
   readonly finalTool: string;
   readonly signal: AbortSignal;
+  /**
+   * Called, and awaited, for each call the loop refuses without asking `dispatch` (a name that is not offered, arguments that do not fit, a read after the calls were kept for the answer, a read the budget refuses, a call after the turn
+   * was stopped), in order with the dispatches of the same response and before the model reads the fixed sentence. A hook that throws or rejects ends the turn like a dispatch that throws: no further model call, and the error is thrown from `runAgent`.
+   */
+  readonly onRefused?: (refusal: ToolRefusal) => void | Promise<void>;
   /** The host's counters for this turn (and the run it belongs to): a model call spends `modelCalls` before it is made and a tool request other than the final tool spends `toolCalls` before the host is asked. */
   readonly budget?: Budget;
   /** Called with the text of each model request as it will be sent (the system prompt deepagents assembled, the messages and the tools offered), before it counts as a call; false ends the turn without the call. */
@@ -90,6 +96,20 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
   let trimmed = false;
   let previousTools: string | undefined;
   let readsRun = 0;
+  let hookFailed = false;
+  let refusalNumber = 0;
+  // a hook that fails ends the turn like a dispatch that throws; once it has failed, no later call reports
+  const report = async (reason: RefusalReason, callId: string | undefined, name: string | undefined): Promise<void> => {
+    if (options.onRefused === undefined || hookFailed) return;
+    refusalNumber += 1;
+    try {
+      await options.onRefused({ callId: callId ?? `refused-${refusalNumber}`, reason, ...(name === undefined ? {} : { name }) });
+    } catch (error) {
+      hookFailed = true;
+      failure ??= { error };
+      options.control.stop = true;
+    }
+  };
   const reserved = (): boolean => options.control.answerOnly || modelCalls + options.control.extra >= options.maxCalls;
   const structured: StructuredToolInterface[] = options.tools.map(
     (entry) =>
@@ -97,9 +117,13 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
         (args: Record<string, unknown>, config) => {
           // the calls of one model response are run one after another, so that a stop set by one is seen by the next
           const result = queue.then(async () => {
-            if (options.control.stop) return STOPPED_TEXT;
+            if (options.control.stop) {
+              await report('turn-stopped', config?.toolCall?.id, entry.name);
+              return STOPPED_TEXT;
+            }
             if (entry.name !== options.finalTool && options.budget?.spend(TOOL_CALLS).ok === false) {
               options.control.answerOnly = true;
+              await report('tool-limit', config?.toolCall?.id, entry.name);
               return TOOL_LIMIT_TEXT;
             }
             called.push({ name: entry.name, args });
@@ -168,11 +192,26 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRun> {
       const { name, id } = request.toolCall;
       // a read the model asked for after the calls were kept for the answer: the call limit cut the reading short
       if (allowed.has(name) && reserved() && name !== options.finalTool) reserveRefused = true;
-      if (!allowed.has(name) || (reserved() && name !== options.finalTool)) return new ToolMessage({ content: NOT_AVAILABLE_TEXT, tool_call_id: id ?? name, name });
+      // a refusal is reported on the same queue as the dispatches, so the host sees the calls of a response in order
+      const refuse = (reason: RefusalReason, content: string): Promise<ToolMessage> => {
+        const result = queue.then(async () => {
+          await report(reason, id, allowed.has(name) ? name : undefined);
+          return new ToolMessage({ content, tool_call_id: id ?? name, name });
+        });
+        queue = result.then(() => undefined);
+        return result;
+      };
+      if (!allowed.has(name)) return refuse('unknown-tool', NOT_AVAILABLE_TEXT);
+      if (reserved() && name !== options.finalTool) return refuse('reserved-for-answer', NOT_AVAILABLE_TEXT);
+      // arguments that do not fit are refused here, in the order of the response, before the framework would throw for them later
+      const offer = options.tools.find((entry) => entry.name === name);
+      if (offer !== undefined && !offer.schema.safeParse(request.toolCall.args).success) return refuse('invalid-arguments', BAD_ARGUMENTS_TEXT);
       try {
         return await handler(request);
-      } catch {
-        // a call whose arguments do not fit the tool is told so in a fixed sentence: the error of the framework holds a trace and local paths
+      } catch (error) {
+        // a call whose arguments do not fit the tool is told so in a fixed sentence: the error of the framework holds a trace and local paths; only the framework's own input error is reported as that refusal
+        // the framework wraps the error of the tool; the error inside is the one to read
+        if ((ToolInvocationError.isInstance(error) ? error.toolError : error) instanceof ToolInputParsingException) return refuse('invalid-arguments', BAD_ARGUMENTS_TEXT);
         return new ToolMessage({ content: BAD_ARGUMENTS_TEXT, tool_call_id: id ?? name, name });
       }
     },

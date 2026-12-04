@@ -7,7 +7,7 @@ export { ACCEPTED_TEXT, ALREADY_ANSWERED_TEXT, createCheckedAnswer } from './che
 export type { AnswerCheck, CheckedAnswer } from './checked-answer.ts';
 export { DUPLICATE_NAME_CODE, createDescriptorRegistry } from './descriptor-registry.ts';
 export type { DescriptorRegistry, RegisterResult } from './descriptor-registry.ts';
-export type { AgentControl, ToolDispatch, ToolOffer, ToolRequest } from './offer.ts';
+export type { AgentControl, RefusalReason, ToolDispatch, ToolOffer, ToolRefusal, ToolRequest } from './offer.ts';
 export { AUDITED_PROFILE_KEY, DEFAULT_TOOL_NAMES, PROFILE_KEYS, registerProfiles } from './profiles.ts';
 export { applyTracingSetting, clearTracingVariables, isTracingVariable, readTracingOptIn, tracingNotice } from './framework-guard.ts';
 export type { TracingOutcome } from './framework-guard.ts';
