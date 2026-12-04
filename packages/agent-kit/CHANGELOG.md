@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-04
+
+### Added
+
+- `createStarterAnalysisRunner(options?)` makes the library's `AnalysisRunner` for the four starter analysis tools, with exactly the algorithms they run registered, so a host needs no direct use of `@neburyx-kit/graph-analysis`. The package also re-exports `DEFAULT_LIMITS`, `LIMIT_CEILINGS`, `DEFAULT_MAX_WORKERS` and the types `Limits`, `LimitSettings` and `AnalysisRunner`.
+
 ## 0.4.0 - 2026-12-04
 
 ### Added

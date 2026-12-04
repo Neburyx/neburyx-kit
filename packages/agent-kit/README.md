@@ -242,6 +242,10 @@ The model supplies only typed arguments: `windowStart` and `windowEnd` (instants
 
 `flowSummaryContractCases` from `./testing` holds the descriptor and the arguments the tool must accept and refuse, for `toolContractFailures`; `flowSummaryBehaviourFailures({ toolFor })` runs the rules a schema cannot state against a replacement and returns each failed case.
 
+## The starter analysis runner
+
+`createStarterAnalysisRunner(options?)` makes the library's `AnalysisRunner` for the four starter analysis tools. Its registry holds exactly the algorithms those tools run (the cycle finder, the three centrality measures, the Louvain communities, the windowed fan-in and fan-out, the rapid movement and the shared identifiers) and no other, so a host builds the runner once and hands it to `createFindCyclesTool`, `createRankAndGroupTool`, `createFlowSummaryTool` and `createSharedIdentifiersTool` without naming `@neburyx-kit/graph-analysis`. The options are the library's runner options except the registry (`limits`, `clock`, `maxWorkers`, `workerUrl`). The package also re-exports the library's `DEFAULT_LIMITS`, `LIMIT_CEILINGS` and `DEFAULT_MAX_WORKERS`, and the types `Limits`, `LimitSettings` and `AnalysisRunner`, so a host can read the starting figures and ceilings it configures.
+
 ## Budgets
 
 A run budget (`createRunBudget`) is created once; each turn begins its own budget from it (`beginTurn`), and `createTurnBudget` makes one with no run behind it. A budget holds integer limits by dimension; a dimension with
@@ -337,6 +341,14 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `GetElementsOptions` | The recorder the spec is built with |
 | `GetElementsRecorder` | Stores a read's records and returns the keys the result cites |
 | `checkVersionChange` | The issues that stop one descriptor from being the next version of another |
+| `createStarterAnalysisRunner` | Makes the runner of the four starter analysis tools, with the algorithms they run registered and no other |
+| `StarterAnalysisRunnerOptions` | The library's runner options except the registry |
+| `DEFAULT_LIMITS` | The library's starting limits for an analysis run |
+| `LIMIT_CEILINGS` | The library's ceilings, above which a limit is refused |
+| `DEFAULT_MAX_WORKERS` | The default bound on the workers of one runner |
+| `Limits` | The limits of an analysis run |
+| `LimitSettings` | The limits a request or a runner may set |
+| `AnalysisRunner` | The library's runner: `run(request)` |
 | `createFindCyclesTool` | Makes the `find_cycles` tool from the host's runner, projection function and optional signal |
 | `findCyclesDescriptor` | The descriptor of `find_cycles`: its name, version, kind, cost class and both schemas |
 | `FindCyclesToolOptions` | The runner, the projection function and the optional signal |

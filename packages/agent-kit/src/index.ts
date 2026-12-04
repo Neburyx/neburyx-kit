@@ -37,3 +37,5 @@ export { FLOW_SUMMARY_COVERAGE_KEY, createFlowSummaryTool, flowSummaryDescriptor
 export type { FlowSummaryToolOptions } from './flow-summary-tool.ts';
 export { MAX_GROUPS, MAX_GROUP_MEMBERS, MAX_RANKED, RANK_AND_GROUP_COVERAGE_KEY, createRankAndGroupTool, rankAndGroupDescriptor } from './rank-and-group-tool.ts';
 export type { RankAndGroupToolOptions } from './rank-and-group-tool.ts';
+export { DEFAULT_LIMITS, DEFAULT_MAX_WORKERS, LIMIT_CEILINGS, createStarterAnalysisRunner } from './starter-analysis-runner.ts';
+export type { AnalysisRunner, LimitSettings, Limits, StarterAnalysisRunnerOptions } from './starter-analysis-runner.ts';
