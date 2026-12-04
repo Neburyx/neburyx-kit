@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-04
+
 ### Fixed
 
 - A value that carries the `truncated` label is never equal to any value: `valuesEqual` returns false when either side carries it, itself included, so two texts cut to a limit with the same start, or a cut text and a whole text of that start, are never equal. `context.read.value` gives none for a text cut to a limit and counts it as `unavailable-value`, so `shared_identifiers` never groups a cut text and counts it as skipped. Values with no label behave as before.
