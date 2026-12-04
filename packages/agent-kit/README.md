@@ -187,6 +187,8 @@ const contract = await toolContractFailures(myTool, PATH_CONTRACT_CASES);
 const behaviour = await pathBehaviourFailures({ toolFor: (testReader, limits) => buildMyTool(testReader, limits) });
 ```
 
+A host that lets the model narrow a search by relationship type passes `relationshipTypes: [...]` (the types the source allows, at least one, each a non-empty string, none twice; any other list makes `createPathToolSpec` throw `invalid-relationship-types`) and registers `pathsOperationFor(types)` instead of `PATHS_OPERATION`. The tool then also offers an optional `relationshipTypes` argument: a list of those types with none twice. A value outside the list, a type twice, a list that is not an array and an item that is not a string are refused with the set's `invalid-arguments` before any read. The request always carries the types the read may follow: the model's subset, or every given type when the model gave none or an empty list. The operation and the tool's descriptor carry the types as an enum (the embedded schema has no uniqueness keyword, so the tool's argument check refuses a type twice) under the version `1.1.0` (`PATHS_TYPED_VERSION`); without the option nothing changes. `pathContractCasesFor(types)` (in `./testing`) holds the contract cases of the typed tool; `pathBehaviourFailures` keeps its own fixtures and judges the tool without the option.
+
 `PATH_CONTRACT_CASES` holds the arguments the schemas agree on; `pathBehaviourFailures` runs the known paths (requests sent, coverage), the hop and path limits and their labelled partial results, paging, the rules a schema cannot state, a result with no
 path, a path the reader made up and another source over a synthetic graph it builds, and lists each case that failed.
 
@@ -381,7 +383,10 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `PATHS_OVER_LIMIT_CODE` | The code of the omission for valid paths dropped beyond `maxPaths` |
 | `PATHS_OPERATION` | The operation descriptor a host registers: the two entities and the hop and path bounds, closed at every depth |
 | `createPathToolSpec` | Builds the `ReadToolSpec` of `find_paths` from the host's `recordCoverage` |
-| `PathToolOptions` | The host's `recordCoverage` function |
+| `PathToolOptions` | The host's `recordCoverage` function and the optional `relationshipTypes` the tool may narrow by |
+| `pathsOperationFor` | The operation descriptor to register when the tool narrows by relationship type: `PATHS_OPERATION` with the types as an enum, version `1.1.0` |
+| `PATHS_TYPED_VERSION` | The version of the operation and the tool descriptor when relationship types are given (`1.1.0`) |
+| `PATHS_INVALID_RELATIONSHIP_TYPES_CODE` | The code in the error `createPathToolSpec` and `pathsOperationFor` throw for a list of types that cannot be an enum |
 | `createSharedIdentifiersTool` | Makes the tool `shared_identifiers` over a runner and the host's projection function |
 | `SharedIdentifiersToolOptions` | The runner, `project`, the roles, the optional limits, `runnerLimits` and signal |
 | `SharedIdentifiersRoles` | The actor role, the identifier role and the optional value key |
@@ -441,6 +446,7 @@ the model reads. An accepted answer is held once, sets `control.answered` and `c
 | `ExpandBehaviourFailure` | One failed case: a code and its name |
 | `ExpandBehaviourCode` | The codes the behaviour suite uses |
 | `PATH_CONTRACT_CASES` | The contract cases a replacement of `find_paths` must pass with `toolContractFailures` |
+| `pathContractCasesFor` | The contract cases of `find_paths` built with `relationshipTypes`: those of `PATH_CONTRACT_CASES` and a subset, an empty list and the whole list, a type outside the list, a list that is not an array and an item that is not a string |
 | `pathBehaviourFailures` | Runs the known paths, limits, partial labels, paging, semantic refusals, empty result, made-up path and source cases against a `find_paths` tool and lists the failures |
 | `PathBehaviourFixture` | What a fork supplies: its tool built over the suite's reader and limits |
 | `PathBehaviourFailure` | One failed case: a code and its name |

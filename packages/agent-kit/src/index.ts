@@ -25,7 +25,7 @@ export { GET_ELEMENTS, GET_ELEMENTS_DESCRIPTOR, GET_ELEMENTS_OPERATION, MAX_REFE
 export type { GetElementsOptions, GetElementsRecorder } from './get-elements.ts';
 export { FIND_CYCLES_COVERAGE_KEY, MAX_CYCLE_LENGTH, createFindCyclesTool, findCyclesDescriptor } from './find-cycles-tool.ts';
 export type { FindCyclesToolOptions } from './find-cycles-tool.ts';
-export { PATHS_DEFAULT_MAX_HOPS, PATHS_DEFAULT_MAX_PATHS, PATHS_MAX_HOPS_CEILING, PATHS_MAX_PATHS_CEILING, PATHS_OPERATION, PATHS_OVER_LIMIT_CODE, PATHS_TOOL_NAME, createPathToolSpec } from './path-tool.ts';
+export { PATHS_DEFAULT_MAX_HOPS, PATHS_DEFAULT_MAX_PATHS, PATHS_MAX_HOPS_CEILING, PATHS_MAX_PATHS_CEILING, PATHS_INVALID_RELATIONSHIP_TYPES_CODE, PATHS_OPERATION, PATHS_OVER_LIMIT_CODE, PATHS_TOOL_NAME, PATHS_TYPED_VERSION, createPathToolSpec, pathsOperationFor } from './path-tool.ts';
 export type { PathToolOptions } from './path-tool.ts';
 export { LIST_NOT_LOADED_CODE, NOT_COMPARED_CODE, NOT_RETURNED_CODE, NO_LIST_LOADED_CODE, SCREEN_LIST_DESCRIPTOR, SCREEN_LIST_NAME, createScreenListTool } from './screen-list.ts';
 export type { ScreenListOptions } from './screen-list.ts';

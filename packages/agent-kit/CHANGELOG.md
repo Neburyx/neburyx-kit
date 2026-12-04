@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `createPathToolSpec` takes an optional `relationshipTypes` (the types a source allows). The model may then narrow a search with `relationshipTypes`, a list of those types with none twice; omitted or empty means all of them, and the request always carries the types the read may follow. A value outside the list, a type twice and a list that is not an array are refused before any read. `pathsOperationFor(types)` is the operation to register (the types as an enum, version `1.1.0`), `PATHS_TYPED_VERSION` and `PATHS_INVALID_RELATIONSHIP_TYPES_CODE` are new, and `pathContractCasesFor(types)` in `./testing` holds the contract cases. A list of no type, a type twice or an empty type makes `createPathToolSpec` and `pathsOperationFor` throw. Without the option nothing changes.
+
 ## 0.3.1 - 2026-12-04
 
 ### Fixed

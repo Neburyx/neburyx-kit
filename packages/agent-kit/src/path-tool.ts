@@ -24,6 +24,35 @@ export const PATHS_OPERATION: OperationDescriptor = {
   parameters: { type: 'object', properties: { from: entity, to: entity, maxHops: hops, maxPaths: pathCount }, required: ['from', 'to', 'maxHops', 'maxPaths'], additionalProperties: false },
 };
 
+export const PATHS_TYPED_VERSION = '1.1.0';
+export const PATHS_INVALID_RELATIONSHIP_TYPES_CODE = 'invalid-relationship-types';
+
+/** The relationship types a host passes: at least one, each a non-empty string, none twice. A list an enum cannot be built from is refused when the spec is built, never at a model's call. */
+function checkedTypes(types: readonly string[]): readonly string[] {
+  if (types.length === 0 || types.some((type) => typeof type !== 'string' || type === '') || new Set(types).size !== types.length) throw new TypeError(`find_paths refused: ${PATHS_INVALID_RELATIONSHIP_TYPES_CODE}`);
+  return [...types];
+}
+
+const typesProperty = (types: readonly string[]) => ({ type: 'array', maxItems: types.length, items: { type: 'string', enum: [...types] } }) as const;
+
+/**
+ * The operation a host registers for `find_paths` when it narrows a search by relationship type: `PATHS_OPERATION` with a required `relationshipTypes` list whose items are one of the given types (at most as many as there are; the embedded schema has no uniqueness keyword, so the tool's argument check refuses a type twice before the operation is reached),
+ * under the version `1.1.0`. The tool sends the model's subset, or every given type when the model gave none, so the operation always receives the types the read may follow.
+ */
+export function pathsOperationFor(relationshipTypes: readonly string[]): OperationDescriptor {
+  const types = checkedTypes(relationshipTypes);
+  return {
+    name: PATHS_OPERATION_NAME,
+    version: PATHS_TYPED_VERSION,
+    parameters: {
+      type: 'object',
+      properties: { from: entity, to: entity, maxHops: hops, maxPaths: pathCount, relationshipTypes: typesProperty(types) },
+      required: ['from', 'to', 'maxHops', 'maxPaths', 'relationshipTypes'],
+      additionalProperties: false,
+    },
+  };
+}
+
 const inputSchema = { type: 'object', properties: { from: entity, to: entity, maxHops: hops, maxPaths: pathCount, continuation: text }, required: ['from', 'to'], additionalProperties: false } as const;
 
 const outputSchema = {
@@ -71,6 +100,27 @@ export const pathArgumentsSchema = z
   })
   .refine((args) => args.from.sourceId === args.to.sourceId)
   .refine((args) => key(args.from) !== key(args.to));
+
+/** The descriptor of `find_paths` that offers `relationshipTypes`: the tool's input with an optional list of the given types, under the version `1.1.0`. */
+export function pathToolDescriptorFor(relationshipTypes: readonly string[]) {
+  const types = checkedTypes(relationshipTypes);
+  return { ...PATHS_TOOL_DESCRIPTOR, version: PATHS_TYPED_VERSION, inputSchema: { ...inputSchema, properties: { ...inputSchema.properties, relationshipTypes: typesProperty(types) } } } as const;
+}
+
+/** The arguments the model may give when it may narrow by relationship type: those of `pathArgumentsSchema` and an optional `relationshipTypes` of the given types, none twice. */
+function typedArgumentsSchema(types: readonly string[]) {
+  return z
+    .strictObject({
+      from: entityArgument,
+      to: entityArgument,
+      maxHops: z.number().int().min(1).max(PATHS_MAX_HOPS_CEILING).optional(),
+      maxPaths: z.number().int().min(1).max(PATHS_MAX_PATHS_CEILING).optional(),
+      continuation: z.string().min(1).optional(),
+      relationshipTypes: z.array(z.enum(types as [string, ...string[]])).refine((chosen) => new Set(chosen).size === chosen.length).optional(),
+    })
+    .refine((args) => args.from.sourceId === args.to.sourceId)
+    .refine((args) => key(args.from) !== key(args.to));
+}
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -130,20 +180,33 @@ export interface PathToolOptions {
    * results get two keys; the host keeps the record for the evidence set of the answer.
    */
   readonly recordCoverage: (coverage: Coverage) => string;
+  /**
+   * The relationship types the host allows a search to follow in this source. Given, the model may narrow a search with `relationshipTypes`, a list of these types with none twice; omitted or empty means all of
+   * them, and the request always carries the types it follows (the operation to register is `pathsOperationFor(types)`). Not given, the tool has no such argument and the operation is `PATHS_OPERATION`. The list
+   * must hold at least one type, each a non-empty string and none twice; building the spec refuses any other list.
+   */
+  readonly relationshipTypes?: readonly string[];
 }
 
 const dropped = (count: number): { readonly code: string; readonly count: CountLabel } => ({ code: PATHS_OVER_LIMIT_CODE, count: { quality: 'exact', value: count, scope: 'page' } });
 
 /**
- * The spec of the `find_paths` read tool, for `dispatch.tool(spec)`. A host registers `PATHS_OPERATION`, binds `find_paths` to its operation and adds the tool as a starter. Every request states its bounds. The result lists the
+ * The spec of the `find_paths` read tool, for `dispatch.tool(spec)`. A host registers `PATHS_OPERATION` (or `pathsOperationFor(types)` when it passes `relationshipTypes`), binds `find_paths` to its operation and adds the tool as a starter. Every request states its bounds. The result lists the
  * nodes and edges the reader returned and, when exactly one page was kept, the paths the reader gave that are valid; a stop at a limit is carried as the reader reported it.
  */
 export function createPathToolSpec(options: PathToolOptions): ReadToolSpec {
+  const types = options.relationshipTypes === undefined ? undefined : checkedTypes(options.relationshipTypes);
   return {
-    descriptor: PATHS_TOOL_DESCRIPTOR,
+    descriptor: types === undefined ? PATHS_TOOL_DESCRIPTOR : pathToolDescriptorFor(types),
     description: 'Finds the simple paths between two entities of one source, within a hop limit and a path limit. When the result has a continuation, give it back to read the next paths; a result that stopped at a limit says so.',
-    schema: pathArgumentsSchema,
-    toParameters: (args) => ({ from: args['from'], to: args['to'], maxHops: args['maxHops'] ?? PATHS_DEFAULT_MAX_HOPS, maxPaths: args['maxPaths'] ?? PATHS_DEFAULT_MAX_PATHS }),
+    schema: types === undefined ? pathArgumentsSchema : typedArgumentsSchema(types),
+    toParameters: (args) => ({
+      from: args['from'],
+      to: args['to'],
+      maxHops: args['maxHops'] ?? PATHS_DEFAULT_MAX_HOPS,
+      maxPaths: args['maxPaths'] ?? PATHS_DEFAULT_MAX_PATHS,
+      ...(types === undefined ? {} : { relationshipTypes: Array.isArray(args['relationshipTypes']) && args['relationshipTypes'].length > 0 ? args['relationshipTypes'] : types }),
+    }),
     toContinuation: (args) => (typeof args['continuation'] === 'string' ? args['continuation'] : undefined),
     toResult: (read, args): ToolResult => {
       const nodes = distinct(read.elements.flatMap((element) => (isEdge(element) ? [] : [{ ref: element.ref, ...(element.role === undefined ? {} : { role: element.role }) }])), (node) => node.ref);
@@ -190,3 +253,23 @@ export const PATH_CONTRACT_CASES = {
     { from: ends[0], to: ends[1], continuation: '' },
   ],
 } as const;
+
+/**
+ * The cases a replacement of `find_paths` that narrows by relationship type must pass with `toolContractFailures`, for the given types: those of `PATH_CONTRACT_CASES`, a valid subset, a valid empty list and the whole list,
+ * and an invalid type that is not one of them, a list that is not an array and an item that is not a string. A type given twice is refused by the tool's argument check but cannot be stated in the embedded schema, so it is not a contract case (the tool's own tests cover it).
+ */
+export function pathContractCasesFor(relationshipTypes: readonly string[]) {
+  const types = checkedTypes(relationshipTypes);
+  const first = types[0] as string;
+  return {
+    descriptor: pathToolDescriptorFor(types),
+    valid: [...PATH_CONTRACT_CASES.valid, { from: ends[0], to: ends[1], relationshipTypes: [first] }, { from: ends[0], to: ends[1], relationshipTypes: [] }, { from: ends[0], to: ends[1], relationshipTypes: [...types] }],
+    invalid: [
+      ...PATH_CONTRACT_CASES.invalid,
+      { from: ends[0], to: ends[1], relationshipTypes: ['not-one-of-them'] },
+      { from: ends[0], to: ends[1], relationshipTypes: first },
+      { from: ends[0], to: ends[1], relationshipTypes: [1] },
+      { from: ends[0], to: ends[1], relationshipTypes: [first, 'not-one-of-them'] },
+    ],
+  };
+}
