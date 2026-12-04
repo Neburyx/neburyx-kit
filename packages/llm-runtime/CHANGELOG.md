@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-04
+
+### Changed
+
+- Names `@neburyx-kit/contracts` 0.2.0, where 0.2.0 of this package named 0.1.0. No code changed.
+
 ## 0.2.0 - 2026-12-03
 
 ### Changed
