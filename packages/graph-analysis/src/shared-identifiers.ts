@@ -209,7 +209,7 @@ async function emitValueGroups(valued: readonly Valued[], holders: ReadonlyMap<s
   return true;
 }
 
-/** The actors that share an identifier node, or an identifier value, each group citing its edges; a masked or unavailable value is never grouped. */
+/** The actors that share an identifier node, or an identifier value, each group citing its edges; a masked or unavailable value, or a text cut to a limit, is never grouped. */
 export const sharedIdentifiers: CooperativeAlgorithm = {
   kind: 'cooperative',
   name: 'shared_identifiers',

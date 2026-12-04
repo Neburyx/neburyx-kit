@@ -1,5 +1,6 @@
 import { COUNT_SCOPES, SKIP_CODES, type CountLabel, type SkipCode } from '@neburyx-kit/contracts';
 import type { AlgorithmContext, PresentValue, PreparedEdge, TimeSpan, ValueOwner } from './algorithm.ts';
+import { isCut } from './values.ts';
 
 export interface SkippedEntry {
   readonly code: SkipCode;
@@ -24,7 +25,8 @@ export function createSkipLedger(): SkipLedger {
     value(owner: ValueOwner, key: string): PresentValue | undefined {
       const value = owner.values?.find((candidate) => candidate.key === key);
       if (value === undefined) return undefined;
-      if (value.state === 'present') return value;
+      if (value.state === 'present' && !isCut(value)) return value;
+      // a text cut to a limit is only the start of the real value, so the whole value is unavailable
       skip(value.state === 'masked' ? 'masked-value' : 'unavailable-value', JSON.stringify([owner.id, key]));
       return undefined;
     },

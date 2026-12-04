@@ -32,7 +32,7 @@ export interface ValueOwner {
 /** The only way an algorithm reads a value or a time, which is how a skip is counted once. */
 export interface AlgorithmContext {
   readonly read: {
-    /** The present value of `key` on the owner. A masked or unavailable value gives none and is counted as skipped. A key the owner does not hold gives none and is not counted. */
+    /** The present value of `key` on the owner. A masked or unavailable value gives none and is counted as skipped, and so does a text cut to a limit (counted as `unavailable-value`). A key the owner does not hold gives none and is not counted. */
     value(owner: ValueOwner, key: string): PresentValue | undefined;
     /** The time of an edge; none, counted as `missing-time`, when the edge does not hold it. */
     time(edge: PreparedEdge): TimeSpan | undefined;

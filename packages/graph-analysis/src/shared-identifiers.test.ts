@@ -129,6 +129,39 @@ describe('groups by shared value, never from masked values', () => {
     expect(result.skipped).toEqual(expect.arrayContaining([{ code: 'masked-value', count: { quality: 'exact', value: 2, scope: 'input' } }, { code: 'unavailable-value', count: { quality: 'exact', value: 2, scope: 'input' } }]));
   });
 
+  it('never groups texts cut to a limit with the same start, and counts each as unavailable', async () => {
+    const cut = (value: string, limit: number): PropertyValue => ({ key: 'value', state: 'present', dataClass: 'text', text: value, truncated: { limit } });
+    const projection = buildProjection({
+      nodes: [actor('a1'), actor('a2'), actor('a3'), identifier('c1', [cut('ab', 2)]), identifier('c2', [cut('ab', 2)]), identifier('c3', [cut('ab', 4)])],
+      edges: [storedEdge('e1', 'a1', 'c1'), storedEdge('e2', 'a2', 'c2'), storedEdge('e3', 'a3', 'c3')],
+    });
+    const result = await run(projection, { ...roles, valueKey: 'value' });
+    expect(result.findings).toEqual([]);
+    expect(result.skipped).toEqual([{ code: 'unavailable-value', count: { quality: 'exact', value: 3, scope: 'input' } }]);
+  });
+
+  it('never groups a text cut to a limit with a whole text of the same start, and still groups the whole texts', async () => {
+    const cut: PropertyValue = { key: 'value', state: 'present', dataClass: 'text', text: 'ab', truncated: { limit: 2 } };
+    const projection = buildProjection({
+      nodes: [actor('a1'), actor('a2'), actor('a3'), identifier('c1', [cut]), identifier('w1', [text('ab')]), identifier('w2', [text('ab')])],
+      edges: [storedEdge('e1', 'a1', 'c1'), storedEdge('e2', 'a2', 'w1'), storedEdge('e3', 'a3', 'w2')],
+    });
+    const result = await run(projection, { ...roles, valueKey: 'value' });
+    expect(groups(result)).toEqual([{ basis: 'value', identifiers: ['w1', 'w2'], actors: ['a2', 'a3'], evidence: ['e2', 'e3'] }]);
+    expect(result.skipped).toEqual([{ code: 'unavailable-value', count: { quality: 'exact', value: 1, scope: 'input' } }]);
+  });
+
+  it('never groups values left out over a limit, and counts each as unavailable', async () => {
+    const leftOut: PropertyValue = { key: 'value', state: 'unavailable', truncated: { limit: 2 } };
+    const projection = buildProjection({
+      nodes: [actor('a1'), actor('a2'), identifier('l1', [leftOut]), identifier('l2', [leftOut])],
+      edges: [storedEdge('e1', 'a1', 'l1'), storedEdge('e2', 'a2', 'l2')],
+    });
+    const result = await run(projection, { ...roles, valueKey: 'value' });
+    expect(result.findings).toEqual([]);
+    expect(result.skipped).toEqual([{ code: 'unavailable-value', count: { quality: 'exact', value: 2, scope: 'input' } }]);
+  });
+
   it('does not group a text value with a number of the same text', async () => {
     const number: PropertyValue = { key: 'value', state: 'present', dataClass: 'number', text: '7' };
     const projection = buildProjection({ nodes: [actor('a1'), actor('a2'), identifier('i1', [text('7')]), identifier('i2', [number])], edges: [storedEdge('e1', 'a1', 'i1'), storedEdge('e2', 'a2', 'i2')] });
