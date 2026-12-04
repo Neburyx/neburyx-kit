@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `HostCoveragePhrases.notRetrievedOmitted`: an explicit opt-in for a source read whose `notRetrieved` count is zero and `lowerBound` or `estimated` and whose line renders no phrase for it. It adds no count and no phrase and keeps the host's label; `CheckedText.omittedRemainders` holds the keys of the reads that use it. The opt-in anywhere else is refused with the new adapter problem `unexpected-omission`.
+- `HostEvidence.applicationReads` and the type `HostApplicationRead`: lines that are no source read, with the elements they listed and no coverage.
+
 ## 0.1.1 - 2026-12-03
 
 ### Changed

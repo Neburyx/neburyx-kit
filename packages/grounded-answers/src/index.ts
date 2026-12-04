@@ -7,7 +7,7 @@ export type { CheckedText, EntityEnd, Judged, RankedProperty, RejectedSentence, 
 export { StatementCheckError, type StatementCheck, type StatementCheckFault } from './statement-check.ts';
 export { StatementCheckCaseError, lengthLimitCheck, runStatementCheckCases, runStatementCheckContract, type StatementCheckCase } from './statement-check-cases.ts';
 export { checkedTextOf, sentenceOf } from './checked-text.ts';
-export type { AdapterFailure, AdapterProblem, CheckedTextFailure, CheckedTextResult, ContractFailure, HostCount, HostDescription, HostElement, HostEvidence, HostRankedProperty, HostRead, HostSentValue, HostTypology, SentenceResult } from './checked-text.ts';
+export type { AdapterFailure, AdapterProblem, CheckedTextFailure, CheckedTextResult, ContractFailure, HostApplicationRead, HostCount, HostDescription, HostElement, HostEvidence, HostRankedProperty, HostRead, HostSentValue, HostTypology, SentenceResult } from './checked-text.ts';
 export { descriptionHoldsVerdict } from './verdict.ts';
 export { decimalKey, temporalKey } from './ordered.ts';
 export { DEFAULT_OFFLOAD_THRESHOLD_MS, createCheckRunner, createInlineCheckRunner, type CheckModule, type CheckOutcome, type CheckRunner, type CheckRunnerOptions, type HeavyCheck } from './check-runner.ts';

@@ -49,6 +49,8 @@ export interface HostElement {
 export interface HostCoveragePhrases {
   readonly retrieved?: string;
   readonly notRetrieved?: string;
+  /** A source read whose `notRetrieved` count is zero and `lowerBound` or `estimated` may state that its line renders no phrase for it; no `notRetrieved` phrase is then given, and the checked text records the key in `omittedRemainders`. */
+  readonly notRetrievedOmitted?: true;
 }
 
 /** A read line (key `s` and a number) or a coverage line (key `c` and a number), joined to its record by the record's own key. */
@@ -56,6 +58,13 @@ export interface HostRead {
   readonly record: ReadRecord;
   readonly line: string;
   readonly phrases?: HostCoveragePhrases;
+}
+
+/** A line that is no source read (for example notes the host holds): its key (`s` and a number), the line and the elements it listed. It carries no coverage and no count. */
+export interface HostApplicationRead {
+  readonly key: string;
+  readonly line: string;
+  readonly listed: readonly (ElementRef | EvidenceRef)[];
 }
 
 /** A typology line the host supplies, with no read or coverage record. */
@@ -83,6 +92,7 @@ export interface HostEvidence {
   readonly text: string;
   readonly elements: readonly HostElement[];
   readonly reads?: readonly HostRead[];
+  readonly applicationReads?: readonly HostApplicationRead[];
   readonly typology?: readonly HostTypology[];
   readonly descriptions?: readonly HostDescription[];
   readonly counts?: readonly HostCount[];
@@ -105,6 +115,7 @@ export type AdapterProblem =
   | 'unresolved-line'
   | 'missing-phrase'
   | 'unexpected-phrase'
+  | 'unexpected-omission'
   | 'phrase-not-on-line'
   | 'phrase-without-value'
   | 'phrase-without-label'
@@ -188,6 +199,10 @@ function indexLines(evidence: HostEvidence): LineIndex {
     checkRecord(read.record, `${path}.record`);
     add(read.record.key, read.line, read.record.kind === 'read' ? READ_KEY : COVERAGE_KEY, `${path}.record.key`);
     (read.record.kind === 'read' ? index.readKeys : index.coverageKeys).add(read.record.key);
+  });
+  (evidence.applicationReads ?? []).forEach((read, position) => {
+    add(read.key, read.line, READ_KEY, `applicationReads.${position}.key`);
+    index.readKeys.add(read.key);
   });
   evidence.elements.forEach((element, position) => {
     const path = `elements.${position}`;
@@ -304,6 +319,7 @@ function isCountLabel(line: string, phrase: string, value: number): 'ok' | 'with
 class CountBindings {
   readonly inexactCounts: { phrase: string; value: string }[] = [];
   readonly unknownCountKeys = new Set<string>();
+  readonly omittedRemainders = new Set<string>();
 
   /** `field` is the place of the phrase in the host evidence, reported as it is. */
   bind(label: CountLabel, key: string, line: string, phrase: string | undefined, field: string): void {
@@ -328,8 +344,15 @@ function countsOf(evidence: HostEvidence, index: LineIndex): CountBindings {
   (evidence.reads ?? []).forEach((read, position) => {
     const path = `reads.${position}`;
     const coverage = read.record.coverage;
+    const omitted = read.phrases?.notRetrievedOmitted;
+    if (omitted !== undefined) {
+      const remainder = coverage.notRetrieved;
+      const fits = omitted === true && read.record.kind === 'read' && read.phrases?.notRetrieved === undefined && (remainder.quality === 'lowerBound' || remainder.quality === 'estimated') && remainder.value === 0;
+      if (!fits) refuse('unexpected-omission', read.record.key, `${path}.phrases.notRetrievedOmitted`);
+    }
     bindings.bind(coverage.retrieved, read.record.key, read.line, read.phrases?.retrieved, `${path}.phrases.retrieved`);
-    bindings.bind(coverage.notRetrieved, read.record.key, read.line, read.phrases?.notRetrieved, `${path}.phrases.notRetrieved`);
+    if (omitted === undefined) bindings.bind(coverage.notRetrieved, read.record.key, read.line, read.phrases?.notRetrieved, `${path}.phrases.notRetrieved`);
+    else bindings.omittedRemainders.add(read.record.key);
   });
   (evidence.counts ?? []).forEach((count, position) => {
     const path = `counts.${position}`;
@@ -349,6 +372,10 @@ function readElementsOf(evidence: HostEvidence, index: LineIndex): Map<string, r
     if (read.record.kind !== 'read') return;
     const keys = read.record.listed.map((ref, listedAt) => index.elementByRef.get(refText(ref)) ?? refuse('unresolved-reference', read.record.key, `reads.${position}.record.listed.${listedAt}`));
     readElements.set(read.record.key, [...new Set(keys)]);
+  });
+  (evidence.applicationReads ?? []).forEach((read, position) => {
+    const keys = read.listed.map((ref, listedAt) => index.elementByRef.get(refText(ref)) ?? refuse('unresolved-reference', read.key, `applicationReads.${position}.listed.${listedAt}`));
+    readElements.set(read.key, [...new Set(keys)]);
   });
   return readElements;
 }
@@ -386,6 +413,7 @@ function buildCheckedText(evidence: HostEvidence): CheckedText {
     readElements,
     elementEnds,
     ...(ranks ? { rankedValues } : {}),
+    ...(counts.omittedRemainders.size > 0 ? { omittedRemainders: counts.omittedRemainders } : {}),
     elementValues,
   };
 }

@@ -23,6 +23,8 @@ export interface CheckedText {
   readonly readElements?: ReadonlyMap<string, readonly string[]>;
   readonly elementEnds?: ReadonlyMap<string, readonly EntityEnd[]>;
   readonly rankedValues?: ReadonlyMap<string, readonly RankedProperty[]>;
+  /** The keys of the source reads whose zero remainder, `lowerBound` or `estimated`, the line renders no phrase for; present only when a read used the opt-in. No check of a sentence reads it. */
+  readonly omittedRemainders?: ReadonlySet<string>;
   readonly elementValues?: ReadonlyMap<string, readonly { readonly key: string; readonly text: string; readonly masked: boolean }[]>;
 }
 

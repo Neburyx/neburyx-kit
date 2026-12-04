@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseWith, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from '@neburyx-kit/contracts';
 import type { CountLabel, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
-import { checkedTextOf, judgeSentences, removalNoteOf, sentenceOf, type CheckedText, type HostElement, type HostEvidence, type HostRankedProperty, type RankedProperty, type Sentence } from './index.ts';
+import { checkedTextOf, judgeSentences, removalNoteOf, sentenceOf, type CheckedText, type HostApplicationRead, type HostElement, type HostEvidence, type HostRankedProperty, type HostRead, type RankedProperty, type Sentence } from './index.ts';
 
 const json = (name: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../schemas/fixtures/${name}.json`, import.meta.url)), 'utf8')) as unknown;
 
@@ -274,6 +274,81 @@ describe('every surfaced count is bound to its contract label and the phrase its
     expect(failure(readWith(lowerBound, exactNone, 's1: a read, retrieved some', { retrieved: 'at least 40' }))).toMatchObject({ problem: 'phrase-not-on-line', key: 's1' });
   });
 
+  describe('a zero remainder a line renders no phrase for', () => {
+    const lowerZero: CountLabel = { quality: 'lowerBound', value: 0, scope: 'not-retrieved' };
+    const estimatedZero: CountLabel = { quality: 'estimated', value: 0, scope: 'not-retrieved' };
+    const lowerSome: CountLabel = { quality: 'lowerBound', value: 3, scope: 'not-retrieved' };
+    const shown: CountLabel = { quality: 'exact', value: 3, scope: 'page' };
+    const unknownLabel: CountLabel = { quality: 'unknown', scope: 'not-retrieved' };
+    const readLine = 's1: a read that listed n1 and e1 · 3 shown';
+    const omitting = (notRetrieved: CountLabel, phrases: object, record: ReadRecord = listedRead, line = readLine): HostEvidence => ({
+      ...withoutCounts,
+      reads: [{ record: { ...record, coverage: coverageOf(shown, notRetrieved) }, line, phrases: phrases as HostRead['phrases'] }],
+    });
+
+    it('refuses the opt-in anywhere but a source read with a zero lower-bound or estimated remainder and no phrase', () => {
+      const at = 'reads.0.phrases.notRetrievedOmitted';
+      const misplaced = { problem: 'unexpected-omission', key: 's1', path: at };
+      expect(failure(omitting(lowerSome, { notRetrievedOmitted: true }))).toMatchObject(misplaced);
+      expect(failure(omitting(exactNone, { notRetrievedOmitted: true }))).toMatchObject(misplaced);
+      expect(failure(omitting(unknownLabel, { notRetrievedOmitted: true }))).toMatchObject(misplaced);
+      expect(failure(omitting(lowerZero, { notRetrievedOmitted: true, notRetrieved: '≥ 0' }, listedRead, 's1: 3 shown · ≥ 0 not yet retrieved'))).toMatchObject(misplaced);
+      expect(failure(omitting(lowerZero, { notRetrievedOmitted: true, notRetrieved: '  ' }))).toMatchObject(misplaced);
+      expect(failure(omitting(lowerZero, { notRetrievedOmitted: false }))).toMatchObject(misplaced);
+      expect(failure(omitting(lowerZero, { notRetrievedOmitted: true }, { ...coverageRecord, key: 'c2' }, 'c2: coverage, page, 3 retrieved'))).toMatchObject({ problem: 'unexpected-omission', key: 'c2', path: at });
+    });
+
+    it('keeps the refusals of the phrase rules when the opt-in is not used', () => {
+      expect(failure(omitting(lowerZero, {}))).toMatchObject({ problem: 'missing-phrase', key: 's1', path: 'reads.0.phrases.notRetrieved' });
+      expect(failure(omitting(estimatedZero, {}))).toMatchObject({ problem: 'missing-phrase', path: 'reads.0.phrases.notRetrieved' });
+      expect(failure(omitting(lowerZero, { notRetrieved: ' ' }))).toMatchObject({ problem: 'missing-phrase' });
+      expect(failure(omitting(lowerZero, { notRetrieved: '≥ 0' }))).toMatchObject({ problem: 'phrase-not-on-line', key: 's1' });
+    });
+
+    it('gives the retrieved label and a standalone count no way to leave their phrase out', () => {
+      const lowerShown: CountLabel = { quality: 'lowerBound', value: 3, scope: 'page' };
+      const evidence = (retrieved: CountLabel): HostEvidence => ({ ...withoutCounts, reads: [{ record: { ...listedRead, coverage: coverageOf(retrieved, lowerZero) }, line: readLine, phrases: { notRetrievedOmitted: true } }] });
+      expect(failure(evidence(lowerShown))).toMatchObject({ problem: 'missing-phrase', key: 's1', path: 'reads.0.phrases.retrieved' });
+      const estimated: CountLabel = { quality: 'estimated', value: 40, scope: 'members' };
+      const withUse = { ...evidence(shown), counts: [{ key: 'e1', label: estimated }] };
+      expect(failure(withUse)).toMatchObject({ problem: 'missing-phrase', key: 'e1', path: 'counts.0.phrase' });
+      expect(failure({ ...withUse, counts: [{ key: 'e1', label: estimated, notRetrievedOmitted: true } as never] })).toMatchObject({ problem: 'missing-phrase', path: 'counts.0.phrase' });
+      const untyped = { ...evidence(lowerShown), reads: [{ record: { ...listedRead, coverage: coverageOf(lowerShown, lowerZero) }, line: readLine, phrases: { retrievedOmitted: true } as never }] };
+      expect(failure(untyped)).toMatchObject({ problem: 'missing-phrase', path: 'reads.0.phrases.retrieved' });
+      // @ts-expect-error the types give the retrieved phrase no omission field
+      const noRetrievedField: HostEvidence = { ...evidence(shown), reads: [{ record: listedRead, line: readLine, phrases: { retrievedOmitted: true } }] };
+      // @ts-expect-error the types give a standalone count no omission field
+      const noCountField: HostEvidence = { ...base, counts: [{ key: 'e1', label: estimated, phraseOmitted: true }] };
+      expect(noRetrievedField.text).toBe(base.text);
+      expect(noCountField.text).toBe(base.text);
+      const twoReads: HostEvidence = {
+        ...withoutCounts,
+        reads: [
+          { record: { ...listedRead, coverage: coverageOf(shown, lowerZero) }, line: readLine, phrases: { notRetrievedOmitted: true } },
+          { record: { ...listedRead, key: 's2', coverage: coverageOf(lowerShown, exactNone) }, line: 's2: a read that listed n1 and e1 · 3 shown' },
+        ],
+      };
+      expect(failure(twoReads)).toMatchObject({ problem: 'missing-phrase', key: 's2', path: 'reads.1.phrases.retrieved' });
+    });
+
+    it('accepts the opt-in with the label as the host gave it, and records the omission apart from an exact zero', () => {
+      for (const label of [lowerZero, estimatedZero]) {
+        const text = built(omitting(label, { notRetrievedOmitted: true }));
+        expect(text.inexactCounts).toEqual([]);
+        expect(text.unknownCountKeys.size).toBe(0);
+        expect([...(text.omittedRemainders ?? [])]).toEqual(['s1']);
+      }
+      expect(built(omitting(exactNone, {})).omittedRemainders).toBeUndefined();
+      const mixed = built({ ...omitting(lowerZero, { notRetrievedOmitted: true }), counts: base.counts ?? [] });
+      expect(mixed.inexactCounts).toEqual([{ phrase: '~40 (estimated)', value: '40' }]);
+    });
+
+    it('leaves every input that does not use the opt-in as it was: the field is absent, not empty', () => {
+      expect('omittedRemainders' in built()).toBe(false);
+      expect('omittedRemainders' in built(readWith(lowerBound, exactNone, 's1: a read, at least 40 retrieved', { retrieved: 'at least 40' }))).toBe(false);
+    });
+  });
+
   it('refuses a phrase that does not carry the value it labels, even when the line holds it', () => {
     const line = 's1: 4 shown (exact) · ≥ 40 not yet retrieved';
     expect(failure(readWith(lowerBound, exactNone, line, { retrieved: 'shown' }))).toMatchObject({ problem: 'phrase-without-value', key: 's1', path: 'reads.0.phrases.retrieved' });
@@ -384,6 +459,53 @@ describe('every surfaced count is bound to its contract label and the phrase its
     const checked = built({ ...base, counts: [{ key: 'e2', label: { quality: 'exact', value: 3, scope: 'input' } }, { key: 'n1', label: { quality: 'unknown', scope: 'members' } }, ...(base.counts ?? [])] });
     expect(checked.inexactCounts).toEqual([{ phrase: '~40 (estimated)', value: '40' }]);
     expect([...checked.unknownCountKeys].sort()).toEqual(['c2', 'n1', 's1']);
+  });
+});
+
+describe('evidence that is no source read joins the check without coverage', () => {
+  const { coverage: _coverage, ...withoutCoverage } = listedRead;
+  const note = (overrides: Partial<HostApplicationRead> = {}): HostApplicationRead => ({ key: 's5', line: 's5: a note that listed n1', listed: [refN1], ...overrides });
+  const withNotes = (...notes: HostApplicationRead[]): HostEvidence => ({ ...base, applicationReads: notes });
+
+  it('refuses a read record with no coverage, as before', () => {
+    const payload = { ...withoutCoverage, key: 's1' } as unknown as ReadRecord;
+    expect(failure({ ...base, reads: [{ record: payload, line: 's1: a note that listed n1' }] })).toEqual({ kind: 'contract', issues: [{ code: 'invalid_type', path: 'reads.0.record.coverage' }] });
+  });
+
+  it('refuses a key that is not a read key, and one another line already holds', () => {
+    expect(failure(withNotes(note({ key: 'c5' })))).toMatchObject({ problem: 'wrong-key-kind', key: 'c5', path: 'applicationReads.0.key' });
+    expect(failure(withNotes(note({ key: 'n9' })))).toMatchObject({ problem: 'wrong-key-kind', path: 'applicationReads.0.key' });
+    expect(failure(withNotes(note({ key: 's1' })))).toMatchObject({ problem: 'duplicate-key', key: 's1', path: 'applicationReads.0.key' });
+    expect(failure(withNotes(note(), note()))).toMatchObject({ problem: 'duplicate-key', key: 's5', path: 'applicationReads.1.key' });
+    expect(failure(withNotes(note({ key: 'n1' })))).toMatchObject({ problem: 'wrong-key-kind' });
+    expect(failure({ ...base, applicationReads: [note()], typology: [{ key: 's5', line: 's5: x' }] })).toMatchObject({ problem: 'wrong-key-kind', path: 'typology.0.key' });
+    expect(failure({ ...base, applicationReads: [note()], descriptions: [{ id: 'm1', key: 's5', line: 's5: x' }] })).toMatchObject({ problem: 'wrong-key-kind', path: 'descriptions.0.key' });
+    expect(failure({ ...base, applicationReads: [note({ key: 'e1' })] })).toMatchObject({ problem: 'wrong-key-kind', path: 'applicationReads.0.key' });
+  });
+
+  it('refuses a listed reference that matches no element', () => {
+    expect(failure(withNotes(note({ listed: [refN1, { ...refN1, stableId: 'missing' }] })))).toMatchObject({ problem: 'unresolved-reference', key: 's5', path: 'applicationReads.0.listed.1' });
+  });
+
+  it('indexes the entry as a read line with its listed elements, and makes no coverage or count for it', () => {
+    const text = built(withNotes(note({ listed: [refN1, refR1, refN1] })));
+    expect(text.lines.get('s5')).toBe('s5: a note that listed n1');
+    expect(text.keys.has('s5')).toBe(true);
+    expect(text.readKeys?.has('s5')).toBe(true);
+    expect(text.readElements?.get('s5')).toEqual(['n1', 'e1']);
+    expect(text.inexactCounts).toEqual(built().inexactCounts);
+    expect(text.unknownCountKeys).toEqual(built().unknownCountKeys);
+    expect('omittedRemainders' in text).toBe(false);
+  });
+
+  it('leaves evidence without applicationReads as it was, and sentenceOf unchanged', () => {
+    const noted = withNotes(note());
+    const plain = built();
+    expect([...(plain.readKeys ?? [])].sort()).toEqual(['c2', 's1', 't1']);
+    expect([...(plain.readElements?.keys() ?? [])]).toEqual(['s1']);
+    expect([...(built(noted).readElements?.keys() ?? [])].sort()).toEqual(['s1', 's5']);
+    const cited = { citations: [{ kind: 'read' as const, key: 's5' }], reads: [] };
+    expect(sentenceOf('x', cited as unknown as SentenceCitations, noted)).toMatchObject({ ok: false, failure: { kind: 'contract', issues: [{ code: 'unknown-read' }] } });
   });
 });
 
