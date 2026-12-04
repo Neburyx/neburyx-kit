@@ -6,6 +6,11 @@
 
 - `HostCoveragePhrases.notRetrievedOmitted`: an explicit opt-in for a source read whose `notRetrieved` count is zero and `lowerBound` or `estimated` and whose line renders no phrase for it. It adds no count and no phrase and keeps the host's label; `CheckedText.omittedRemainders` holds the keys of the reads that use it. The opt-in anywhere else is refused with the new adapter problem `unexpected-omission`.
 - `HostEvidence.applicationReads` and the type `HostApplicationRead`: lines that are no source read, with the elements they listed and no coverage.
+- `CheckedText.remainders` and the type `Remainder`: the quality, value, scope and omission of the remainder of each source read and coverage line, filled by `checkedTextOf`.
+
+### Changed
+
+- Behaviour change: a sentence that says what remains (`nothing remains`, `5 remain`, `at least 40 remain`, `at most 3 remain`, `about 40 remain`, and the other closed forms listed in the README) is kept only when the remainder of the source reads and coverage lines it cites backs it, and is otherwise removed with the reason `count`. Statements that the remainder supports are kept where they were removed before (`at least 40` or `more than 39` beside a lower bound of 40, `about 40` beside an estimate of 40, `at most 50` beside an exact remainder of 5, `zero remain` beside an exact zero), and statements that it does not support are removed where they were kept before (an absence, a number or an upper bound beside a lower bound, an estimate or an unknown remainder, or beside a different exact value). The rule runs when the checked text has `remainders`; a checked text built directly is judged as before.
 
 ## 0.1.1 - 2026-12-03
 

@@ -3,7 +3,7 @@ export { removalNoteOf } from './removal-note.ts';
 export { judgeInput, parseJudged, type JudgeInput } from './worker-result.ts';
 export { VERDICT } from './verdict.ts';
 export { REMOVAL_REASONS } from './types.ts';
-export type { CheckedText, EntityEnd, Judged, RankedProperty, RejectedSentence, RemovalReason, Sentence } from './types.ts';
+export type { CheckedText, EntityEnd, Judged, RankedProperty, RejectedSentence, Remainder, RemovalReason, Sentence } from './types.ts';
 export { StatementCheckError, type StatementCheck, type StatementCheckFault } from './statement-check.ts';
 export { StatementCheckCaseError, lengthLimitCheck, runStatementCheckCases, runStatementCheckContract, type StatementCheckCase } from './statement-check-cases.ts';
 export { checkedTextOf, sentenceOf } from './checked-text.ts';

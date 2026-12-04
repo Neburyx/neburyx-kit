@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseWith, rankedValuesSchema, readRecordSchema, sentenceCitationsSchema } from '@neburyx-kit/contracts';
 import type { CountLabel, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
-import { checkedTextOf, judgeSentences, removalNoteOf, sentenceOf, type CheckedText, type HostApplicationRead, type HostElement, type HostEvidence, type HostRankedProperty, type HostRead, type RankedProperty, type Sentence } from './index.ts';
+import { checkedTextOf, judgeSentences, removalNoteOf, sentenceOf, type CheckedText, type HostApplicationRead, type HostElement, type HostEvidence, type HostRankedProperty, type HostRead, type RankedProperty, type Remainder, type Sentence } from './index.ts';
 
 const json = (name: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../schemas/fixtures/${name}.json`, import.meta.url)), 'utf8')) as unknown;
 
@@ -509,6 +509,43 @@ describe('evidence that is no source read joins the check without coverage', () 
   });
 });
 
+describe('the remainder of every read is carried on the checked text', () => {
+  const lowerZero: CountLabel = { quality: 'lowerBound', value: 0, scope: 'not-retrieved' };
+  const unknownLabel: CountLabel = { quality: 'unknown', scope: 'not-retrieved' };
+  const shown: CountLabel = { quality: 'exact', value: 3, scope: 'page' };
+  const withRemainder = (notRetrieved: CountLabel, phrases?: object, readLine = 's1: a read that listed n1 and e1 · 3 shown'): HostEvidence => ({
+    ...withoutCounts,
+    reads: [{ record: { ...listedRead, coverage: coverageOf(shown, notRetrieved) }, line: readLine, ...(phrases === undefined ? {} : { phrases: phrases as HostRead['phrases'] }) }],
+  });
+
+  it('holds no entry for an application read, a standalone count, an element, a typology line or a description', () => {
+    const text = built({ ...base, applicationReads: [{ key: 's5', line: 's5: a note', listed: [refN1] }] });
+    expect([...(text.remainders?.keys() ?? [])].sort()).toEqual(['c2', 's1']);
+  });
+
+  it('holds the quality, value and scope of every source read and coverage line as the record gave them', () => {
+    const estimated: CountLabel = { quality: 'estimated', value: 40, scope: 'not-retrieved' };
+    const lower: CountLabel = { quality: 'lowerBound', value: 40, scope: 'not-retrieved' };
+    const exact: CountLabel = { quality: 'exact', value: 5, scope: 'not-retrieved' };
+    expect(built(withRemainder(exact)).remainders?.get('s1')).toEqual({ quality: 'exact', value: 5, scope: 'not-retrieved' });
+    expect(built(withRemainder(lower, { notRetrieved: '≥ 40' }, 's1: 3 shown · ≥ 40 not yet retrieved')).remainders?.get('s1')).toEqual({ quality: 'lowerBound', value: 40, scope: 'not-retrieved' });
+    expect(built(withRemainder(estimated, { notRetrieved: '~40' }, 's1: 3 shown · ~40 not yet retrieved')).remainders?.get('s1')).toEqual({ quality: 'estimated', value: 40, scope: 'not-retrieved' });
+    expect(built(withRemainder(unknownLabel)).remainders?.get('s1')).toEqual({ quality: 'unknown', scope: 'not-retrieved' });
+    expect(built(withRemainder({ quality: 'exact', value: 0, scope: 'not-retrieved' }, undefined, 's1: 3 shown')).remainders?.get('s1')).toEqual({ quality: 'exact', value: 0, scope: 'not-retrieved' });
+  });
+
+  it('marks the read that omits its remainder, keeping the host label, and no other', () => {
+    const omitted = built(withRemainder(lowerZero, { notRetrievedOmitted: true }, 's1: 3 shown'));
+    expect(omitted.remainders?.get('s1')).toEqual({ quality: 'lowerBound', value: 0, scope: 'not-retrieved', omitted: true });
+    expect(built().remainders?.get('s1')).not.toHaveProperty('omitted');
+  });
+
+  it('holds an empty map for evidence with no read, so that the rule runs and finds none', () => {
+    const { reads: _reads, ...noReads } = base;
+    expect(built(noReads).remainders).toEqual(new Map());
+  });
+});
+
 describe('sentenceOf', () => {
   const failed = (value: SentenceCitations): unknown => {
     const result = sentenceOf('A statement.', value, base);
@@ -611,6 +648,10 @@ describe('a round trip from the contracts fixtures to a judged answer', () => {
   });
 });
 
+const remainderOf = (record: ReadRecord): Remainder => {
+  const label = record.coverage.notRetrieved;
+  return label.quality === 'unknown' ? { quality: 'unknown', scope: label.scope } : { quality: label.quality, value: label.value, scope: label.scope };
+};
 const directBase = (): CheckedText => {
   const lines = new Map<string, string>([['n1', n1.line], ['n2', n2.line], ['e1', e1.line], ['e2', e2.line], ['s1', 's1: a read that listed n1 and e1'], ['c2', 'c2: coverage, page, 2 retrieved'], ['t1', 't1: entity type widget'], ['m1', 'm1: entity type widget: "a crate of goods"']]);
   const ranked = (key: string, value: string): RankedProperty[] => [{ key, dataClass: 'number', value }];
@@ -630,6 +671,7 @@ const directBase = (): CheckedText => {
     elementEnds: new Map([['n1', [['node-a', 'n1']]], ['n2', [['node-a', 'n5']]], ['e1', [['node-a', 'n1'], ['node-b', 'n9']]], ['e2', [['node-a', 'n5'], ['node-b', 'n9']]]]),
     rankedValues: new Map([['n1', ranked('weight', '900')], ['n2', ranked('weight', '1200')], ['e1', ranked('span', '4')], ['e2', ranked('span', '9')]]),
     elementValues: new Map([['n1', [{ key: 'weight', text: '900', masked: false }]], ['n2', [{ key: 'weight', text: '1200', masked: false }]], ['e1', [{ key: 'span', text: '4', masked: false }]], ['e2', [{ key: 'span', text: '9', masked: false }]]]),
+    remainders: new Map([['s1', remainderOf(listedRead)], ['c2', remainderOf(coverageRecord)]]),
   };
 };
 

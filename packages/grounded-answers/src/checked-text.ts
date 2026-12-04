@@ -2,7 +2,7 @@ import { checkReadRecord, parseCountLabel, parseRankedValues, parseSentenceCitat
 import type { ContractIssue, CountLabel, ElementRef, EvidenceRef, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
 import { plainNumbersIn } from './numbers.ts';
 import { decimalKey, ORDERED_CLASSES, temporalKey, TIME_CLASSES } from './ordered.ts';
-import type { CheckedText, EntityEnd, RankedProperty, Sentence } from './types.ts';
+import type { CheckedText, EntityEnd, RankedProperty, Remainder, Sentence } from './types.ts';
 
 /** The key under which the title an element line sent is held among its sent values; it is no property key. */
 export const TITLE_VALUE_KEY = '(title)';
@@ -397,6 +397,13 @@ function buildCheckedText(evidence: HostEvidence): CheckedText {
     elementEnds.set(element.key, (element.ends ?? own).map(([type, id]): EntityEnd => [type, id]));
   });
   const counts = countsOf(evidence, index);
+  const remainders = new Map<string, Remainder>(
+    (evidence.reads ?? []).map(({ record }) => {
+      const label = record.coverage.notRetrieved;
+      const omitted = counts.omittedRemainders.has(record.key);
+      return [record.key, { quality: label.quality, ...(label.quality === 'unknown' ? {} : { value: label.value }), scope: label.scope, ...(omitted ? { omitted: true as const } : {}) }] as const;
+    }),
+  );
   const ranks = evidence.elements.some((element) => element.ranked !== undefined || element.properties !== undefined);
   return {
     text: evidence.text,
@@ -413,6 +420,7 @@ function buildCheckedText(evidence: HostEvidence): CheckedText {
     readElements,
     elementEnds,
     ...(ranks ? { rankedValues } : {}),
+    remainders,
     ...(counts.omittedRemainders.size > 0 ? { omittedRemainders: counts.omittedRemainders } : {}),
     elementValues,
   };
