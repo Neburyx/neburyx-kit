@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-06
+
+### Fixed
+
+- `rank_and_group` and `flow_summary` return a finished result unchanged when the signal aborts after the runs they need have finished and before the tool returns, as `find_cycles` and `shared_identifiers` already did; before, they answered `refused` with `cancelled` and discarded it. An abort before the runs finish still stops them, and an abort between the two runs of `flow_summary` still stops the second.
+
 ## 0.5.0 - 2026-12-04
 
 ### Added
