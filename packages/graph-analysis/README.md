@@ -47,6 +47,8 @@ The runner validates the projection once and hands the algorithm an `AnalysisInp
 
 These are starting figures, not measured ones. A host changes the defaults and the ceilings with `createAnalysisRunner({ limits: { defaults, ceilings } })` (a default above its ceiling is `invalid-limits`); a request sets limits for one run with `limits`. A value above its ceiling is `AnalysisRequestError` `limit-above-ceiling` and is never clamped.
 
+The deadline counts from the call to `run`, so it covers the runner's own preparation (reading the settings and the projection, and listing members) as well as the algorithm and any wait for a worker. That preparation is synchronous and cannot be interrupted part-way, so the runner checks the deadline right after it: when less than a whole millisecond is left, the run is refused with `deadline` and no worker or cooperative run is started; otherwise the algorithm gets only what is left, in whole milliseconds.
+
 ## The result
 
 The result is the contract's `AnalysisResult`: the algorithm, the settings echoed as `{ algorithm, limits }` (the deadline is `limits.deadlineMs`), the input coverage, the findings, the skipped ledger and the completion.
@@ -57,7 +59,7 @@ The result is the contract's `AnalysisResult`: the algorithm, the settings echoe
 | `partial` | the algorithm reached `limit-path-length`, `limit-cycles` or `limit-steps` and said its findings so far are worth returning, or an algorithm that needs member data left out folded edges that hold none (`member-data-unavailable`); `notDone` lists the codes, with a count of what was not done when it can say | those so far; the full skipped ledger |
 | `refused` | nothing usable: `cancelled`, `limit-elements`, `limit-edges`, `member-data-unavailable`, the limit codes above when the algorithm says its findings are not worth returning, or `deadline` | none |
 
-Refusals decided before the algorithm runs follow one order: `cancelled`, `limit-elements`, `limit-edges`, then `member-data-unavailable` (an algorithm that needs member data on an input whose folded edges hold none). A refused result's `skipped` holds only what the runner counted before the algorithm started; the algorithm's own ledger is dropped, so a stop by deadline or cancellation never makes it depend on timing. Deadline and cancellation always refuse: half of a run is not a result.
+Refusals decided before the algorithm runs follow one order: `cancelled`, `limit-elements`, `limit-edges`, `member-data-unavailable` (an algorithm that needs member data on an input whose folded edges hold none), then `deadline` (preparation used the whole deadline). A refused result's `skipped` holds only what the runner counted before the algorithm started; the algorithm's own ledger is dropped, so a stop by deadline or cancellation never makes it depend on timing. Deadline and cancellation always refuse: half of a run is not a result.
 
 ## Counts and skips
 

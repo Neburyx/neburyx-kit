@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.3 - 2026-12-06
+
+### Fixed
+
+- A run's deadline counts from the call to `run`, so it covers the runner's preparation of the input as well as the algorithm. Before, a synchronous run started its deadline only when the worker was asked for, and a cooperative run only when its meter was made, so a run whose preparation was slow could finish well past its deadline. The preparation is synchronous and cannot be interrupted part-way, so the deadline is checked right after it: a run with less than a whole millisecond left is refused with `deadline` and starts no worker and no cooperative run; otherwise the worker gets what is left, in whole milliseconds. A run waiting for a worker is still refused by its timer.
+
 ## 0.1.2 - 2026-12-06
 
 ### Fixed
