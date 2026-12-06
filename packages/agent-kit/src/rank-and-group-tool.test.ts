@@ -159,11 +159,25 @@ describe('the rank_and_group tool', () => {
     ]);
   });
 
-  it('refuses with cancelled when the signal is aborted after both runs finished, and accepts no exact count without a value', async () => {
+  it('returns the finished result unchanged when the signal aborts just as the last of the two runs resolves', async () => {
+    const baseline = await resultOf(createRankAndGroupTool({ runner: runnerOf(), projection: () => projection }));
+    expect(baseline.status).toBe('ok');
     const controller = new AbortController();
     const inner = runnerOf();
-    const runner: AnalysisRunner = { run: (request) => inner.run(request).finally(() => controller.abort()) };
+    let resolved = 0;
+    const runner: AnalysisRunner = { run: (request) => inner.run(request).then((result) => { resolved += 1; if (resolved === 2) controller.abort(); return result; }) };
+    expect(await resultOf(createRankAndGroupTool({ runner, projection: () => projection, signal: controller.signal }))).toEqual(baseline);
+    expect(controller.signal.aborted).toBe(true);
+  });
+
+  it('still refuses with cancelled when the signal aborts before the runs finish', async () => {
+    const controller = new AbortController();
+    const inner = runnerOf();
+    const runner: AnalysisRunner = { run: (request) => { controller.abort(); return inner.run(request); } };
     expect(await resultOf(createRankAndGroupTool({ runner, projection: () => projection, signal: controller.signal }))).toEqual({ status: 'refused', code: 'cancelled' });
+  });
+
+  it('accepts no exact count without a value', async () => {
     const contract = parseToolDescriptor(rankAndGroupDescriptor);
     const ok = await resultOf(createRankAndGroupTool({ runner: runnerOf(), projection: () => projection }));
     if (ok.status !== 'ok' || !contract.ok) throw new Error('setup');

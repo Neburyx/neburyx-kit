@@ -161,6 +161,23 @@ describe('the contract of find_cycles', () => {
     }
   });
 
+  it('returns the finished result unchanged when the signal aborts just as the run resolves', async () => {
+    const baseline = await resultOf(createFindCyclesTool({ runner: runnerOf(), projection: () => ring }));
+    expect(baseline.status).toBe('ok');
+    const controller = new AbortController();
+    const inner = runnerOf();
+    const runner: AnalysisRunner = { run: (request) => inner.run(request).then((result) => { controller.abort(); return result; }) };
+    expect(await resultOf(createFindCyclesTool({ runner, projection: () => ring, signal: controller.signal }))).toEqual(baseline);
+    expect(controller.signal.aborted).toBe(true);
+  });
+
+  it('is refused with cancelled when the signal aborts before the run finishes', async () => {
+    const controller = new AbortController();
+    const inner = runnerOf();
+    const runner: AnalysisRunner = { run: (request) => { controller.abort(); return inner.run(request); } };
+    expect(await resultOf(createFindCyclesTool({ runner, projection: () => ring, signal: controller.signal }))).toEqual({ status: 'refused', code: 'cancelled' });
+  });
+
   it('keeps its file free of the framework and of the environment', () => {
     const source = readFileSync(new URL('./find-cycles-tool.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/deepagents|langchain|langsmith|process\.env|import\.meta\.env/i);

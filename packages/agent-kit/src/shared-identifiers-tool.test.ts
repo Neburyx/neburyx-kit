@@ -179,6 +179,16 @@ describe('a run that stops', () => {
     const { tool } = toolOf({ projection: small, signal: controller.signal }, undefined, (steps) => { if (steps >= 2) controller.abort(); });
     expect(await resultOf(tool)).toEqual({ status: 'refused', code: 'cancelled' });
   });
+
+  it('returns the finished result unchanged when the host signal aborts just as the run resolves', async () => {
+    const baseline = await resultOf(toolOf({ projection: small }).tool);
+    expect(baseline.status).toBe('ok');
+    const controller = new AbortController();
+    const inner = createAnalysisRunner({ registry });
+    const runner: AnalysisRunner = { run: (request) => inner.run(request).then((result) => { controller.abort(); return result; }) };
+    expect(await resultOf(toolOf({ projection: small, runner, signal: controller.signal }).tool)).toEqual(baseline);
+    expect(controller.signal.aborted).toBe(true);
+  });
 });
 
 describe('the projection', () => {

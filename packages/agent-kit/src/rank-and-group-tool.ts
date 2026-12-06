@@ -154,7 +154,6 @@ export function createRankAndGroupTool(options: RankAndGroupToolOptions): ToolIm
       const rankPart = partOf(ranked.value);
       const groupPart = partOf(grouped.value);
       if (rankPart.stopped === 'cancelled' || groupPart.stopped === 'cancelled') return { status: 'refused', code: 'cancelled' };
-      if (options.signal?.aborted === true) return { status: 'refused', code: 'cancelled' };
       if (!rankPart.done && !groupPart.done) return { status: 'refused', code: rankPart.stopped ?? 'incomplete' };
 
       const groups = groupPart.done ? groupsOf(grouped.value) : [];

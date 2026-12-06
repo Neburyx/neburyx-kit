@@ -177,6 +177,48 @@ describe('the flow_summary tool', () => {
     });
   });
 
+  describe('an abort of the signal', () => {
+    const afterRun = (inner: AnalysisRunner, controller: AbortController, abortOnRun: 1 | 2): AnalysisRunner => {
+      let calls = 0;
+      return { run: (req) => { calls += 1; const mine = calls; return inner.run(req).then((result) => { if (mine === abortOnRun) controller.abort(); return result; }); } };
+    };
+
+    it('returns the finished result unchanged when the signal aborts just as the rapid movement run resolves', async () => {
+      const baseline = await resultOf(createFlowSummaryTool({ runner: runnerOf(), projection: () => flows }));
+      expect(baseline.status).toBe('ok');
+      const controller = new AbortController();
+      const result = await resultOf(createFlowSummaryTool({ runner: afterRun(runnerOf(), controller, 2), projection: () => flows, signal: controller.signal }));
+      expect(result).toEqual(baseline);
+      expect(controller.signal.aborted).toBe(true);
+    });
+
+    it('returns the finished fan result unchanged when the signal aborts as the fan run resolves with no time left for the second run', async () => {
+      const ticks = [0, 1e9];
+      const clock = (): number => ticks.shift() ?? 1e9;
+      const baseline = await resultOf(createFlowSummaryTool({ runner: runnerOf(), projection: () => flows, clock: ((list) => (): number => list.shift() ?? 1e9)([0, 1e9]) }));
+      expect(baseline.status).toBe('partial');
+      expect(baseline.status === 'partial' && baseline.omitted).toEqual([{ code: 'rapid-movement-deadline' }]);
+      const controller = new AbortController();
+      const result = await resultOf(createFlowSummaryTool({ runner: afterRun(runnerOf(), controller, 1), projection: () => flows, signal: controller.signal, clock }));
+      expect(result).toEqual(baseline);
+    });
+
+    it('stops the rapid movement run, and is refused with cancelled, when the signal aborts between the two runs', async () => {
+      const controller = new AbortController();
+      const { runner, run } = spied(runnerOf());
+      const result = await resultOf(createFlowSummaryTool({ runner: afterRun(runner, controller, 1), projection: () => flows, signal: controller.signal }));
+      expect(result).toEqual({ status: 'refused', code: 'cancelled' });
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+
+    it('is refused with cancelled when the signal aborts before the fan run finishes', async () => {
+      const controller = new AbortController();
+      const inner = runnerOf();
+      const runner: AnalysisRunner = { run: (req) => { controller.abort(); return inner.run(req); } };
+      expect(await resultOf(createFlowSummaryTool({ runner, projection: () => flows, signal: controller.signal }))).toEqual({ status: 'refused', code: 'cancelled' });
+    });
+  });
+
   describe('the runner', () => {
     it('fails with unknown-algorithm when the rapid movement algorithm is not registered, and when the fan algorithm is not', async () => {
       expect(await resultOf(createFlowSummaryTool({ runner: runnerOf([fanInOutWindowed]), projection: () => flows }))).toEqual({ status: 'failed', code: 'unknown-algorithm' });

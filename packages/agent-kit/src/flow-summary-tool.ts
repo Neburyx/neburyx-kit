@@ -171,10 +171,10 @@ export function createFlowSummaryTool(options: FlowSummaryToolOptions): ToolImpl
     const startedAt = clock();
     const fanResult = await options.runner.run(request(FAN_IN_OUT_WINDOWED_NAME, fanSettings(args), projection));
     if (fanResult.completion.status === 'refused') return { status: 'refused', code: fanResult.completion.code };
-    if (aborted()) return cancelled();
     const omitted = omittedOf('fan', fanResult);
     const remaining = Math.floor(deadlineOf(fanResult) - (clock() - startedAt));
     if (remaining < 1) return summaryResult(fanResult, undefined, [...omitted, { code: 'rapid-movement-deadline' }]);
+    if (aborted()) return cancelled();
     const movementResult = await options.runner.run(request(RAPID_MOVEMENT_NAME, movementSettings(args), projection, { deadlineMs: remaining }));
     if (movementResult.completion.status === 'refused' && movementResult.completion.code === 'cancelled') return cancelled();
     return summaryResult(fanResult, movementResult, [...omitted, ...omittedOf('rapid-movement', movementResult)]);
