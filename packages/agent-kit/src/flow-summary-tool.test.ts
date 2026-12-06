@@ -192,15 +192,14 @@ describe('the flow_summary tool', () => {
       expect(controller.signal.aborted).toBe(true);
     });
 
-    it('returns the finished fan result unchanged when the signal aborts as the fan run resolves with no time left for the second run', async () => {
+    it('is refused with cancelled, and returns no finding, when the signal aborts as the fan run resolves and the deadline for the second run is also spent', async () => {
       const ticks = [0, 1e9];
       const clock = (): number => ticks.shift() ?? 1e9;
-      const baseline = await resultOf(createFlowSummaryTool({ runner: runnerOf(), projection: () => flows, clock: ((list) => (): number => list.shift() ?? 1e9)([0, 1e9]) }));
-      expect(baseline.status).toBe('partial');
-      expect(baseline.status === 'partial' && baseline.omitted).toEqual([{ code: 'rapid-movement-deadline' }]);
       const controller = new AbortController();
-      const result = await resultOf(createFlowSummaryTool({ runner: afterRun(runnerOf(), controller, 1), projection: () => flows, signal: controller.signal, clock }));
-      expect(result).toEqual(baseline);
+      const { runner, run } = spied(runnerOf());
+      const result = await resultOf(createFlowSummaryTool({ runner: afterRun(runner, controller, 1), projection: () => flows, signal: controller.signal, clock }));
+      expect(result).toEqual({ status: 'refused', code: 'cancelled' });
+      expect(run).toHaveBeenCalledTimes(1);
     });
 
     it('stops the rapid movement run, and is refused with cancelled, when the signal aborts between the two runs', async () => {
