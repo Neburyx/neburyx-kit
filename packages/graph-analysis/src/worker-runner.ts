@@ -62,12 +62,20 @@ export function createWorkerRunner(options: WorkerRunnerOptions = {}): WorkerRun
           clearTimeout(timer);
           request.signal?.removeEventListener('abort', onAbort);
           if (queued !== undefined) waiting.splice(waiting.indexOf(queued), 1);
-          if (worker !== undefined) {
-            void worker.terminate();
+          if (worker === undefined) {
+            settle();
+            return;
+          }
+          // The slot is freed and the run settled only once the worker has exited, so live workers never exceed maxWorkers. A terminate that rejects leaves nothing more to wait for.
+          const exited = worker.terminate().then(
+            () => undefined,
+            () => undefined,
+          );
+          void exited.then(() => {
             running -= 1;
             waiting.shift()?.();
-          }
-          settle();
+            settle();
+          });
         };
         const stop = (code: 'deadline' | 'cancelled'): void => finish(() => resolve({ status: 'stopped', code }));
         const fail = (): void => finish(() => reject(new AnalysisFaultError('worker-failed', 'worker')));
