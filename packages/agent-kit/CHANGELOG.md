@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-06
+
+### Fixed
+
+- `flow_summary` is refused with `cancelled` and returns no finding when the signal aborted before the second run starts and the time left for it is also spent; before, it answered `partial` with `rapid-movement-deadline`.
+
 ## 0.5.1 - 2026-12-06
 
 ### Fixed
