@@ -2,7 +2,7 @@ import { checkReadRecord, parseCountLabel, parseRankedValues, parseSentenceCitat
 import type { ContractIssue, CountLabel, ElementRef, EvidenceRef, RankedValues, ReadRecord, SentenceCitations } from '@neburyx-kit/contracts';
 import { plainNumbersIn } from './numbers.ts';
 import { decimalKey, ORDERED_CLASSES, temporalKey, TIME_CLASSES } from './ordered.ts';
-import type { CheckedText, EntityEnd, RankedProperty, Remainder, Sentence } from './types.ts';
+import type { CheckedText, EntityEnd, LineCount, RankedProperty, ReadPart, Remainder, ScopeWords, Sentence } from './types.ts';
 
 /** The key under which the title an element line sent is held among its sent values; it is no property key. */
 export const TITLE_VALUE_KEY = '(title)';
@@ -58,6 +58,8 @@ export interface HostRead {
   readonly record: ReadRecord;
   readonly line: string;
   readonly phrases?: HostCoveragePhrases;
+  /** The parts of what the read examined, each with how far; a statement of absence that cites the line must name a part examined in full. */
+  readonly parts?: readonly ReadPart[];
 }
 
 /** A line that is no source read (for example notes the host holds): its key (`s` and a number), the line and the elements it listed. It carries no coverage and no count. */
@@ -65,6 +67,8 @@ export interface HostApplicationRead {
   readonly key: string;
   readonly line: string;
   readonly listed: readonly (ElementRef | EvidenceRef)[];
+  /** The parts of what the line's work examined (for an analysis, each part of its result), each with how far; a statement of absence that cites the line must name a part examined in full. */
+  readonly parts?: readonly ReadPart[];
 }
 
 /** A typology line the host supplies, with no read or coverage record. */
@@ -122,6 +126,10 @@ export type AdapterProblem =
   | 'ranked-ref-mismatch'
   | 'duplicate-property'
   | 'conflicting-property'
+  /** A part with an empty name, a name given twice on one line, or a value of `examined` that is not `full`, `partial` or `none`. */
+  | 'invalid-part'
+  /** Words of scope with a phrase that is empty or not text, or a list that is not one. */
+  | 'invalid-scope-words'
   /** No longer returned: an ordered value that does not read is kept by its key and class with no order. The member stays so that a caller's exhaustive check still compiles. */
   | 'unreadable-ordered-value';
 
@@ -365,6 +373,46 @@ function countsOf(evidence: HostEvidence, index: LineIndex): CountBindings {
   return bindings;
 }
 
+const EXAMINED: ReadonlySet<string> = new Set(['full', 'partial', 'none']);
+
+/** The parts each line gave, by its key; a part with an empty name, a name given twice on one line or an unknown extent is refused. */
+function readPartsOf(evidence: HostEvidence): Map<string, readonly ReadPart[]> {
+  const out = new Map<string, readonly ReadPart[]>();
+  const take = (key: string, parts: readonly ReadPart[] | undefined, path: string): void => {
+    if (parts === undefined) return;
+    if (!Array.isArray(parts)) return refuse('invalid-part', key, `${path}.parts`);
+    if (parts.length === 0) return;
+    const seen = new Set<string>();
+    const kept = parts.map((part: unknown, position): ReadPart => {
+      if (typeof part !== 'object' || part === null) return refuse('invalid-part', key, `${path}.parts.${position}`);
+      const { name: raw, examined } = part as { readonly name?: unknown; readonly examined?: unknown };
+      const name = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
+      if (name === '' || seen.has(name.toLowerCase()) || typeof examined !== 'string' || !EXAMINED.has(examined)) return refuse('invalid-part', key, `${path}.parts.${position}`);
+      seen.add(name.toLowerCase());
+      return { name, examined: examined as ReadPart['examined'] };
+    });
+    out.set(key, kept);
+  };
+  (evidence.reads ?? []).forEach((read, position) => take(read.record.key, read.parts, `reads.${position}`));
+  (evidence.applicationReads ?? []).forEach((read, position) => take(read.key, read.parts, `applicationReads.${position}`));
+  return out;
+}
+
+/** The labelled counts of each line: the two counts of a read's or a coverage line's coverage, and each count the host gave for a line. */
+function lineCountsOf(evidence: HostEvidence): Map<string, readonly LineCount[]> {
+  const out = new Map<string, LineCount[]>();
+  const add = (key: string, label: CountLabel): void => {
+    const count: LineCount = { quality: label.quality, ...(label.quality === 'unknown' ? {} : { value: label.value }), scope: label.scope };
+    out.set(key, [...(out.get(key) ?? []), count]);
+  };
+  for (const { record } of evidence.reads ?? []) {
+    add(record.key, record.coverage.retrieved);
+    add(record.key, record.coverage.notRetrieved);
+  }
+  for (const count of evidence.counts ?? []) add(count.key, count.label);
+  return out;
+}
+
 /** The keys of the elements each read listed; a listed reference that matches no element line is refused. */
 function readElementsOf(evidence: HostEvidence, index: LineIndex): Map<string, readonly string[]> {
   const readElements = new Map<string, readonly string[]>();
@@ -380,7 +428,27 @@ function readElementsOf(evidence: HostEvidence, index: LineIndex): Map<string, r
   return readElements;
 }
 
-function buildCheckedText(evidence: HostEvidence): CheckedText {
+/** The rules a host opts in to; each is off when left out, and the checks then judge as before. */
+export interface CheckedTextOptions {
+  /** The words that place a figure: with them, a figure of a count whose scope is not the source's total is kept only when the sentence states its scope, and never beside a word of the whole source. `DEFAULT_SCOPE_WORDS` is a list to start from. */
+  readonly scopeWords?: ScopeWords;
+  /** Hold every comparison of two values of the cited elements to the values sent and their order. */
+  readonly comparisons?: boolean;
+}
+
+/** The words of scope as given, each phrase text with a word in it; anything else is refused. */
+function checkedScopeWords(words: unknown): ScopeWords {
+  if (typeof words !== 'object' || words === null || Array.isArray(words)) return refuse('invalid-scope-words', 'scopeWords', 'options.scopeWords');
+  const given = words as { readonly sourceWide?: unknown; readonly byScope?: unknown };
+  const phrases = (list: unknown, path: string): readonly string[] => {
+    if (!Array.isArray(list)) return refuse('invalid-scope-words', 'scopeWords', path);
+    return list.map((phrase: unknown, position) => (typeof phrase === 'string' && /[\p{L}\p{N}]/u.test(phrase) ? phrase : refuse('invalid-scope-words', 'scopeWords', `${path}.${position}`)));
+  };
+  const byScope = typeof given.byScope === 'object' && given.byScope !== null && !Array.isArray(given.byScope) ? given.byScope : refuse('invalid-scope-words', 'scopeWords', 'options.scopeWords.byScope');
+  return { sourceWide: phrases(given.sourceWide, 'options.scopeWords.sourceWide'), byScope: Object.fromEntries(Object.entries(byScope).map(([scope, list]) => [scope, phrases(list, `options.scopeWords.byScope.${scope}`)])) };
+}
+
+function buildCheckedText(evidence: HostEvidence, options: CheckedTextOptions): CheckedText {
   const index = indexLines(evidence);
   const readElements = readElementsOf(evidence, index);
   const propertyKeys = new Map<string, readonly string[]>();
@@ -397,6 +465,7 @@ function buildCheckedText(evidence: HostEvidence): CheckedText {
     elementEnds.set(element.key, (element.ends ?? own).map(([type, id]): EntityEnd => [type, id]));
   });
   const counts = countsOf(evidence, index);
+  const readParts = readPartsOf(evidence);
   const remainders = new Map<string, Remainder>(
     (evidence.reads ?? []).map(({ record }) => {
       const label = record.coverage.notRetrieved;
@@ -423,6 +492,9 @@ function buildCheckedText(evidence: HostEvidence): CheckedText {
     remainders,
     ...(counts.omittedRemainders.size > 0 ? { omittedRemainders: counts.omittedRemainders } : {}),
     elementValues,
+    ...(readParts.size > 0 ? { readParts } : {}),
+    ...(options.scopeWords === undefined ? {} : { lineCounts: lineCountsOf(evidence), scopeWords: checkedScopeWords(options.scopeWords) }),
+    ...(options.comparisons === true ? { comparisons: true } : {}),
   };
 }
 
@@ -439,10 +511,10 @@ function attempt<T>(run: () => T): { readonly ok: true; readonly value: T } | { 
  * The engine's input from typed host evidence and the contracts' records. It holds data only (a structured clone keeps it), keeps the text sent apart
  * from the exact keys and the sent values, and returns a failure instead of a `CheckedText` when the evidence fails the contracts or the joins.
  * It validates the read and coverage records, the ranked values and the count labels, and applies no sentence-citation rule: on this direct path the host keeps its own `cites`.
- * `rankedValues` is built only when some element gave ranked values or properties, as an input that omitted the map means.
+ * `rankedValues` is built only when some element gave ranked values or properties, as an input that omitted the map means. The options turn on the rules of scope and of comparison, which are off without them.
  */
-export function checkedTextOf(evidence: HostEvidence): CheckedTextResult {
-  return attempt(() => buildCheckedText(evidence));
+export function checkedTextOf(evidence: HostEvidence, options: CheckedTextOptions = {}): CheckedTextResult {
+  return attempt(() => buildCheckedText(evidence, options));
 }
 
 /**

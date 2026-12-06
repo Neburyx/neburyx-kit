@@ -25,7 +25,19 @@ const PRESENCE_WORDS = '(?:in view|in the view|on screen|shown|show|shows|listed
 /** A negation followed within a few words by a word of presence: the sentence says something is absent or not shown. Words of the language, never of a domain. */
 const BETWEEN = '(?:\\s+(?!(?:and|or|but)(?![\\p{L}\\p{N}_-]))\\S+){0,4}?';
 
-const ABSENT_CLAUSE = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:no|none|not|never|without|cannot|nothing)(?![\\p{L}\\p{N}_-])${BETWEEN}\\s+${PRESENCE_WORDS}(?![\\p{L}\\p{N}_-])|n['\\u2019]t${BETWEEN}\\s+${PRESENCE_WORDS}(?![\\p{L}\\p{N}_-])|(?<![\\p{L}\\p{N}_-])(?:shows?|lists?|holds?|contains?|has|have|names?)\\s+(?:\\S+\\s+){0,2}?(?:no|none)(?![\\p{L}\\p{N}_-])`, 'iu');
+export const ABSENT_CLAUSE = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:no|none|not|never|without|cannot|nothing)(?![\\p{L}\\p{N}_-])${BETWEEN}\\s+${PRESENCE_WORDS}(?![\\p{L}\\p{N}_-])|n['\\u2019]t${BETWEEN}\\s+${PRESENCE_WORDS}(?![\\p{L}\\p{N}_-])|(?<![\\p{L}\\p{N}_-])(?:shows?|lists?|holds?|contains?|has|have|names?)\\s+(?:\\S+\\s+){0,2}?(?:no|none)(?![\\p{L}\\p{N}_-])`, 'iu');
+
+/** A negation that is a quantifier (`no`, `none`, `nothing`, `neither`, `nor`, `not any`): what follows it is said to be absent. `not` alone negates a verb (`was not covered`) and states no absence. */
+export const DENIES = /(?<![\p{L}\p{N}_-])(?:no|none|nothing|neither|nor|zero|absent|missing|lacks?|lacking|(?:not|n['\u2019]t)(?:\s+\S+){0,2}?\s+any)(?![\p{L}\p{N}_-])/iu;
+
+/** `no` and `not` that bound or compare rather than deny (`no more than 4`, `no fewer`, `no other than`, `no doubt`, `not only`): taken out of a clause before it is read as an absence. */
+const BOUND_WORDS = /(?<![\p{L}\p{N}_-])(?:no|not)\s+(?:more|fewer|less|longer|later|earlier|other|doubt|one|only|[\p{L}]+er(?:\s+[\p{L}]+){0,2}?\s+than)(?![\p{L}\p{N}_-])/giu;
+
+/** A clause with its bounds taken out. */
+export const withoutBounds = (clause: string): string => clause.replace(BOUND_WORDS, (found) => ' '.repeat(found.length));
+
+/** Words that say a part was not run or not covered: a clause that names only such parts with them is an honest statement of what was not examined, and states no absence. */
+const NOT_COVERED = /(?<![\p{L}\p{N}_-])(?:(?:not|n['\u2019]t)\s+(?:be\s+|been\s+|yet\s+)?(?:run|ran|covered|reached|examined|analy[sz]ed|available|returned|computed|completed?|finished|checked)|stopped|skipped|cancell?ed|timed\s+out|incomplete|partial(?:ly)?|in\s+part|unfinished|uncovered)(?![\p{L}\p{N}_-])/iu;
 
 /** The kinds of element, which are words of the product and of no domain, with the forms a sentence uses. */
 export const KIND_FORMS: readonly (readonly [string, RegExp])[] = [
@@ -71,13 +83,37 @@ function deniesOutright(word: string, clause: string): boolean {
 }
 
 /**
+ * Whether a clause of absence names only parts that the cited lines examined in full. A line the host gave parts for covers an absence only within a part it examined in full: the clause must name such a part, and naming a part
+ * that a cited line examined in part or not at all (a run that did not happen, stopped or left the part out) refuses it, whatever another line says of the same name. A clause that names no part says nothing that the coverage backs.
+ */
+function partsCoverAbsence(clause: string, parted: readonly (readonly { readonly name: string; readonly examined: string }[])[], previous: string, sentence: string): boolean {
+  const namedIn = (text: string): { readonly name: string; readonly examined: string }[] => parted.flatMap((parts) => parts.filter((part) => termIn(part.name, text)));
+  const own = namedIn(clause);
+  const before = namedIn(previous);
+  // a clause that names no part speaks of the part the clause before it names (`spread: none`), or else of the parts the rest of the sentence names (`the burst part was not run, so its results are not available`)
+  const named = own.length > 0 ? own : before.length > 0 ? before : namedIn(sentence);
+  if (named.length > 0 && named.every((part) => part.examined === 'full')) return true;
+  // `the burst part was not run`, `its results are not available`: names only parts not examined in full, says so, and denies nothing with a quantifier
+  return named.length > 0 && named.every((part) => part.examined !== 'full') && NOT_COVERED.test(clause) && !DENIES.test(clause);
+}
+
+/**
  * A sentence that says something is absent or not shown rests on a line of the server (a read, or the coverage of the view), because no element can hold an absence. What it says is absent is checked against that line: a kind
- * (relationship, entity, element) needs a cited line that states none of it, and a line that states some refuses it; a type is refused by a cited read that listed an element of it.
+ * (relationship, entity, element) needs a cited line that states none of it, and a line that states some refuses it; a type is refused by a cited read that listed an element of it. When a cited line carries the parts of what
+ * was examined, the clause must also name a part examined in full, and no part examined in part or not at all.
  */
 export function absenceHolds(sentence: Sentence, assembled: CheckedText): boolean {
-  const absent = clausesOf(withoutQuoted(sentence.text)).filter((clause) => ABSENT_CLAUSE.test(clause));
-  if (absent.length === 0) return true;
+  const clauses = clausesOf(withoutQuoted(sentence.text));
   const served = sentence.cites.filter((cite) => assembled.readKeys?.has(cite) === true);
+  const parted = served.flatMap((cite) => {
+    const parts = assembled.readParts?.get(cite);
+    return parts === undefined ? [] : [parts];
+  });
+  // beside a line with parts, a clause that denies with a quantifier (`no spread or burst`, `found nothing`) is an absence too, though no word of presence follows
+  const spoken = withoutQuoted(sentence.text);
+  if (parted.length > 0 && clauses.map(withoutBounds).some((clause, position) => (ABSENT_CLAUSE.test(clause) || DENIES.test(clause)) && !partsCoverAbsence(clause, parted, clauses[position - 1] ?? '', spoken))) return false;
+  const absent = clauses.filter((clause) => ABSENT_CLAUSE.test(clause));
+  if (absent.length === 0) return true;
   if (served.length === 0) return false;
   for (const clause of absent) {
     const negation = Math.max(0, clause.search(NEGATION));

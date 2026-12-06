@@ -1,5 +1,7 @@
 import { comparisonHolds, statementsAreBacked } from './comparison.ts';
 import { comparedElementsHold } from './compared.ts';
+import { countScopesHold } from './count-scope.ts';
+import { pairwiseHolds } from './pairwise.ts';
 import { comparisonStatementsHold } from './differ-same-share.ts';
 import { gapStatementsHold } from './gap.ts';
 import { withoutKeys } from './keys.ts';
@@ -27,9 +29,9 @@ export interface JudgeOptions {
 
 function removalReasonOf(sentence: Sentence, assembled: CheckedText, countElements: boolean, statements: RemainderStatements): RemovalReason {
   if (!citationsHold(sentence, assembled)) return 'citation';
-  if (!statements.holds) return 'count';
+  if (!statements.holds || !countScopesHold(sentence, assembled)) return 'count';
   if (!numbersHold(statements.sentence, assembled, countElements)) return breaksCountRule(statements.sentence, assembled) ? 'count' : 'number';
-  if (!comparedElementsHold(sentence, assembled) || !rankingHolds(sentence, assembled) || !rangeHolds(sentence, assembled) || !gapStatementsHold(sentence, assembled) || !comparisonStatementsHold(sentence, assembled)) return 'comparison';
+  if (!comparedElementsHold(sentence, assembled) || !rankingHolds(sentence, assembled) || !rangeHolds(sentence, assembled) || !gapStatementsHold(sentence, assembled) || !comparisonStatementsHold(sentence, assembled) || !pairwiseHolds(sentence, assembled)) return 'comparison';
   if (!statementsAreBacked(sentence, assembled)) return 'citation';
   return 'name';
 }
@@ -67,7 +69,7 @@ export function judgeSentences(sentences: readonly Sentence[], input: CheckedTex
     }
     const sentence = clean.stripped ? { ...original, text: clean.text } : original;
     const statements = options.tableRows === true ? { holds: true, sentence } : remainderStatementsOf(sentence, assembled);
-    const failing = !citationsHold(sentence, assembled) || !statements.holds || !numbersHold(statements.sentence, assembled, options.tableRows !== true) || !comparisonHolds(sentence, assembled) || !namesHold(statements.sentence, namesScopeOf(sentence, assembled));
+    const failing = !citationsHold(sentence, assembled) || !statements.holds || !countScopesHold(sentence, assembled) || !numbersHold(statements.sentence, assembled, options.tableRows !== true) || !comparisonHolds(sentence, assembled) || !namesHold(statements.sentence, namesScopeOf(sentence, assembled));
     const dependent = failing ? undefined : dependsOnRemoved(sentence, previous);
     if (failing || dependent !== undefined) {
       remove(original, dependent ?? removalReasonOf(sentence, assembled, options.tableRows !== true, statements));

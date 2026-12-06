@@ -107,7 +107,7 @@ function wordsAfter(text: string, from: number): { readonly raw: string; readonl
 }
 
 /** The property a ranking word names: the key whose words follow it whole and in order, an exact raw key before any other match, and a prefix of a key's words only when no other key starts with them. Undefined when none or more than one. */
-function propertyAfter(text: string, from: number, keys: readonly string[]): { readonly key: string; readonly end: number } | undefined {
+export function propertyAfter(text: string, from: number, keys: readonly string[]): { readonly key: string; readonly end: number } | undefined {
   const following = wordsAfter(text, from);
   const first = following[0];
   if (first === undefined) return undefined;
@@ -131,7 +131,7 @@ function propertyAfter(text: string, from: number, keys: readonly string[]): { r
 }
 
 /** The property a sentence names before its ranking word (`has amountValue 12, the largest of them`): the one key of the cited elements that is written there whole, nothing when none or several are. */
-function propertyBefore(text: string, until: number, keys: readonly string[]): { readonly key: string; readonly end: number } | undefined {
+export function propertyBefore(text: string, until: number, keys: readonly string[]): { readonly key: string; readonly end: number } | undefined {
   const before = text.slice(0, until);
   const written = keys.flatMap((key) => {
     const pieces = subwordsOf(key);
@@ -153,7 +153,7 @@ const TEMPORAL_LITERAL: Readonly<Record<string, RegExp>> = {
 };
 
 /** The figure a sentence writes for the ranked property: the first literal of the class that follows the words of the property in the same clause, read whole. `invalid` for a literal that is no valid value of the class, or a time written in another shape than the class's. */
-function writtenValueOf(text: string, from: number, dataClass: string): { readonly value?: string; readonly invalid?: true } {
+export function writtenValueOf(text: string, from: number, dataClass: string): { readonly value?: string; readonly invalid?: true } {
   const clause = text.slice(from).split(/[.;!?](?:\s|$)/u)[0] ?? '';
   const pattern = dataClass === 'number' ? NUMBER_LITERAL : TEMPORAL_LITERAL[dataClass];
   const found = pattern === undefined ? null : pattern.exec(clause);
