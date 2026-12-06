@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-06
+
+### Fixed
+
+- The worker runner frees a worker slot, and settles the run that stopped or finished, only after its worker has exited. Before, a stopped run was settled while its worker still existed, so a queued run could start beside it and the workers alive could reach `maxWorkers` plus one. A worker that fails to terminate no longer holds its slot. A waiting run still counts its wait against its own deadline.
+
 ## 0.1.1 - 2026-12-04
 
 ### Fixed
