@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-06
+
+### Changed
+
+- Depends on `@neburyx-kit/graph-analysis` 0.1.3, pinned exactly: each analysis run's deadline now also covers the runner's preparation of its input, so a tool's run ends within the deadline it was given even when that preparation is slow. `flow_summary` still gives its second run what is left of the tool's deadline, and that run's preparation now counts against it.
+
 ## 0.5.2 - 2026-12-06
 
 ### Fixed
