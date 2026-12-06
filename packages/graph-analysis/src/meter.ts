@@ -29,6 +29,7 @@ export interface MeterOptions {
   readonly limits: Limits;
   readonly signal?: AbortSignal | undefined;
   readonly clock: () => number;
+  readonly startedAt?: number | undefined;
   readonly onProgress?: ((progress: { readonly steps: number }) => void) | undefined;
 }
 
@@ -36,7 +37,7 @@ const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmedi
 
 export function createMeter(options: MeterOptions): Meter {
   const { limits, signal, clock, onProgress } = options;
-  const deadlineAt = clock() + limits.deadlineMs;
+  const deadlineAt = (options.startedAt ?? clock()) + limits.deadlineMs;
   const counters = createCounters(limits);
   let lastYield = clock();
   const assertRunning = (): void => {

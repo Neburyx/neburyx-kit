@@ -61,15 +61,15 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
   const clock = options.clock ?? ((): number => performance.now());
   const workers = createWorkerRunner({ ...(options.maxWorkers === undefined ? {} : { maxWorkers: options.maxWorkers }), ...(options.workerUrl === undefined ? {} : { workerUrl: options.workerUrl }) });
 
-  async function execute(algorithm: Algorithm, input: AnalysisInput, settings: JsonObject, limits: Limits, request: AnalysisRequest): Promise<{ readonly output: AlgorithmOutput; readonly entries: readonly SkippedEntry[] }> {
+  async function execute(algorithm: Algorithm, input: AnalysisInput, settings: JsonObject, limits: Limits, request: AnalysisRequest, startedAt: number, remainingMs: number): Promise<{ readonly output: AlgorithmOutput; readonly entries: readonly SkippedEntry[] }> {
     if (algorithm.kind === 'cooperative') {
       const ledger = createSkipLedger();
-      const meter = createMeter({ limits, signal: request.signal, clock, onProgress: request.onProgress });
+      const meter = createMeter({ limits, signal: request.signal, clock, startedAt, onProgress: request.onProgress });
       const output = await algorithm.run(input, settings, { read: ledger.read, limits, step: meter.step, cycle: meter.cycle, checkpoint: meter.checkpoint });
       meter.assertRunning();
       return { output, entries: ledger.entries() };
     }
-    const outcome = await workers.run({ module: algorithm.module, input: { input, settings, limits }, timeoutMs: limits.deadlineMs, signal: request.signal, onStarted: () => request.onProgress?.({ steps: 0 }) });
+    const outcome = await workers.run({ module: algorithm.module, input: { input, settings, limits }, timeoutMs: remainingMs, signal: request.signal, onStarted: () => request.onProgress?.({ steps: 0 }) });
     if (outcome.status === 'stopped') throw new RunStopped(outcome.code);
     const output = parseSynchronousOutput(outcome.value);
     if (output === undefined) throw new AnalysisFaultError('worker-failed', 'worker.output');
@@ -78,6 +78,7 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
 
   return {
     async run(request) {
+      const startedAt = clock();
       const registered = options.registry.find(request.algorithm, request.version);
       if (registered === undefined) throw new AnalysisRequestError('unknown-algorithm', 'algorithm');
       const settings = readSettings(request.settings);
@@ -98,8 +99,10 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
       const { input, leftOut } = algorithm.needsMemberData === true ? withMemberData(prepared) : { input: prepared, leftOut: 0 };
       const counted = [...incomplete, ...skipEntry('member-data-unavailable', leftOut)];
       if (leftOut > 0 && input.edges.length === 0) return refuse('member-data-unavailable', counted);
+      const remainingMs = Math.floor(limits.deadlineMs - (clock() - startedAt));
+      if (remainingMs < 1) return refuse('deadline', counted);
       try {
-        const { output, entries } = await execute(algorithm, input, settings, limits, request);
+        const { output, entries } = await execute(algorithm, input, settings, limits, request, startedAt, remainingMs);
         checkFindings(output.findings, heldReferences(input));
         const stopped = output.notDone ?? [];
         stopped.forEach((entry, at) => {
