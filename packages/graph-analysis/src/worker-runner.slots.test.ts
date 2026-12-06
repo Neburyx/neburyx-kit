@@ -95,6 +95,36 @@ describe('the worker slot', () => {
     expect(ledger.events).toEqual(['create 1', 'exit 1', 'settled']);
   });
 
+  it('stops a waiting run at its deadline without creating a worker for it, and the queue does not keep it', async () => {
+    reset();
+    const runner = createWorkerRunner({ maxWorkers: 1 });
+    const first = runner.run({ module, input: 'hang', timeoutMs: 400 });
+    const second = await runner.run({ module, input: 'done', timeoutMs: 40 });
+    expect(second).toEqual({ status: 'stopped', code: 'deadline' });
+    expect(ledger.created).toBe(1);
+    const third = runner.run({ module, input: 'done', timeoutMs: 5_000 });
+    expect(await first).toEqual({ status: 'stopped', code: 'deadline' });
+    expect((await third).status).toBe('done');
+    expect(ledger.created).toBe(2);
+    expect(ledger.peak).toBe(1);
+  });
+
+  it('stops a waiting run that is aborted without creating a worker for it, and the queue does not keep it', async () => {
+    reset();
+    const runner = createWorkerRunner({ maxWorkers: 1 });
+    const first = runner.run({ module, input: 'hang', timeoutMs: 400 });
+    const controller = new AbortController();
+    const waiting = runner.run({ module, input: 'done', timeoutMs: 5_000, signal: controller.signal });
+    controller.abort();
+    expect(await waiting).toEqual({ status: 'stopped', code: 'cancelled' });
+    expect(ledger.created).toBe(1);
+    const third = runner.run({ module, input: 'done', timeoutMs: 5_000 });
+    expect(await first).toEqual({ status: 'stopped', code: 'deadline' });
+    expect((await third).status).toBe('done');
+    expect(ledger.created).toBe(2);
+    expect(ledger.peak).toBe(1);
+  });
+
   it('frees the slot and settles the run when terminate rejects', async () => {
     reset(true);
     const runner = createWorkerRunner({ maxWorkers: 1 });
