@@ -16,7 +16,6 @@ export function prepareInput(projection: Projection): AnalysisInput {
   return { nodes, edges, incompleteLinks: [...projection.incompleteLinks] };
 }
 
-/** The keys of every reference the input holds: an edge's, a `via` link's two legs, a derived edge's supporting references and a listed member's. */
 /** The canonical keys of every element the input holds: its nodes and the intermediaries of its links. */
 export function heldElements(input: AnalysisInput): Set<string> {
   const held = new Set(input.nodes.map((node) => node.id));
@@ -25,6 +24,7 @@ export function heldElements(input: AnalysisInput): Set<string> {
   return held;
 }
 
+/** The keys of every reference the input holds: an edge's, a `via` link's two legs, a derived edge's supporting references and a listed member's. */
 export function heldReferences(input: AnalysisInput): Set<string> {
   const held = new Set<string>();
   for (const edge of input.edges) {
