@@ -27,15 +27,18 @@ const inside = (instant: string, window: Window): boolean =>
 
 /**
  * What a folded edge whose members were not all read adds inside the window, from its first and last observed times, each a real relationship: nothing when
- * the span misses the window; its member count when the whole span is inside; at least one when only its first or its last is inside; and an unknown number
- * when the span reaches past both ends of the window, since none of its relationships may fall inside. A total is never split.
+ * the span misses the window or the edge counts no member; its member count when the whole span is inside and that count is exact or at least one, otherwise
+ * at least one; at least one when only its first or its last is inside; and an unknown number when the span reaches past both ends of the window, since none
+ * of its relationships may fall inside. A total is never split.
  */
 export function foldedInWindow(span: TimeSpan, memberCount: CountLabel, window: Window): CountLabel | undefined {
+  if (memberCount.quality === 'exact' && memberCount.value === 0) return undefined;
   if ((window.start !== undefined && compareDateTimes(span.last, window.start) < 0) || (window.end !== undefined && compareDateTimes(span.first, window.end) > 0)) return undefined;
   const first = inside(span.first, window);
   const last = inside(span.last, window);
-  if (first && last) return memberCount.quality === 'exact' && memberCount.value === 0 ? undefined : memberCount;
-  if (first || last) return { quality: 'lowerBound', value: 1, scope: 'members' };
+  const atLeastOne: CountLabel = { quality: 'lowerBound', value: 1, scope: 'members' };
+  if (first && last) return memberCount.quality === 'exact' || (memberCount.quality === 'lowerBound' && memberCount.value >= 1) ? memberCount : atLeastOne;
+  if (first || last) return atLeastOne;
   return { quality: 'unknown', scope: 'members' };
 }
 

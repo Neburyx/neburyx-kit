@@ -1,6 +1,6 @@
 export type RegistrationErrorCode = 'duplicate-algorithm' | 'invalid-algorithm' | 'invalid-schema' | 'unsupported-schema' | 'invalid-limits';
 export type RequestErrorCode = 'unknown-algorithm' | 'invalid-settings' | 'invalid-projection' | 'invalid-limits' | 'limit-above-ceiling';
-export type FaultErrorCode = 'invalid-result' | 'finding-count-scope' | 'finding-evidence' | 'stop-count-exact' | 'mixed-count-scope' | 'worker-failed';
+export type FaultErrorCode = 'invalid-result' | 'finding-count-scope' | 'finding-evidence' | 'finding-payload' | 'stop-count-exact' | 'mixed-count-scope' | 'worker-failed';
 
 const message = (what: string, code: string, path: string): string => `${what}: ${code} at ${path === '' ? 'the request' : path}`;
 

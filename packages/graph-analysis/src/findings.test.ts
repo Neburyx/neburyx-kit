@@ -48,6 +48,23 @@ describe('the evidence of a finding', () => {
   });
 });
 
+describe('the elements a payload names', () => {
+  const ref = storedEdge('e1', 'a', 'b').ref;
+  const naming = (payload: Finding['payload']): Finding => ({ payload, evidence: [ref], counts: [] });
+  it('accepts a node and a link intermediary of the input, wherever they sit in the payload', async () => {
+    expect((await runWith(naming({ node: elementRef('a'), counterparts: [elementRef('b'), elementRef('t')], deep: { list: [{ at: elementRef('a') }] } }))).findings).toHaveLength(1);
+  });
+
+  it('refuses an element the input does not hold, with its path', async () => {
+    expect(await code(naming({ counterparts: [elementRef('a'), elementRef('unread')] }))).toEqual({ code: 'finding-payload', path: 'findings.0.payload.counterparts.1' });
+    expect(await code(naming({ node: { ...elementRef('a'), sourceId: 'other' } }))).toEqual({ code: 'finding-payload', path: 'findings.0.payload.node' });
+  });
+
+  it('leaves alone an object that is not exactly an element reference', async () => {
+    expect((await runWith(naming({ partial: { sourceId: TEST_SOURCE, stableId: 'unread' }, extra: { ...elementRef('unread'), note: 'x' } }))).findings).toHaveLength(1);
+  });
+});
+
 describe('the counts of a finding', () => {
   const ref = storedEdge('e1', 'a', 'b').ref;
   it('refuses an exact count of the source total and accepts it as a lower bound or within the input', async () => {

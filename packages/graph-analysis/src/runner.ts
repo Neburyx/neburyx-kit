@@ -11,7 +11,7 @@ import { RunStopped, createMeter } from './meter.ts';
 import { parseSynchronousOutput } from './synchronous.ts';
 import { createWorkerRunner } from './worker-runner.ts';
 import type { Algorithm, AlgorithmOutput, AnalysisInput } from './algorithm.ts';
-import { heldReferences, prepareInput } from './prepare.ts';
+import { heldElements, heldReferences, prepareInput } from './prepare.ts';
 import type { AlgorithmRegistry } from './registry.ts';
 import { buildResult, mergeSkipped, skipEntry } from './result.ts';
 
@@ -104,7 +104,7 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
       if (remainingMs < 1) return refuse('deadline', counted);
       try {
         const { output, entries } = await execute(algorithm, input, settings, limits, request, startedAt, remainingMs);
-        checkFindings(output.findings, heldReferences(input));
+        checkFindings(output.findings, heldReferences(input), heldElements(input));
         const stopped = output.notDone ?? [];
         stopped.forEach((entry, at) => {
           if (entry.count?.quality === 'exact') throw new AnalysisFaultError('stop-count-exact', `notDone.${at}.count`);
