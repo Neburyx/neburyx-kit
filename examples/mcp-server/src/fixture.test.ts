@@ -37,7 +37,7 @@ describe('the answers the projection is known to give, held against the library'
 
   it('has a fan-in of three at h1 and value passed on by a2 and a3', async () => {
     const window = { windowStart: '2031-05-01T10:00:00Z', windowEnd: '2031-05-01T10:10:00Z' };
-    const fan = await runner.run({ algorithm: 'fan_in_out_windowed', version: '1.0.0', settings: { ...window, minLinks: 2, direction: 'both', linkRole: 'transfer' }, projection: buildProjection() });
+    const fan = await runner.run({ algorithm: 'fan_in_out_windowed', version: '1.1.0', settings: { ...window, minLinks: 2, direction: 'both', linkRole: 'transfer' }, projection: buildProjection() });
     expect(fan.findings.map((finding) => ({ node: ids([finding.payload['node']])[0], direction: finding.payload['direction'] }))).toEqual([{ node: 'h1', direction: 'in' }]);
     const moved = await runner.run({ algorithm: 'rapid_movement', version: '1.0.0', settings: { ...window, maxDelaySeconds: 120, linkRole: 'transfer' }, projection: buildProjection() });
     expect(moved.findings.map((finding) => ids([finding.payload['node']])[0]).sort()).toEqual(['a2', 'a3']);

@@ -32,8 +32,8 @@ const exactMembers = (value: number) => ({ quality: 'exact', value, scope: 'memb
 const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 const hFinding = (links: number, evidence: string[]) => [{ node: 'h', direction: 'in', status: 'fan', links: exactMembers(links), evidence }];
-const FAN_IN = { algorithm: 'fan_in_out', version: '1.0.0', settings: { minLinks: 4, direction: 'in' } };
-const WINDOWED = { algorithm: 'fan_in_out_windowed', version: '1.0.0', settings: { minLinks: 3, direction: 'in', ...WINDOW } };
+const FAN_IN = { algorithm: 'fan_in_out', version: '1.1.0', settings: { minLinks: 4, direction: 'in' } };
+const WINDOWED = { algorithm: 'fan_in_out_windowed', version: '1.1.0', settings: { minLinks: 3, direction: 'in', ...WINDOW } };
 
 async function fourLinks(runner: AnalysisRunner): Promise<Outcome> {
   const request: AnalysisRequest = { ...FAN_IN, projection: projectionOf(FAN_NODES, FAN_EDGES) };

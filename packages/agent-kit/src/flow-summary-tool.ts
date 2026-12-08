@@ -10,7 +10,8 @@ import type { ToolImplementation } from './tool-set.ts';
 /** The tool's own key for its coverage citation. A host that checks answers remaps this citation and its coverage record to a unique `c<number>` key. */
 export const FLOW_SUMMARY_COVERAGE_KEY = 'analysis-input';
 
-const ALGORITHM_VERSION = '1.0.0';
+const FAN_VERSION = '1.1.0';
+const MOVEMENT_VERSION = '1.0.0';
 const INVALID_SETTINGS = 'invalid-settings';
 
 const text = { type: 'string' } as const;
@@ -25,8 +26,8 @@ const countLabel = {
 const counts = { type: 'array', items: { type: 'object', properties: { name: text, count: countLabel }, required: ['name', 'count'], additionalProperties: false } } as const;
 const fan = (direction: string) => ({
   type: 'object',
-  properties: { node: element, direction: { type: 'string', enum: [direction] }, status: { type: 'string', enum: ['fan', 'undetermined'] }, counts },
-  required: ['node', 'direction', 'status', 'counts'],
+  properties: { node: element, direction: { type: 'string', enum: [direction] }, status: { type: 'string', enum: ['fan', 'undetermined'] }, counterparts: { type: 'array', items: element }, counts },
+  required: ['node', 'direction', 'status', 'counterparts', 'counts'],
   additionalProperties: false,
 }) as const;
 const movement = { type: 'object', properties: { node: element, unit: text, moved: amount, counts }, required: ['node', 'unit', 'moved', 'counts'], additionalProperties: false } as const;
@@ -34,7 +35,7 @@ const skipped = { type: 'array', items: { type: 'object', properties: { code: te
 
 export const flowSummaryDescriptor = {
   name: 'flow_summary',
-  version: '1.0.0',
+  version: '1.1.0',
   kind: 'analysis',
   costClass: 'medium',
   inputSchema: {
@@ -47,7 +48,8 @@ export const flowSummaryDescriptor = {
       minAmount: amount,
       linkRole: { type: 'string', minLength: 1 },
     },
-    required: ['windowStart', 'windowEnd', 'minLinks', 'maxDelaySeconds'],
+    required: ['minLinks', 'maxDelaySeconds'],
+    anyOf: [{ required: ['windowStart'] }, { required: ['windowEnd'] }],
     additionalProperties: false,
   },
   outputSchema: {
@@ -64,13 +66,13 @@ export const flowSummaryDescriptor = {
 } as const;
 
 const inputSchema = z.strictObject({
-  windowStart: z.string().regex(new RegExp(INSTANT_PATTERN)),
-  windowEnd: z.string().regex(new RegExp(INSTANT_PATTERN)),
+  windowStart: z.string().regex(new RegExp(INSTANT_PATTERN)).optional(),
+  windowEnd: z.string().regex(new RegExp(INSTANT_PATTERN)).optional(),
   minLinks: z.number().int().min(1).max(MAX_COUNT_VALUE),
   maxDelaySeconds: z.number().int().min(0).max(MAX_DELAY_SECONDS),
   minAmount: z.strictObject({ value: z.string().regex(new RegExp(AMOUNT_PATTERN)), unit: z.string().regex(new RegExp(UNIT_PATTERN)) }).optional(),
   linkRole: z.string().min(1).optional(),
-});
+}).refine((args) => args.windowStart !== undefined || args.windowEnd !== undefined, { message: 'a window has a start, an end or both', path: ['windowStart'] });
 
 export interface FlowSummaryToolOptions {
   /** A runner whose registry holds `fanInOutWindowed` and `rapidMovement`; without one of them the result is `failed` with `unknown-algorithm`. */
@@ -88,15 +90,17 @@ const cancelled = (): ToolResult => ({ status: 'refused', code: 'cancelled' });
 function optionalSettings(args: Readonly<Record<string, unknown>>): JsonObject {
   const settings: JsonObject = {};
   if (typeof args['linkRole'] === 'string') settings['linkRole'] = args['linkRole'];
+  if (typeof args['windowStart'] === 'string') settings['windowStart'] = args['windowStart'];
+  if (typeof args['windowEnd'] === 'string') settings['windowEnd'] = args['windowEnd'];
   return settings;
 }
 
 function fanSettings(args: Readonly<Record<string, unknown>>): JsonObject {
-  return { ...optionalSettings(args), minLinks: Number(args['minLinks']), direction: 'both', windowStart: String(args['windowStart']), windowEnd: String(args['windowEnd']) };
+  return { ...optionalSettings(args), minLinks: Number(args['minLinks']), direction: 'both' };
 }
 
 function movementSettings(args: Readonly<Record<string, unknown>>): JsonObject {
-  const settings: JsonObject = { ...optionalSettings(args), maxDelaySeconds: Number(args['maxDelaySeconds']), windowStart: String(args['windowStart']), windowEnd: String(args['windowEnd']) };
+  const settings: JsonObject = { ...optionalSettings(args), maxDelaySeconds: Number(args['maxDelaySeconds']) };
   const minAmount = args['minAmount'];
   if (typeof minAmount === 'object' && minAmount !== null && 'value' in minAmount && 'unit' in minAmount) settings['minAmount'] = { value: String(minAmount.value), unit: String(minAmount.unit) };
   return settings;
@@ -162,20 +166,20 @@ function summaryResult(fanResult: AnalysisResult, movementResult: AnalysisResult
 export function createFlowSummaryTool(options: FlowSummaryToolOptions): ToolImplementation {
   const clock = options.clock ?? ((): number => performance.now());
   const aborted = (): boolean => options.signal?.aborted === true;
-  const request = (algorithm: string, settings: JsonObject, projection: Projection, limits?: JsonObject) => ({
-    algorithm, version: ALGORITHM_VERSION, settings, projection, ...(limits === undefined ? {} : { limits }), ...(options.signal === undefined ? {} : { signal: options.signal }),
+  const request = (algorithm: string, version: string, settings: JsonObject, projection: Projection, limits?: JsonObject) => ({
+    algorithm, version, settings, projection, ...(limits === undefined ? {} : { limits }), ...(options.signal === undefined ? {} : { signal: options.signal }),
   });
 
   async function runBoth(args: Readonly<Record<string, unknown>>): Promise<ToolResult> {
     const projection = await options.projection();
     const startedAt = clock();
-    const fanResult = await options.runner.run(request(FAN_IN_OUT_WINDOWED_NAME, fanSettings(args), projection));
+    const fanResult = await options.runner.run(request(FAN_IN_OUT_WINDOWED_NAME, FAN_VERSION, fanSettings(args), projection));
     if (fanResult.completion.status === 'refused') return { status: 'refused', code: fanResult.completion.code };
     const omitted = omittedOf('fan', fanResult);
     if (aborted()) return cancelled();
     const remaining = Math.floor(deadlineOf(fanResult) - (clock() - startedAt));
     if (remaining < 1) return summaryResult(fanResult, undefined, [...omitted, { code: 'rapid-movement-deadline' }]);
-    const movementResult = await options.runner.run(request(RAPID_MOVEMENT_NAME, movementSettings(args), projection, { deadlineMs: remaining }));
+    const movementResult = await options.runner.run(request(RAPID_MOVEMENT_NAME, MOVEMENT_VERSION, movementSettings(args), projection, { deadlineMs: remaining }));
     if (movementResult.completion.status === 'refused' && movementResult.completion.code === 'cancelled') return cancelled();
     return summaryResult(fanResult, movementResult, [...omitted, ...omittedOf('rapid-movement', movementResult)]);
   }

@@ -19,7 +19,7 @@ export const fanInOutSettingsSchema: JsonObject = {
 export const fanInOut: CooperativeAlgorithm = {
   kind: 'cooperative',
   name: FAN_IN_OUT_NAME,
-  version: '1.0.0',
+  version: '1.1.0',
   settingsSchema: fanInOutSettingsSchema,
   run: (input, settings, context) =>
     findFans(input, readFanSettings(settings), context, (edge) => {

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-07
+
+### Changed
+
+- `fan_in_out_windowed` 1.1.0 counts a folded edge without complete member data by its observed span instead of leaving it out as `member-data-unavailable`: nothing when the span misses the window, its member count when the span is wholly inside, a lower bound of one when only its first or last time is inside, and an unknown count, with an uncertain counterpart, when the span reaches past both ends of the window. A total is never split. An algorithm declares this with `foldedBySpan` beside `needsMemberData`; `withMemberData` and `expandedEdgeCount` take it as `keepFolded`.
+- `fan_in_out` and `fan_in_out_windowed` 1.1.0 name each fan's certain counterparts in the payload (`counterparts`, full element references in canonical key order), beside the `counterparts` count. Both are registered at version 1.1.0 only, so a request for version 1.0.0 gets `unknown-algorithm`.
+
+### Added
+
+- `foldedInWindow(span, memberCount, window)`: what a folded edge adds inside a window, by the rule above.
+
 ## 0.1.3 - 2026-12-06
 
 ### Fixed

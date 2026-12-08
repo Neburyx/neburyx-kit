@@ -10,22 +10,22 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const WINDOW = { windowStart: '2026-01-01T00:00:00Z', windowEnd: '2026-12-31T23:59:59Z' };
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([fanInOut, fanInOutWindowed]) });
-const request = (algorithm: string, projection: ReturnType<typeof buildProjection>, settings: object, extra: object = {}) => ({ algorithm, version: '1.0.0', settings, projection, ...extra });
+const request = (algorithm: string, projection: ReturnType<typeof buildProjection>, settings: object, extra: object = {}) => ({ algorithm, version: '1.1.0', settings, projection, ...extra });
 const settingsFor = (name: string, extra: object = {}) => ({ minLinks: 1, ...extra, ...(name === 'fan_in_out_windowed' ? WINDOW : {}) });
 const nodesOf = (...ids: string[]) => ids.map((id) => node(id));
 const stored = (stableId: string) => ({ form: 'stored' as const, sourceId: TEST_SOURCE, type: TEST_EDGE_TYPE, from: TEST_NODE_TYPE, to: TEST_NODE_TYPE, stableId });
 
 describe('the contract suite', () => {
   it('passes for fan_in_out', () => runAlgorithmContract({ algorithm: fanInOut, settings: { minLinks: 1 } }));
-  it('passes for fan_in_out_windowed', () => runAlgorithmContract({ algorithm: fanInOutWindowed, settings: { minLinks: 1, ...WINDOW }, readsTime: true, needsMemberData: true }));
+  it('passes for fan_in_out_windowed', () => runAlgorithmContract({ algorithm: fanInOutWindowed, settings: { minLinks: 1, ...WINDOW }, readsTime: true, needsMemberData: true, foldedBySpan: true }));
 });
 
 describe('the two algorithms on the contract projections', () => {
-  it('gives the windowed algorithm two missing-time skips, one member-data-unavailable skip, a partial completion and no findings on the untimed projection', async () => {
+  it('gives the windowed algorithm three missing-time skips (the untimed aggregate kept whole), no member-data-unavailable skip, a complete result and no findings on the untimed projection', async () => {
     const result = await runner.run(request('fan_in_out_windowed', contractProjections.untimed(), { minLinks: 1, ...WINDOW }));
-    expect(result.skipped.filter((skip) => skip.code === 'missing-time')).toEqual([{ code: 'missing-time', count: { quality: 'exact', value: 2, scope: 'input' } }]);
-    expect(result.skipped.filter((skip) => skip.code === 'member-data-unavailable')).toEqual([{ code: 'member-data-unavailable', count: { quality: 'exact', value: 1, scope: 'input' } }]);
-    expect(result.completion.status).toBe('partial');
+    expect(result.skipped.filter((skip) => skip.code === 'missing-time')).toEqual([{ code: 'missing-time', count: { quality: 'exact', value: 3, scope: 'input' } }]);
+    expect(result.skipped.filter((skip) => skip.code === 'member-data-unavailable')).toEqual([]);
+    expect(result.completion.status).toBe('complete');
     expect(result.findings).toEqual([]);
   });
 

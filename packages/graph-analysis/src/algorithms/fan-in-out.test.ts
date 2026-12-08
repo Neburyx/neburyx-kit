@@ -10,7 +10,7 @@ import { answers, fanCase } from '../testing/fan-in-out-cases.ts';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([fanInOut]) });
-const run = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.0.0', settings, projection });
+const run = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.1.0', settings, projection });
 const ids = (letters: readonly string[]) => letters.map((letter) => node(letter));
 const stableOf = (value: unknown): string => (typeof value === 'object' && value !== null && 'stableId' in value && typeof value.stableId === 'string' ? value.stableId : '');
 const summary = (result: Awaited<ReturnType<typeof run>>) => result.findings.map((finding) => ({ node: stableOf(finding.payload['node']), direction: finding.payload['direction'], status: finding.payload['status'], counts: Object.fromEntries(finding.counts.map((entry) => [entry.name, entry.count])) }));
@@ -62,7 +62,7 @@ describe('fan_in_out on single edges', () => {
     const spy = vi.fn(fanInOut.run);
     const spied = createAnalysisRunner({ registry: createAlgorithmRegistry([{ ...fanInOut, run: spy }]) });
     const projection = buildProjection({ nodes: ids(['a', 't']), edges: fanIn('t', ['a']) });
-    const request = (settings: object) => spied.run({ algorithm: 'fan_in_out', version: '1.0.0', settings, projection });
+    const request = (settings: object) => spied.run({ algorithm: 'fan_in_out', version: '1.1.0', settings, projection });
     for (const settings of [{}, { minLinks: 0 }, { minLinks: 1.5 }, { minLinks: Number.MAX_SAFE_INTEGER + 1 }, { minLinks: 1, direction: 'sideways' }, { minLinks: 1, linkRole: '' }, { minLinks: 1, extra: 1 }]) {
       await expect(request(settings)).rejects.toMatchObject({ code: 'invalid-settings' });
     }

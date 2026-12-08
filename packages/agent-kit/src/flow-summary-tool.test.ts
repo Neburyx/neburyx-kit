@@ -69,6 +69,7 @@ describe('the flow_summary tool', () => {
         node: { sourceId: 'analysis-source', entityType: 'node-kind', stableId: 'gather' },
         direction: 'in',
         status: 'fan',
+        counterparts: ['a', 'b', 'c'].map((stableId) => ({ sourceId: 'analysis-source', entityType: 'node-kind', stableId })),
         counts: [{ name: 'links', count: { quality: 'exact', value: 3, scope: 'members' } }, { name: 'counterparts', count: { quality: 'exact', value: 3, scope: 'input' } }],
       },
     ]);
@@ -233,13 +234,36 @@ describe('the flow_summary tool', () => {
     });
   });
 
+  it('takes an open start, which reaches the links before any start, or an open end, sending neither algorithm a bound it was not given', async () => {
+    const run = vi.fn(runnerOf().run);
+    const runner: AnalysisRunner = { run };
+    const open = await resultOf(createFlowSummaryTool({ runner, projection: () => flows }), { minLinks: 3, maxDelaySeconds: 60, windowEnd: window.windowEnd });
+    expect(stableIds(outputOf(open)['fanIn'])).toEqual(['gather', 'late']);
+    for (const [call] of run.mock.calls) {
+      expect(call.settings).not.toHaveProperty('windowStart');
+      expect(call.settings).toHaveProperty('windowEnd', window.windowEnd);
+    }
+    run.mockClear();
+    await resultOf(createFlowSummaryTool({ runner, projection: () => flows }), { minLinks: 3, maxDelaySeconds: 60, windowStart: window.windowStart });
+    for (const [call] of run.mock.calls) expect(call.settings).not.toHaveProperty('windowEnd');
+  });
+
+  it('fails in the tool set with invalid-arguments with neither end of the window, before anything runs', async () => {
+    const run = vi.fn(runnerOf().run);
+    const set = createToolSet();
+    expect(set.addStarter(createFlowSummaryTool({ runner: { run }, projection: () => flows })).ok).toBe(true);
+    const parsed = parseToolResult(JSON.parse(await set.dispatch({ callId: 'c1', name: 'flow_summary', args: { minLinks: 3, maxDelaySeconds: 60 } }, control())));
+    expect(parsed.ok && parsed.value).toMatchObject({ status: 'failed', code: 'invalid-arguments' });
+    expect(run).not.toHaveBeenCalled();
+  });
+
   describe('the contract', () => {
     const tool = () => createFlowSummaryTool({ runner: runnerOf(), projection: () => flows });
     const replaced = (change: Readonly<Record<string, unknown>>, schema: z.ZodObject<z.ZodRawShape>): ToolImplementation => ({ ...tool(), descriptor: { ...flowSummaryDescriptor, ...change }, schema });
 
     it('lists nothing for the tool, and nothing for a compatible replacement', async () => {
       expect(await toolContractFailures(tool(), flowSummaryContractCases)).toEqual([]);
-      expect(await toolContractFailures({ ...tool(), descriptor: { ...flowSummaryDescriptor, version: '1.1.0' } }, flowSummaryContractCases)).toEqual([]);
+      expect(await toolContractFailures({ ...tool(), descriptor: { ...flowSummaryDescriptor, version: '1.2.0' } }, flowSummaryContractCases)).toEqual([]);
     });
 
     it('reports a replacement that changes the input schema, and one that changes the output schema, each as a descriptor change', async () => {
@@ -250,7 +274,7 @@ describe('the flow_summary tool', () => {
       expect((await toolContractFailures(output, flowSummaryContractCases)).map((failure) => failure.code)).toContain('descriptor-changed');
     });
 
-    it('pins the descriptor of version 1.0.0 apart from the tool, so a change to the tool\'s own descriptor shows', () => {
+    it('pins the descriptor of version 1.1.0 apart from the tool, so a change to the tool\'s own descriptor shows', () => {
       expect(flowSummaryContractCases.descriptor).toEqual(flowSummaryDescriptor);
     });
 

@@ -95,8 +95,9 @@ export function createAnalysisRunner(options: AnalysisRunnerOptions): AnalysisRu
       if (request.signal?.aborted === true) return refuse('cancelled');
       if (prepared.nodes.length > limits.maxElements) return refuse('limit-elements');
       if (prepared.edges.length > limits.maxEdges) return refuse('limit-edges');
-      if (algorithm.needsMemberData === true && expandedEdgeCount(prepared) > limits.maxEdges) return refuse('limit-edges');
-      const { input, leftOut } = algorithm.needsMemberData === true ? withMemberData(prepared) : { input: prepared, leftOut: 0 };
+      const keepFolded = algorithm.foldedBySpan === true;
+      if (algorithm.needsMemberData === true && expandedEdgeCount(prepared, keepFolded) > limits.maxEdges) return refuse('limit-edges');
+      const { input, leftOut } = algorithm.needsMemberData === true ? withMemberData(prepared, keepFolded) : { input: prepared, leftOut: 0 };
       const counted = [...incomplete, ...skipEntry('member-data-unavailable', leftOut)];
       if (leftOut > 0 && input.edges.length === 0) return refuse('member-data-unavailable', counted);
       const remainingMs = Math.floor(limits.deadlineMs - (clock() - startedAt));

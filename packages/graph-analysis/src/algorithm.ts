@@ -68,6 +68,8 @@ export interface CooperativeAlgorithm {
   readonly settingsSchema: JsonObject;
   /** True when the algorithm needs the physical members of every folded edge; an aggregate without complete member data is then left out and counted. */
   readonly needsMemberData?: boolean;
+  /** With `needsMemberData`: an aggregate without complete member data is kept folded, for the algorithm to count by its observed span, instead of being left out. */
+  readonly foldedBySpan?: boolean;
   readonly run: (input: AnalysisInput, settings: JsonObject, context: AlgorithmContext) => Promise<AlgorithmOutput>;
 }
 
@@ -78,6 +80,7 @@ export interface SynchronousAlgorithm {
   readonly version: string;
   readonly settingsSchema: JsonObject;
   readonly needsMemberData?: boolean;
+  readonly foldedBySpan?: boolean;
   readonly module: AlgorithmModule;
 }
 

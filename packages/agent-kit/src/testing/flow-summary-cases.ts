@@ -18,16 +18,16 @@ const countLabel = {
 const counts = { type: 'array', items: { type: 'object', properties: { name: text, count: countLabel }, required: ['name', 'count'], additionalProperties: false } };
 const fan = (direction: string) => ({
   type: 'object',
-  properties: { node: element, direction: { type: 'string', enum: [direction] }, status: { type: 'string', enum: ['fan', 'undetermined'] }, counts },
-  required: ['node', 'direction', 'status', 'counts'],
+  properties: { node: element, direction: { type: 'string', enum: [direction] }, status: { type: 'string', enum: ['fan', 'undetermined'] }, counterparts: { type: 'array', items: element }, counts },
+  required: ['node', 'direction', 'status', 'counterparts', 'counts'],
   additionalProperties: false,
 });
 const skipped = { type: 'array', items: { type: 'object', properties: { code: text, count: countLabel }, required: ['code', 'count'], additionalProperties: false } };
 
-/** Version 1.0.0 of the tool's descriptor, written out here and not read from the tool, so a change to the tool's own descriptor shows as a failure. */
+/** Version 1.1.0 of the tool's descriptor, written out here and not read from the tool, so a change to the tool's own descriptor shows as a failure. */
 const descriptor = {
   name: 'flow_summary',
-  version: '1.0.0',
+  version: '1.1.0',
   kind: 'analysis',
   costClass: 'medium',
   inputSchema: {
@@ -40,7 +40,8 @@ const descriptor = {
       minAmount: amount,
       linkRole: { type: 'string', minLength: 1 },
     },
-    required: ['windowStart', 'windowEnd', 'minLinks', 'maxDelaySeconds'],
+    required: ['minLinks', 'maxDelaySeconds'],
+    anyOf: [{ required: ['windowStart'] }, { required: ['windowEnd'] }],
     additionalProperties: false,
   },
   outputSchema: {
@@ -65,11 +66,11 @@ const required = { ...window, minLinks: 3, maxDelaySeconds: 60 };
 /** The contract of `flow_summary`: its descriptor, the arguments it accepts and the ones it must refuse (a projection, a query or a limit among them). */
 export const flowSummaryContractCases: ContractCases = {
   descriptor,
-  valid: [required, { ...required, linkRole: 'pays' }, { ...required, minAmount: { value: '10.5', unit: 'xu' } }, { ...required, minLinks: MAX_COUNT_VALUE, maxDelaySeconds: 0 }, { ...required, maxDelaySeconds: 31_536_000 }],
+  valid: [required, { windowEnd: window.windowEnd, minLinks: 3, maxDelaySeconds: 60 }, { windowStart: window.windowStart, minLinks: 3, maxDelaySeconds: 60 }, { ...required, linkRole: 'pays' }, { ...required, minAmount: { value: '10.5', unit: 'xu' } }, { ...required, minLinks: MAX_COUNT_VALUE, maxDelaySeconds: 0 }, { ...required, maxDelaySeconds: 31_536_000 }],
   invalid: [
     {},
     window,
-    { ...required, windowStart: undefined },
+    { minLinks: 3, maxDelaySeconds: 60 },
     { ...required, windowEnd: 'tomorrow' },
     { ...required, windowStart: '2026-01-01' },
     { ...required, minLinks: 0 },

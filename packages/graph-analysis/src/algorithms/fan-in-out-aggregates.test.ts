@@ -10,7 +10,7 @@ import { foldedAnswers, foldedFanCase } from '../testing/fan-in-out-cases.ts';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([fanInOut]) });
-const run = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.0.0', settings, projection });
+const run = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.1.0', settings, projection });
 const exact = (value: number): CountLabel => ({ quality: 'exact', value, scope: COUNT_SCOPES.members });
 const lower = (value: number): CountLabel => ({ quality: 'lowerBound', value, scope: COUNT_SCOPES.members });
 const estimate = (value: number, observedAt?: string): CountLabel => ({ quality: 'estimated', value, scope: COUNT_SCOPES.members, ...(observedAt === undefined ? {} : { observedAt }) });

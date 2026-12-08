@@ -18,6 +18,8 @@ export interface ContractSubject {
   readonly readsTime?: boolean;
   /** True when it reads aggregate members; it must then declare `needsMemberData`. */
   readonly needsMemberData?: boolean;
+  /** True when, needing members, it keeps a folded edge without complete member data and counts it by its observed span; it must then declare `foldedBySpan`. */
+  readonly foldedBySpan?: boolean;
   /** True when it bounds a search by `maxPathLength` and reports `limit-path-length`. */
   readonly usesPathLength?: boolean;
   /** True when it enumerates cycles and reports `limit-cycles`. */
@@ -144,14 +146,17 @@ export function algorithmContractCases(subject: ContractSubject): ContractCase[]
   add('folded-edges', async () => {
     for (const [label, build] of [['no member data', contractProjections.aggregateNone], ['partial member data', contractProjections.aggregatePartial]] as const) {
       const { result } = await run('folded-edges', build());
-      if (subject.needsMemberData === true) {
+      if (subject.needsMemberData === true && subject.foldedBySpan === true) {
+        assert.notEqual(result.completion.status, 'refused', `${label}: an algorithm that counts folded edges by their span refused the run`);
+        assert.ok(!result.skipped.some((skip) => skip.code === 'member-data-unavailable'), `${label}: an aggregate counted by its span is left out as member-data-unavailable`);
+      } else if (subject.needsMemberData === true) {
         assert.equal(result.completion.status, 'partial', `${label}: an algorithm that needs members did not return a partial result`);
         assert.ok(result.skipped.some((skip) => skip.code === 'member-data-unavailable'), `${label}: the aggregate without member data is not counted`);
       } else assert.equal(result.completion.status, 'complete', `${label}: an algorithm that needs no members did not complete`);
     }
     const complete = await run('folded-edges', contractProjections.aggregateComplete());
     assert.equal(complete.result.completion.status, 'complete', 'complete member data did not give a complete result');
-    if (subject.needsMemberData === true) {
+    if (subject.needsMemberData === true && subject.foldedBySpan !== true) {
       const only = await run('folded-edges', contractProjections.aggregatesOnly());
       assert.deepEqual(only.result.completion, { status: 'refused', code: 'member-data-unavailable' }, 'with no edge left the result is not refused for missing member data');
       assert.deepEqual(only.result.findings, [], 'a refused result holds findings');

@@ -11,8 +11,8 @@ import { fanInOutWindowed } from './fan-in-out-windowed.ts';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const runner = createAnalysisRunner({ registry: createAlgorithmRegistry([fanInOut, fanInOutWindowed]) });
-const windowed = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out_windowed', version: '1.0.0', settings, projection });
-const plain = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.0.0', settings, projection });
+const windowed = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out_windowed', version: '1.1.0', settings, projection });
+const plain = (projection: ReturnType<typeof buildProjection>, settings: object) => runner.run({ algorithm: 'fan_in_out', version: '1.1.0', settings, projection });
 const START = '2026-03-01T00:00:00Z';
 const END = '2026-03-31T23:59:59Z';
 const exact = (value: number): CountLabel => ({ quality: 'exact', value, scope: COUNT_SCOPES.members });
@@ -81,13 +81,15 @@ describe('fan_in_out_windowed', () => {
     expect(result.findings[0]?.evidence).toHaveLength(1);
   });
 
-  it('is partial with member-data-unavailable when a folded edge has partial or no member data and another edge remains, and refused when nothing remains', async () => {
+  it('keeps a folded edge with partial or no member data and counts one with no span as missing-time, never as member-data-unavailable', async () => {
     const left = await windowed(buildProjection({ nodes: nodesOf('a', 'b', 'c', 't'), edges: [timed('ok', 'a', '2026-03-10T00:00:00Z'), aggregate('k1', 'b', ['m1'], '2026-03-05T00:00:00Z', 'partial'), aggregate('k2', 'c', [], undefined, 'none')] }), { minLinks: 1, direction: 'in', windowStart: START, windowEnd: END });
-    expect(left.completion).toMatchObject({ status: 'partial' });
-    expect(JSON.stringify(left.completion)).toContain('member-data-unavailable');
+    expect(left.completion).toEqual({ status: 'complete' });
+    expect(JSON.stringify(left)).not.toContain('member-data-unavailable');
+    expect(left.skipped).toEqual([{ code: 'missing-time', count: { quality: 'exact', value: 2, scope: 'input' } }]);
     expect(links(left)).toEqual([exact(1)]);
     const none = await windowed(buildProjection({ nodes: nodesOf('b', 't'), edges: [aggregate('k2', 'b', [], undefined, 'none')] }), { minLinks: 1, windowStart: START });
-    expect(none.completion).toEqual({ status: 'refused', code: 'member-data-unavailable' });
+    expect(none.completion).toEqual({ status: 'complete' });
+    expect(none.findings).toEqual([]);
   });
 
   it('reads no time and gives no findings for a reversed window, and the runner completion stands', async () => {
@@ -98,10 +100,8 @@ describe('fan_in_out_windowed', () => {
     expect(complete.skipped).toEqual([]);
     expect(complete.completion).toEqual({ status: 'complete' });
     const withheld = await windowed(buildProjection({ nodes: nodesOf('a', 'b', 't'), edges: [...edges, aggregate('k', 'a', [], undefined, 'none')] }), settings);
-    expect(withheld.completion).toMatchObject({ status: 'partial' });
+    expect(withheld.completion).toEqual({ status: 'complete' });
     expect(withheld.findings).toEqual([]);
-    const all = await windowed(buildProjection({ nodes: nodesOf('a', 't'), edges: [aggregate('k', 'a', [], undefined, 'none')] }), settings);
-    expect(all.completion).toEqual({ status: 'refused', code: 'member-data-unavailable' });
   });
 
   it('reads no time through fan_in_out, which has no window', async () => {
@@ -112,7 +112,7 @@ describe('fan_in_out_windowed', () => {
   it('refuses malformed window text from the settings schema before the algorithm is called, and a day that does not exist from the algorithm with the path of the setting', async () => {
     const spy = vi.fn(fanInOutWindowed.run);
     const spied = createAnalysisRunner({ registry: createAlgorithmRegistry([{ ...fanInOutWindowed, run: spy }]) });
-    const request = (settings: object) => spied.run({ algorithm: 'fan_in_out_windowed', version: '1.0.0', settings, projection: buildProjection({ nodes: nodesOf('a', 't'), edges: [timed('e', 'a', START)] }) });
+    const request = (settings: object) => spied.run({ algorithm: 'fan_in_out_windowed', version: '1.1.0', settings, projection: buildProjection({ nodes: nodesOf('a', 't'), edges: [timed('e', 'a', START)] }) });
     await expect(request({ minLinks: 1, windowStart: 'tomorrow' })).rejects.toMatchObject({ code: 'invalid-settings' });
     expect(spy).not.toHaveBeenCalled();
     await expect(request({ minLinks: 1, windowStart: '2027-02-29T00:00:00Z' })).rejects.toMatchObject({ code: 'invalid-settings', path: 'settings.windowStart' });

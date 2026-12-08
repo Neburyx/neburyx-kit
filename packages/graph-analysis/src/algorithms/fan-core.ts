@@ -82,7 +82,7 @@ async function finalizeNode(bucket: Bucket, side: Side, minLinks: number, contex
   let sum: CountLabel = exactCount(0, 'members');
   let floor = 0;
   const evidence: Finding['evidence'] = [];
-  const certain = new Set<string>();
+  const certain = new Map<string, ElementRef>();
   const uncertain = new Set<string>();
   for (let from = 0; from < parts.length; from += BATCH) {
     await context.checkpoint();
@@ -92,7 +92,9 @@ async function finalizeNode(bucket: Bucket, side: Side, minLinks: number, contex
     for (const part of batch) {
       if (part.label.quality === 'exact' || part.label.quality === 'lowerBound') floor = Math.min(MAX_COUNT_VALUE, floor + part.label.value);
       evidence.push(part.edge.ref);
-      (certainLink(part.edge, part.label) ? certain : uncertain).add(elementKey(part.other));
+      const key = elementKey(part.other);
+      if (certainLink(part.edge, part.label)) certain.set(key, part.other);
+      else uncertain.add(key);
     }
   }
   const label: CountLabel = sum.quality === 'unknown' ? { quality: 'lowerBound', value: floor, scope: 'members' } : sum;
@@ -100,8 +102,12 @@ async function finalizeNode(bucket: Bucket, side: Side, minLinks: number, contex
   if (status === undefined) return undefined;
   const exactCounterparts = [...uncertain].every((key) => certain.has(key));
   const counterparts: CountLabel = exactCounterparts ? exactCount(certain.size, 'input') : { quality: 'lowerBound', value: certain.size, scope: 'input' };
+  const named = [...certain.keys()].sort(byKey).flatMap((key) => {
+    const other = certain.get(key);
+    return other === undefined ? [] : [{ sourceId: other.sourceId, entityType: other.entityType, stableId: other.stableId }];
+  });
   return {
-    payload: { node: { sourceId: bucket.node.sourceId, entityType: bucket.node.entityType, stableId: bucket.node.stableId }, direction: side, status },
+    payload: { node: { sourceId: bucket.node.sourceId, entityType: bucket.node.entityType, stableId: bucket.node.stableId }, direction: side, status, counterparts: named },
     evidence,
     counts: [
       { name: 'links', count: label },

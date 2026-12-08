@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-07
+
+### Changed
+
+- `flow_summary` 1.1.0: the window takes an open start or an open end (at least one end is required; a missing end is sent to neither algorithm), and each fan entry names its certain counterparts (`counterparts`, full element references). It runs `fan_in_out_windowed` 1.1.0 of graph-analysis 0.2.0, which counts a folded edge without complete member data by its observed span instead of leaving it out; the rapid movement run is unchanged. A descriptor pinned at 1.0.0 no longer matches.
+
 ## 0.5.3 - 2026-12-06
 
 ### Changed
